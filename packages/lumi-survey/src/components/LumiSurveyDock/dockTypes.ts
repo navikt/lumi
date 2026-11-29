@@ -24,6 +24,7 @@ export interface ProgressProps {
 }
 
 export interface QuestionContextProps {
+  showEmptySubmissionError?: boolean;
   promptQuestionId?: string;
   promptHeadingId: string;
   promptDescriptionId?: string;
