@@ -864,23 +864,32 @@ async function ownTabWhoseNextFetchFails(
   return { ownTab, answer };
 }
 
-test("keeps what its own tab shows when an error page answers the next fetch", async ({
-  page,
-}) => {
-  const { ownTab, answer } = await ownTabWhoseNextFetchFails(
+for (const response of [
+  { status: 500, contentType: "text/html", body: "<h1>Feil</h1>" },
+  {
+    status: 503,
+    contentType: "application/json",
+    body: '{"message":"Service Unavailable"}',
+  },
+]) {
+  test(`keeps the preview and its answers after a ${response.status} ${response.contentType} response`, async ({
     page,
-    "Egen fane uten nett",
-    { status: 500, body: "Feil" },
-  );
+  }) => {
+    const { ownTab, answer } = await ownTabWhoseNextFetchFails(
+      page,
+      "Egen fane uten nett",
+      response,
+    );
 
-  await expect(
-    ownTab.getByText(
-      "Utkastet kunne ikke hentes på nytt. Forhåndsvisningen viser det som ble hentet sist.",
-    ),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(answer).toHaveValue("Svaret mitt");
-  await ownTab.close();
-});
+    await expect(
+      ownTab.getByText(
+        "Utkastet kunne ikke hentes på nytt. Forhåndsvisningen viser det som ble hentet sist.",
+      ),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(answer).toHaveValue("Svaret mitt");
+    await ownTab.close();
+  });
+}
 
 test("hides the draft in its own tab when the dashboard refuses the next fetch", async ({
   page,

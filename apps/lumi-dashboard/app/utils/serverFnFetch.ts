@@ -14,23 +14,20 @@ export class ServerFnHttpError extends Error {
   }
 }
 
-/**
- * Fetch for a server function call that keeps the status of a failed answer
- * TanStack Start cannot read. Start reads a success, an answer from the
- * server function and JSON itself. For any other failed answer it throws an
- * error with only the body text, and the status is lost.
- */
+/** Keeps the HTTP status when a proxy answers a failed server function call. */
 export const fetchKeepingStatus: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
-  if (response.ok || isReadByStart(response.headers)) return response;
+  if (response.ok || isStartResponse(response)) return response;
   void response.body?.cancel().catch(() => {});
   throw new ServerFnHttpError(response.status, `HTTP ${response.status}`);
 };
 
-function isReadByStart(headers: Headers) {
+function isStartResponse({ status, headers }: Response) {
   return (
     headers.has("x-tss-serialized") ||
     headers.has("x-tss-raw") ||
-    (headers.get("content-type") ?? "").includes("application/json")
+    // Start sends notFound() as plain JSON with status 404.
+    (status === 404 &&
+      (headers.get("content-type") ?? "").includes("application/json"))
   );
 }

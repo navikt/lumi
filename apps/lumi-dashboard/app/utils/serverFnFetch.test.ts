@@ -23,6 +23,15 @@ describe("fetchKeepingStatus", () => {
       answer(502, { "content-type": "text/html" }, "<h1>Bad Gateway</h1>"),
       502,
     ],
+    [
+      "a JSON error from a proxy",
+      answer(
+        503,
+        { "content-type": "application/json" },
+        '{"message":"Service Unavailable"}',
+      ),
+      503,
+    ],
   ])("keeps the status of %s", async (_case, response, status) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
 
@@ -68,8 +77,12 @@ describe("fetchKeepingStatus", () => {
       answer(403, { "content-type": "text/plain", "x-tss-raw": "thrown" }),
     ],
     [
-      "JSON that Start reads",
-      answer(404, { "content-type": "application/json" }),
+      "a not-found response from Start",
+      answer(
+        404,
+        { "content-type": "application/json" },
+        '{"isNotFound":true}',
+      ),
     ],
   ])("passes on %s to Start", async (_case, response) => {
     const fetch = vi.fn().mockResolvedValue(response);
