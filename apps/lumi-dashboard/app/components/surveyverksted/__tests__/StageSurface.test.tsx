@@ -200,6 +200,10 @@ describe("StageSurface respondent viewport", () => {
     ).not.toBeInTheDocument();
 
     // A new nonce still restarts the respondent on the current page.
+    await user.type(
+      screen.getByRole("textbox", { name: /Hva kan bli bedre/ }),
+      "Flere eksempler",
+    );
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(
       await screen.findByRole("heading", { name: "Takk" }),

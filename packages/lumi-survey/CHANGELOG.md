@@ -81,6 +81,9 @@ This project follows SemVer.
 
 ### Fixed
 
+- A survey with several pages asks for at least one answer when every
+  question is skipped. The API rejects submissions with no answers.
+
 - When sending fails, `LumiSurveyDock` returns focus to the submit button,
   or to the next button when that button sent the survey because no later
   question is shown. Chromium and WebKit move focus to `<body>` when the

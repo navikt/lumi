@@ -510,6 +510,11 @@ export const SurveyFormContent = React.memo(
                 )}
               </>
             )}
+            {questionContext.showEmptySubmissionError && (
+              <Alert variant="error" role="alert" lang={builtInCopyLang(true)}>
+                Svar på minst ett spørsmål før du sender inn.
+              </Alert>
+            )}
           </VStack>
         </FieldsContainer>
       </>

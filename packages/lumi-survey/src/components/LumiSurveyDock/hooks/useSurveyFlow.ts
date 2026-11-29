@@ -151,9 +151,9 @@ export function useSurveyFlow({
   const pendingStepFocusRef = useRef(false);
   const rootRef = useRef<HTMLElement>(null);
   const userInSurvey = useUserInSurvey(rootRef, markUserInteraction);
-  const [stepValidationMissing, setStepValidationMissing] = useState<string[]>(
-    [],
-  );
+  const [stepValidation, setStepValidation] = useState<
+    string[] | "empty-submission"
+  >([]);
   const [validationAttempt, setValidationAttempt] = useState(0);
 
   /*
@@ -399,7 +399,7 @@ export function useSurveyFlow({
   const handleFullReset = useCallback(() => {
     reset();
     resetNavigation();
-    setStepValidationMissing([]);
+    setStepValidation([]);
     setValidationAttempt(0);
     setShowIntro(config.hasIntro && !skipIntro);
   }, [reset, resetNavigation, config.hasIntro, skipIntro]);
@@ -467,18 +467,26 @@ export function useSurveyFlow({
     visibleQuestions,
   ]);
 
+  const submitVisitedAnswers = useCallback(async () => {
+    if (isSubmitBlocked) {
+      setStepValidation("empty-submission");
+      return;
+    }
+    await submit(visitedQuestions);
+  }, [isSubmitBlocked, submit, visitedQuestions]);
+
   const handleNext = useCallback(async () => {
     markUserInteraction();
 
     if (source === "document-v1") {
       const missing = validateAnswers(currentPageQuestions, answers);
       if (missing.length > 0) {
-        setStepValidationMissing(missing);
+        setStepValidation(missing);
         setValidationAttempt((attempt) => attempt + 1);
         events?.onValidationFailed?.(missing);
         return;
       }
-      setStepValidationMissing([]);
+      setStepValidation([]);
     }
 
     const result = goToNext();
@@ -492,7 +500,7 @@ export function useSurveyFlow({
     }
 
     try {
-      await submit(visitedQuestions);
+      await submitVisitedAnswers();
     } catch {
       // useLumiSurvey sets error state; avoid unhandled rejections
     }
@@ -503,15 +511,14 @@ export function useSurveyFlow({
     goToNext,
     markUserInteraction,
     source,
-    submit,
-    visitedQuestions,
+    submitVisitedAnswers,
   ]);
 
   const handleBack = useCallback(() => {
     markUserInteraction();
     const previousIndex = goToPrevious();
     if (previousIndex === null) return;
-    setStepValidationMissing([]);
+    setStepValidation([]);
     pendingStepFocusRef.current = true;
   }, [goToPrevious, markUserInteraction]);
 
@@ -519,11 +526,12 @@ export function useSurveyFlow({
     (questionId: string, value: Parameters<typeof setAnswer>[1]) => {
       markUserInteraction();
       setAnswer(questionId, value);
-      setStepValidationMissing((missing) =>
-        missing.includes(questionId)
+      setStepValidation((missing) => {
+        if (missing === "empty-submission") return [];
+        return missing.includes(questionId)
           ? missing.filter((id) => id !== questionId)
-          : missing,
-      );
+          : missing;
+      });
     },
     [markUserInteraction, setAnswer],
   );
@@ -541,15 +549,21 @@ export function useSurveyFlow({
       markUserInteraction();
       const missing = validateAnswers(visitedQuestions, answers);
       if (missing.length > 0) {
-        setStepValidationMissing(missing);
+        setStepValidation(missing);
         setValidationAttempt((attempt) => attempt + 1);
         events?.onValidationFailed?.(missing);
         return;
       }
-      setStepValidationMissing([]);
-      await submit(visitedQuestions);
+      setStepValidation([]);
+      await submitVisitedAnswers();
     },
-    [answers, events, markUserInteraction, submit, visitedQuestions],
+    [
+      answers,
+      events,
+      markUserInteraction,
+      submitVisitedAnswers,
+      visitedQuestions,
+    ],
   );
 
   const isSubmitting = status === "submitting";
@@ -557,7 +571,7 @@ export function useSurveyFlow({
 
   const validationMissing = useMemo(() => {
     const storedMissing = new Set([
-      ...stepValidationMissing,
+      ...(stepValidation === "empty-submission" ? [] : stepValidation),
       ...(error?.type === "validation" ? error.missing : []),
     ]);
     if (storedMissing.size === 0) return [];
@@ -572,7 +586,7 @@ export function useSurveyFlow({
     currentPageQuestions,
     error,
     isStepMode,
-    stepValidationMissing,
+    stepValidation,
     visibleQuestions,
   ]);
   const hasTransportError = error?.type === "transport";
@@ -645,6 +659,8 @@ export function useSurveyFlow({
         hasBranching,
       },
       questionContext: {
+        showEmptySubmissionError:
+          stepValidation === "empty-submission" && isSubmitBlocked,
         promptQuestionId,
         promptHeadingId,
         promptDescriptionId,
