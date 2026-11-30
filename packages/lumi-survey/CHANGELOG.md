@@ -4,7 +4,14 @@ All notable changes to `@navikt/lumi-survey` will be documented in this file.
 
 This project follows SemVer.
 
-## [2.6.0] - Unreleased
+## [2.6.1] - Unreleased
+
+### Fixed
+
+- Console messages for the built-in transport omit the configured endpoint and
+  report the validation problem or the HTTP status and failure reason.
+
+## [2.6.0] - 2026-11-30
 
 ### Added
 
@@ -30,9 +37,6 @@ This project follows SemVer.
   to show which questions its survey shows.
 
 ### Fixed
-
-- Console messages for the built-in transport omit the configured endpoint and
-  report the validation problem or the HTTP status and failure reason.
 
 - A survey with several pages asks for at least one answer when every
   question is skipped. The API rejects submissions with no answers.
