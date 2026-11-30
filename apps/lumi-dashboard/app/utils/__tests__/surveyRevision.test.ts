@@ -5,8 +5,6 @@ import {
   analyticalStructure,
   createRevisionMarkdown,
   describeRevisionChanges,
-  inlineContextTags,
-  previewContextTags,
   serializeSurveyDocumentJson,
   serializeSurveyDocumentTypeScript,
   serializeSurveyEmbedExample,
@@ -365,7 +363,7 @@ describe("serializeSurveyEmbedExample", () => {
     expect(example).not.toContain("context=");
   });
 
-  it("uses the inline component, its lowest version and tags for the placement", () => {
+  it("includes the inline component, its lowest version and the placement note", () => {
     const example = serializeSurveyEmbedExample({
       surveyId: "kalkulator-v1",
       presentation: {
@@ -383,43 +381,18 @@ describe("serializeSurveyEmbedExample", () => {
     expect(example).toContain(
       "    // Plassering: Under resultatlisten på Min side",
     );
-    // The tag is a short, fixed name, so the places can be told apart.
-    expect(example).toContain(
-      'context={{ tags: { surface: "inline", placement: "under-resultatlisten-pa-min-side" } }}',
-    );
+    expect(example).not.toContain("context=");
+
     expect(example).not.toContain("LumiSurveyDock");
   });
 
-  it("keeps the placement tag short enough for Lumi API, cut at a whole word", () => {
-    const tagOf = (placementNote: string) =>
-      serializeSurveyEmbedExample({
-        surveyId: "kalkulator-v1",
-        presentation: { mode: "inline", placementNote },
-      }).match(/placement: "([^"]*)"/)?.[1];
-
-    // 200 characters is the longest note. The API takes tag values up to 100.
-    const longNote = "Under resultatlisten på siden for sykmeldte "
-      .repeat(5)
-      .slice(0, 200);
-    expect(tagOf(longNote)).toBe(
-      "under-resultatlisten-pa-siden-for-sykmeldte-under",
-    );
-    // A note without a word break is cut where the limit is.
-    expect(tagOf("æ".repeat(200))).toBe("ae".repeat(30));
-    // A note that fits is not touched, also when it ends at the limit.
-    expect(tagOf("a".repeat(60))).toBe("a".repeat(60));
-    expect(tagOf(`${"a".repeat(60)} b`)).toBe("a".repeat(60));
-    // A note with nothing to make a name from gives no tag.
-    expect(tagOf("«…»")).toBeUndefined();
-  });
-
-  it("leaves the placement tag out when there is no note", () => {
+  it("omits the placement comment when there is no note", () => {
     const example = serializeSurveyEmbedExample({
       surveyId: "kalkulator-v1",
       presentation: { mode: "inline", placementNote: "  " },
     });
 
-    expect(example).toContain('context={{ tags: { surface: "inline" } }}');
+    expect(example).not.toContain("context=");
     expect(example).not.toContain("Plassering:");
   });
 
@@ -443,7 +416,7 @@ describe("serializeSurveyEmbedExample", () => {
     expect(example).not.toContain('surveyId="valg');
   });
 
-  it("imports from the entry that also works in a server component, and says when it does not", () => {
+  it("imports both components from the entry that works in a server component", () => {
     // The main entry has no "use client". Rendered from a server component
     // in the Next.js App Router, it fails.
     for (const presentation of [
@@ -455,42 +428,8 @@ describe("serializeSurveyEmbedExample", () => {
         presentation,
       });
       expect(example).toMatch(/from "@navikt\/lumi-survey\/client";\n/);
-      expect(example).toContain(
-        '// Med "moduleResolution": "node" i tsconfig: importer fra "@navikt/lumi-survey" i en fil med "use client" øverst.',
-      );
-      // There, TypeScript wants a relative import with its file extension.
-      expect(example).toContain(
-        '// Med "node16" eller "nodenext" i et ESM-prosjekt: importer fra "./survey.js".',
-      );
+
       expect(example).toContain('import { survey } from "./survey";');
     }
-  });
-
-  it("gives the previews the tags of the example at the content, and only the environment for the panel", () => {
-    expect(
-      previewContextTags("survey-workshop-editor", {
-        mode: "inline",
-        placementNote: "Under resultatlisten",
-      }),
-    ).toEqual({
-      environment: "survey-workshop-editor",
-      surface: "inline",
-      placement: "under-resultatlisten",
-    });
-    expect(
-      previewContextTags("survey-workshop-editor", FLOATING_PANEL),
-    ).toEqual({ environment: "survey-workshop-editor" });
-  });
-
-  it("gives the previews the tags of the example", () => {
-    expect(
-      inlineContextTags({
-        mode: "inline",
-        placementNote: " Under resultatlisten ",
-      }),
-    ).toEqual({ surface: "inline", placement: "under-resultatlisten" });
-    expect(inlineContextTags({ mode: "inline", placementNote: null })).toEqual({
-      surface: "inline",
-    });
   });
 });

@@ -24,7 +24,6 @@ import {
   isDraftUnavailableError,
   isTransientFetchError,
 } from "~/utils/surveyAuthoringErrors";
-import { previewContextTags } from "~/utils/surveyRevision";
 import styles from "./survey-preview.module.css";
 
 const PREVIEW_ENVIRONMENT_TAG = "survey-workshop-preview";
@@ -212,9 +211,7 @@ function DraftPreview({
             surveyId={`preview-${project.surveyId}`}
             survey={validation.document}
             transport={previewTransport}
-            context={{
-              tags: previewContextTags(PREVIEW_ENVIRONMENT_TAG, presentation),
-            }}
+            context={{ tags: { environment: PREVIEW_ENVIRONMENT_TAG } }}
             behavior={{ questionLayout: "auto", showProgress: true }}
             success={success}
           />

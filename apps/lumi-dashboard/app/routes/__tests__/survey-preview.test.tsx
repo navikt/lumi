@@ -49,8 +49,8 @@ function apiError(status: number, type: ErrorType) {
   });
 }
 
-async function renderPreview() {
-  vi.mocked(fetchSurveyAuthoringProjectServerFn).mockResolvedValueOnce(draft);
+async function renderPreview(project = draft) {
+  vi.mocked(fetchSurveyAuthoringProjectServerFn).mockResolvedValueOnce(project);
   const rootRoute = createRootRoute();
   const previewRoute = SurveyPreviewRoute.update({
     id: "/survey-preview",
@@ -85,6 +85,40 @@ afterEach(() => {
 });
 
 describe("Draft preview in its own tab", () => {
+  it("displays the placement note without adding it to the survey context", async () => {
+    const note = "Under resultatlisten";
+    const prompt = "Spørsmål med plasseringstagg";
+    const page = draft.document.pages[0];
+    await renderPreview({
+      ...draft,
+      presentation: { mode: "inline", placementNote: note },
+      document: {
+        ...draft.document,
+        pages: [
+          {
+            ...page,
+            questions: [
+              ...page.questions,
+              {
+                id: "sted",
+                type: "text",
+                prompt,
+                visibleIf: {
+                  field: "METADATA",
+                  key: "placement",
+                  operator: "EQ",
+                  value: "under-resultatlisten",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(screen.getByText(note)).toBeVisible();
+    expect(screen.queryByText(prompt)).not.toBeInTheDocument();
+  });
+
   it.each([
     [401, ErrorType.AUTHENTICATION_ERROR],
     [403, ErrorType.AUTHORIZATION_ERROR],

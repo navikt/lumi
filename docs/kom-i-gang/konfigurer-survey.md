@@ -35,7 +35,7 @@ Legg `FeedbackWidget` på siden der dere vil samle tilbakemeldinger. `survey` er
 
 `LumiSurveyDock` viser et panel nederst i vinduet. For spørsmål om en bestemt del av siden kan dere [vise surveyen ved innholdet med `LumiSurveyInline`](/guider/inline-survey).
 
-På versjonssiden i Surveyverksted står det under **Visning** hvilken av de to som er valgt for surveyen, og under **Slik viser appen surveyen** står et eksempel med den komponenten. Eksempelet importerer fra `@navikt/lumi-survey/client`, som også virker i en serverkomponent i Next.js. Bruker appen `"moduleResolution": "node"` i `tsconfig.json`, importerer dere fra `@navikt/lumi-survey` i en fil med `"use client"` øverst, se [Next.js App Router](#next-js). I et ESM-prosjekt med `"moduleResolution": "node16"` eller `"nodenext"` må en relativ import ha filendelsen, så dere importerer dokumentet fra `./survey.js`.
+På versjonssiden kan dere velge **Kopier eksempelet** under **Slik viser appen surveyen**. Da får dere koden for visningen dere har valgt.
 
 ### Send svarene {#send-svarene}
 
@@ -148,7 +148,7 @@ Fra versjon 2.6.0 eksporterer `@navikt/lumi-survey/client` også `LumiSurveyInli
 
 Hovedinngangen `@navikt/lumi-survey` har ikke direktivet. En serverkomponent kan bare importere typer derfra, for eksempel `import type { SurveyDocumentV1 }`. Hjelpefunksjoner som `createTopTasksSurveyDocument` må brukes i en klientkomponent.
 
-TypeScript finner typene til `@navikt/lumi-survey/client` med `moduleResolution` satt til `bundler` eller `node16`. Next.js bruker `bundler` som standard.
+Next.js bruker `moduleResolution: "bundler"` som standard. Med `"node"` importerer dere fra `@navikt/lumi-survey` i en fil med `"use client"` øverst. Bruker dere `"node16"` eller `"nodenext"` i et ESM-prosjekt, skriver dere filendelsen i relative importer, for eksempel `./survey.js`.
 
 En serverkomponent leser base-stien når siden rendres. Variabelen trenger derfor ikke prefikset `NEXT_PUBLIC_`, men den må være satt når siden rendres, og for statiske sider er det når appen bygges.
 

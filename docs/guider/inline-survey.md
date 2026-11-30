@@ -6,7 +6,7 @@ title: Vis surveyen ved innholdet
 
 Bruk `LumiSurveyInline` når spørsmålet gjelder noe bestemt på siden, for eksempel resultatet fra en kalkulator. Komponenten finnes fra versjon 2.6.0 av `@navikt/lumi-survey`.
 
-I Surveyverksted velger den som lager surveyen, **Ved innholdet** under **Visning**, og kan skrive hvor surveyen skal stå. Valget og plasseringen står på versjonssiden sammen med et eksempel med `LumiSurveyInline`. Eksempelet setter `surface: "inline"` i `context.tags`, og `placement` med et kort navn laget av plasseringen. Valget og plasseringen følger ikke med i den kopierte TypeScript-filen, så appen bestemmer selv hvilken komponent den bruker, og hvor den står. Se [Hvor og når brukeren ser surveyen](/kom-i-gang/lag-survey#visning).
+Velg **Ved innholdet** under **Visning** i Surveyverksted. På versjonssiden finner dere et [kodeeksempel for appen](/kom-i-gang/konfigurer-survey).
 
 ## Sett inn komponenten
 

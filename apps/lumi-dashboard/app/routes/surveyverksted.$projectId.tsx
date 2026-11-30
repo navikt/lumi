@@ -824,19 +824,15 @@ function SurveyWorkshopEditor({
   }, []);
   const handleFlowClose = useCallback(() => setFlowOpen(false), []);
 
-  // Which conditional questions the preview shows with its answers now. The
-  // display choice is part of it: at the content the preview has the tags of
-  // the embed example. So is the width of the page it shows the survey on.
   const liveVisibility = useMemo(
     () =>
       computeLiveVisibility(
         draft.document,
         stageAnswers,
         STAGE_ENVIRONMENT_TAG,
-        draft.presentation,
         stageViewport,
       ),
-    [draft.document, draft.presentation, stageAnswers, stageViewport],
+    [draft.document, stageAnswers, stageViewport],
   );
 
   const handleAddFollowUp = useCallback(

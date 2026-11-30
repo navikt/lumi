@@ -16,7 +16,6 @@ import {
 } from "~/types/surveyAuthoring";
 import type { PreviewViewport } from "~/utils/liveVisibility";
 import { documentNeedsWideDock } from "~/utils/surveyDocument";
-import { previewContextTags } from "~/utils/surveyRevision";
 import type { InlinePreviewWidth } from "./PresentationControls";
 import styles from "./verksted.module.css";
 
@@ -288,11 +287,7 @@ export const StageSurface = memo(function StageSurface({
                   surveyId={surveyId}
                   survey={document}
                   transport={inertTransport}
-                  // The tags of the embed example, so a question that is
-                  // shown by them is shown here too.
-                  context={{
-                    tags: previewContextTags(environmentTag, presentation),
-                  }}
+                  context={{ tags: { environment: environmentTag } }}
                   behavior={{
                     questionLayout: "auto",
                     showProgress,
@@ -343,7 +338,7 @@ export const StageSurface = memo(function StageSurface({
           surveyId={surveyId}
           survey={document}
           transport={inertTransport}
-          context={{ tags: previewContextTags(environmentTag, presentation) }}
+          context={{ tags: { environment: environmentTag } }}
           behavior={{
             initialOpen: true,
             hideAfterSubmit: false,

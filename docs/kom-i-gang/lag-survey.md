@@ -28,15 +28,14 @@ Survey-ID-en holder svarene sammen i dashboardet: alle svar med samme survey-ID 
 
 ## Hvor og når brukeren ser surveyen {#visning}
 
-Under **Visning** ved forhåndsvisningen velger dere hvordan surveyen skal vises i appen. Valget lagres med utkastet og står på versjonssiden når dere deler en versjon. Det er en beskjed til utvikleren, som setter surveyen inn i appen.
+Velg **Visning** i forhåndsvisningen. Nye utkast starter med **Flytende panel**.
 
-**Flytende panel** er valgt i nye utkast. Da ligger widgeten nederst til høyre i nettleservinduet. Den er bare åpen når siden lastes hvis den får lagre at brukeren lukker den. Med standardinnstillingen krever det Nav-dekoratøren og at brukeren har samtykket. Ellers starter den minimert som knappen **Gi tilbakemelding**, og brukeren åpner surveyen selv. Lukker brukeren panelet med krysset, blir det liggende som knappen, og etter innsending forsvinner det helt når brukeren lukker det. Se [Lagring](/guider/lagring#uten-samtykke).
+| Visning | Hva brukeren ser |
+| :--- | :--- |
+| **Flytende panel** | Et panel nederst i vinduet. Med standardinnstillingene starter det minimert som **Gi tilbakemelding** når widgeten mangler [samtykke til lagring](/guider/lagring#uten-samtykke). |
+| **Ved innholdet** | Surveyen står på siden der utvikleren setter den inn, for eksempel under en resultatliste. Kvitteringen vises på samme sted. |
 
-Velg **Ved innholdet** når surveyen spør om en bestemt del av siden. Da er den en del av siden, og brukeren kan ikke lukke den. Den lagrer ingenting, og vises derfor også for brukere som ikke har samtykket. Se [Vis surveyen ved innholdet](/guider/inline-survey) for hva som ellers er annerledes for brukeren.
-
-Når **Ved innholdet** er valgt, viser forhåndsvisningen surveyen ved et eksempelinnhold, og **Prøv i egen fane** gjør det samme. Under **Bredde i forhåndsvisningen** kan dere se surveyen i **Full bredde**, **Smal kolonne** og **Mobil**. I **Plassering i appen (valgfritt)** kan dere skrive hvor surveyen skal stå, for eksempel «Under resultatlisten». Utvikleren ser teksten på versjonssiden. Plasseringen hører til **Ved innholdet** og lagres ikke når **Flytende panel** er valgt.
-
-Dere kan bytte visning uten at spørsmålene, sidene eller reglene for når et spørsmål vises, endres.
+Med **Ved innholdet** kan dere prøve ulike bredder under **Bredde i forhåndsvisningen**. Bruk **Plassering i appen (valgfritt)** hvis utvikleren trenger en beskjed om hvor surveyen skal stå.
 
 ## Sjekk surveyen før dere deler
 
@@ -58,12 +57,10 @@ Den delte versjonen beholder innholdet sitt når dere fortsetter å redigere utk
 Fra versjonssiden kan dere:
 
 - velge **Kopier TypeScript** for å hente surveyen til appen
-- velge **Kopier eksempelet** under **Slik viser appen surveyen** for å hente et eksempel med `LumiSurveyInline` eller `LumiSurveyDock`, etter visningen dere har valgt
+- velge **Kopier eksempelet** under **Slik viser appen surveyen** for å hente koden for valgt visning
 - velge **Kopier lenke og sammendrag** for å lime inn lenken i en oppgave eller pull request
 - se under **Hva er endret?** hva som er endret fra forrige delte versjon, også visningen og plasseringen
 - prøve surveyen i den ekte widgeten uten å sende inn data
-
-**Visning** står sammen med survey-ID-en på versjonssiden, og **Plassering** står der når dere har skrevet en. Versjoner som ble delt før valget fantes, vises som **Flytende panel**.
 
 ### Endringer som krever ny survey-ID
 

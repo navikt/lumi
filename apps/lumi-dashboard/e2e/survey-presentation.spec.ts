@@ -246,9 +246,8 @@ test("places a survey at the content, previews it and shares it with the develop
     "// Krever @navikt/lumi-survey 2.6.0 eller nyere.",
   );
   await expect(example).toContainText("<LumiSurveyInline");
-  await expect(example).toContainText(
-    'context={{ tags: { surface: "inline", placement: "under-resultatlisten" } }}',
-  );
+  await expect(example).toContainText("// Plassering: Under resultatlisten");
+  await expect(example).not.toContainText("context=");
   await expect(
     page.getByRole("button", { name: "Kopier eksempelet" }),
   ).toBeVisible();

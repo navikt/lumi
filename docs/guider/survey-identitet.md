@@ -37,7 +37,7 @@ når surveyen redigeres der.
 | Rette skrivefeil uten å endre betydningen | Rette teksten i et spørsmål eller svaralternativ | Ja | Lumi API godtar endringen. Gamle og nye svar kan fortsatt sammenlignes. |
 | Endre hjelpetekst eller `description` | Endre **Hjelpetekst** | Ja | Teksten er ikke en del av den låste definisjonen. |
 | Endre visuell styling eller layout | Endre **Felles overskrift på siden** eller fordele spørsmålene på sidene på en annen måte | Ja | Endringen påvirker ikke den analytiske strukturen. |
-| Bytte mellom panelet og visning ved innholdet | Velge **Flytende panel** eller **Ved innholdet** under **Visning** | Ja | Visningen er ikke en del av surveyen som sendes inn. Svarene fra begge visningene havner i samme analyseserie. Sett `context.tags` hvis dere vil skille dem, se [Skill plasseringene med tags](/guider/context-og-tags#plassering). |
+| Bytte mellom panelet og visning ved innholdet | Velge **Flytende panel** eller **Ved innholdet** under **Visning** | Ja | Svarene vises fortsatt samlet i dashboardet. |
 | Endre spørsmålstekst eller teksten til et svaralternativ uten å endre betydningen | Skrive om **Spørsmålstekst** eller teksten i et svaralternativ | Ja | Lumi API godtar endringen, men eldre svar beholder de gamle tekstene. Hold endringen liten. |
 | Endre hva et spørsmål eller svaralternativ betyr | Skrive om teksten slik at spørsmålet eller svaret betyr noe annet | Nei | Lumi API kan godta en ren tekstendring, men analysen blander da svar på to ulike spørsmål. |
 | Endre `required` eller `visibleIf` | Slå **Må besvares** av eller på, eller endre når et spørsmål vises | Ja, hvis trendene fortsatt kan sammenlignes | Lumi API godtar endringen, men den kan endre hvem som får eller svarer på spørsmålet. Bruk ny ID hvis trendene ikke lenger kan sammenlignes. |
@@ -127,12 +127,6 @@ over, må appen bruke en ny `surveyId` når den tar versjonen i bruk, også i de
 
 Dere kan derfor ikke gjøre strukturelle endringer under samme `surveyId` ved å
 sette `surveyVersion`. Bruk en ny `surveyId`.
-
-::: info Eldre widget-versjoner
-Lumi API godtar fortsatt `schemaVersion: 1` i en overgangsperiode. I slike
-innsendinger kan den avledede definisjonen mangle spørsmål som brukeren ikke
-svarte på. Ikke bruk dette som en måte å endre en survey som er i produksjon.
-:::
 
 ## Sjekkliste før dere tar i bruk en endring
 

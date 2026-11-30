@@ -384,7 +384,7 @@ describe("StageSurface at the content", () => {
     expect(onAnswersChange).toHaveBeenLastCalledWith({});
   });
 
-  it("shows the questions the tags of the embed example show", async () => {
+  it("keeps the placement note out of the survey context in both display modes", async () => {
     const question = (id: string, key: string, value: string) => ({
       id,
       type: "text" as const,
@@ -412,9 +412,9 @@ describe("StageSurface at the content", () => {
     const { rerender } = render(
       <StageSurface {...props} document={byTags} presentation={atContent} />,
     );
-    expect(screen.getAllByRole("textbox")).toHaveLength(3);
+    expect(screen.getByRole("textbox", { name: /Noe mer/ })).toBeVisible();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
 
-    // The example for the floating panel sets no such tags.
     rerender(<StageSurface {...props} document={byTags} />);
     expect(
       await screen.findByRole("textbox", { name: /Noe mer\?/ }),
@@ -444,7 +444,7 @@ describe("StageSurface at the content", () => {
                 { value: "ja", label: "Ja" },
                 { value: "nei", label: "Nei" },
               ],
-              visibleIf: shownBy("placement", "under-resultatlisten"),
+              visibleIf: shownBy("deviceType", "desktop"),
             },
             {
               id: "hva",
@@ -476,26 +476,22 @@ describe("StageSurface at the content", () => {
     );
     const onViewportChange = vi.fn();
     const onAnswersChange = vi.fn();
-    const stage = (
-      presentation: typeof atContent,
-      inlineWidth: "full" | "mobile",
-    ) => (
+    const stage = (inlineWidth: "full" | "mobile") => (
       <StageSurface
         {...props}
         document={document}
-        presentation={presentation}
+        presentation={atContent}
         inlineWidth={inlineWidth}
         onViewportChange={onViewportChange}
         onAnswersChange={onAnswersChange}
       />
     );
     // What the editor marks, next to what the real survey shows.
-    const compare = (presentation: typeof atContent) => {
+    const compare = () => {
       const marked = computeLiveVisibility(
         document,
         onAnswersChange.mock.lastCall?.[0] ?? {},
         props.environmentTag,
-        presentation,
         onViewportChange.mock.lastCall?.[0],
       );
       // The prompt of the first question is also the survey's heading.
@@ -509,13 +505,13 @@ describe("StageSurface at the content", () => {
       return shown;
     };
 
-    const { container, rerender } = render(stage(atContent, "full"));
+    const { container, rerender } = render(stage("full"));
     resize(container.firstElementChild as HTMLElement, 1200, 700);
     expect(onViewportChange).toHaveBeenLastCalledWith({
       width: 1200,
       height: 700,
     });
-    expect(compare(atContent)).toEqual({
+    expect(compare()).toEqual({
       fant: true,
       hva: false,
       mobil: false,
@@ -523,21 +519,16 @@ describe("StageSurface at the content", () => {
     });
 
     await user.click(screen.getByRole("radio", { name: "Ja" }));
-    expect(compare(atContent)).toMatchObject({ hva: true });
+    expect(compare()).toMatchObject({ hva: true });
 
-    rerender(stage(atContent, "mobile"));
+    rerender(stage("mobile"));
     expect(onViewportChange).toHaveBeenLastCalledWith({
       width: 360,
       height: 700,
     });
-    expect(compare(atContent)).toMatchObject({ mobil: true, pc: false });
-
-    // Another placement hides the first question. The survey keeps its
-    // answer, and hides the question that follows it too.
-    const elsewhere = { mode: "inline" as const, placementNote: "Øverst" };
-    rerender(stage(elsewhere, "mobile"));
+    // The narrower viewport hides the desktop question and its follow-up.
     expect(onAnswersChange).toHaveBeenLastCalledWith({ fant: "ja" });
-    expect(compare(elsewhere)).toEqual({
+    expect(compare()).toEqual({
       fant: false,
       hva: false,
       mobil: true,

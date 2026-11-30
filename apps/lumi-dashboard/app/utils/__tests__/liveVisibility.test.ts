@@ -43,56 +43,20 @@ const document: SurveyDocumentV1 = {
   ],
 };
 
-const atTheContent = {
-  mode: "inline" as const,
-  placementNote: "Under resultatlisten",
-};
-const asPanel = { mode: "dock" as const, placementNote: null };
-
 describe("computeLiveVisibility", () => {
-  it("evaluates the conditions with the tags the preview at the content has", () => {
-    const visibility = computeLiveVisibility(
-      document,
-      {},
-      "survey-workshop-editor",
-      atTheContent,
-    );
-
-    expect(Object.fromEntries(visibility)).toEqual({
-      hvorfor: false,
-      flate: true,
-      sted: true,
-      miljo: true,
-    });
-  });
-
-  it("evaluates them with only the environment for the floating panel", () => {
-    const visibility = computeLiveVisibility(
-      document,
-      {},
-      "survey-workshop-editor",
-      asPanel,
-    );
-
-    expect(Object.fromEntries(visibility)).toEqual({
-      hvorfor: false,
-      flate: false,
-      sted: false,
-      miljo: true,
-    });
-  });
-
-  it("follows the answers in the preview, and a changed placement", () => {
+  it("uses only the preview environment for tag conditions", () => {
     const visibility = computeLiveVisibility(
       document,
       { valg: "nei" },
       "survey-workshop-editor",
-      { mode: "inline", placementNote: "Over kalkulatoren" },
     );
 
-    expect(visibility.get("hvorfor")).toBe(true);
-    expect(visibility.get("flate")).toBe(true);
-    expect(visibility.get("sted")).toBe(false);
+    expect(Object.fromEntries(visibility)).toEqual({
+      hvorfor: true,
+      flate: false,
+      sted: false,
+      miljo: true,
+    });
   });
 
   it("evaluates the device type from the width of the page in the preview", () => {
@@ -115,7 +79,6 @@ describe("computeLiveVisibility", () => {
           byDevice,
           {},
           "survey-workshop-editor",
-          atTheContent,
           width === undefined ? undefined : { width, height: 700 },
         ),
       );
@@ -127,7 +90,7 @@ describe("computeLiveVisibility", () => {
     expect(at()).toEqual({ mobil: false, nettbrett: false, pc: false });
   });
 
-  it("hides a follow-up when the placement hides the question it follows, also with the answer kept", () => {
+  it("hides a follow-up when the viewport hides the question it follows, also with the answer kept", () => {
     const followUp: SurveyDocumentV1 = {
       authoringSchemaVersion: 1,
       pages: [
@@ -144,9 +107,9 @@ describe("computeLiveVisibility", () => {
               ],
               visibleIf: {
                 field: "METADATA",
-                key: "placement",
+                key: "deviceType",
                 operator: "EQ",
-                value: "under-resultatlisten",
+                value: "desktop",
               },
             },
             {
@@ -164,19 +127,17 @@ describe("computeLiveVisibility", () => {
 
     expect(
       Object.fromEntries(
-        computeLiveVisibility(
-          followUp,
-          answers,
-          "survey-workshop-editor",
-          atTheContent,
-        ),
+        computeLiveVisibility(followUp, answers, "survey-workshop-editor", {
+          width: 1200,
+          height: 700,
+        }),
       ),
     ).toEqual({ fant: true, hva: true });
     expect(
       Object.fromEntries(
         computeLiveVisibility(followUp, answers, "survey-workshop-editor", {
-          mode: "inline",
-          placementNote: "Over kalkulatoren",
+          width: 360,
+          height: 700,
         }),
       ),
     ).toEqual({ fant: false, hva: false });

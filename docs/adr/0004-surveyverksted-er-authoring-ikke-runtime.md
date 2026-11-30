@@ -92,8 +92,8 @@ innholdet, og kan beskrive plasseringen i appen (#805, #806).
   og appen velger komponent og plassering i koden.
 - Prosjekter og revisjoner fra før valget fantes, er flytende panel.
 - Forhåndsvisningen bruker komponenten som hører til valget, `LumiSurveyDock`
-  eller `LumiSurveyInline`, med inert transport som før. Ved innholdet setter
-  den de samme `context.tags` som innbyggingseksempelet på versjonssiden.
+  eller `LumiSurveyInline`, med inert transport. Plasseringsbeskrivelsen vises
+  som tekst til utvikleren.
 - Et API fra før V29 kjenner ikke kolonnene. Kolonnene på revisjonen har
   derfor ingen standardverdi, og en trigger kopierer prosjektets verdier når en
   revisjon opprettes uten dem. Valget fryses dermed riktig også mens gamle og

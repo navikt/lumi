@@ -6,8 +6,6 @@ import {
   classifyDeviceTypeByViewport,
   resolveDocumentVisibility,
 } from "@navikt/lumi-survey";
-import type { SurveyPresentation } from "~/types/surveyAuthoring";
-import { previewContextTags } from "~/utils/surveyRevision";
 
 /** The size of the page the preview shows the survey on. */
 export interface PreviewViewport {
@@ -23,11 +21,10 @@ export interface PreviewViewport {
  */
 export function previewMetadata(
   environment: string,
-  presentation: SurveyPresentation,
   viewport?: PreviewViewport,
 ): Record<string, unknown> {
   return {
-    ...previewContextTags(environment, presentation),
+    environment,
     ...(viewport
       ? { viewport, deviceType: classifyDeviceTypeByViewport(viewport.width) }
       : {}),
@@ -51,14 +48,13 @@ export function computeLiveVisibility(
   document: SurveyDocumentV1,
   answers: Record<string, LumiSurveyAnswerValue>,
   environment: string,
-  presentation: SurveyPresentation,
   viewport?: PreviewViewport,
 ): Map<string, boolean> {
   const questions = document.pages.flatMap((page) => page.questions);
   const { visibleQuestionIds } = resolveDocumentVisibility(
     questions,
     answers,
-    previewMetadata(environment, presentation, viewport),
+    previewMetadata(environment, viewport),
   );
   const visibility = new Map<string, boolean>();
   for (const question of questions) {
