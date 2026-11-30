@@ -55,22 +55,20 @@ import type {
  *   survey={survey}
  *   transport={{ endpoint: "/api/lumi/feedback" }}
  *   headingLevel="3"
- *   context={{ tags: { surface: "inline", placement: "under-result-list" } }}
  * />
  * ```
  */
 export interface LumiSurveyInlineProps {
   /**
    * Identifies the survey in Lumi. The same `surveyId` can be shown in several
-   * places, also on one page. Tell the places apart with `context.tags`. A
+   * places, also on one page. A
    * new `surveyId` starts the survey over, without the answers given so far.
    * @example "sokeresultat-tilbakemelding"
    */
   surveyId: string;
 
   /**
-   * Survey document from Surveyverksted or code. An inline survey takes a
-   * version 1 document with `pages`, not the older flat configuration.
+   * Survey document with pages and questions, as exported by Surveyverksted.
    */
   survey: SurveyDocumentV1;
 
@@ -126,8 +124,7 @@ export interface LumiSurveyInlineProps {
 
   /**
    * Structured context for segmentation (`tags`) and optional diagnostic data
-   * (`debug`). Use tags such as `surface: "inline"` and `placement` to tell
-   * where on the page an answer came from. System fields (viewport,
+   * (`debug`). System fields (viewport,
    * screenResolution, deviceType, userAgent) are auto-collected.
    *
    * Note: `url` is never auto-collected. `pathname` can be auto-collected if

@@ -62,10 +62,7 @@ const Calculator = () => (
   </HostContent>
 );
 
-const ARTICLES = [
-  { placement: "artikkel-1", title: "Første artikkel" },
-  { placement: "artikkel-2", title: "Andre artikkel" },
-] as const;
+const ARTICLE_TITLES = ["Første artikkel", "Andre artikkel"];
 
 /**
  * A page from an app with the survey placed in its content. The dock example
@@ -136,23 +133,13 @@ export const InlineExamplePage = ({
 
       {layout === "repeated" && (
         <div className="lumi-storybook-inline-page__main">
-          {ARTICLES.map((article) => (
-            <VStack key={article.placement} gap="space-8">
-              <HostContent title={article.title}>
+          {ARTICLE_TITLES.map((title) => (
+            <VStack key={title} gap="space-8">
+              <HostContent title={title}>
                 <BodyLong>Her står teksten i artikkelen.</BodyLong>
                 <ExampleNote>Eksempelinnhold fra appen.</ExampleNote>
               </HostContent>
-              <LumiSurveyInline
-                {...props}
-                transport={previewTransport}
-                context={{
-                  ...props.context,
-                  tags: {
-                    ...props.context?.tags,
-                    placement: article.placement,
-                  },
-                }}
-              />
+              <LumiSurveyInline {...props} transport={previewTransport} />
             </VStack>
           ))}
         </div>
@@ -170,7 +157,7 @@ export const InlineExamplePage = ({
             code={JSON.stringify(lastSubmission.transportPayload, null, 2)}
             title="Siste innsending"
             badge="schemaVersion 2"
-            note="Samme transport-payload som fra LumiSurveyDock. context.tags viser hvor på siden svaret kom fra."
+            note="Dette sender widgeten til appens backend."
             tone="payload"
           />
         )}

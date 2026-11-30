@@ -21,9 +21,6 @@ export function KalkulatorSide() {
         survey={survey}
         transport={{ endpoint: "/api/lumi/feedback" }}
         headingLevel="3"
-        context={{
-          tags: { surface: "inline", placement: "under-kalkulator" },
-        }}
       />
     </>
   );
@@ -35,9 +32,6 @@ const NARROW_COLUMN_SOURCE = `<aside className="sidekolonne">
     survey={survey}
     transport={{ endpoint: "/api/lumi/feedback" }}
     headingLevel="3"
-    context={{
-      tags: { surface: "inline", placement: "sidekolonne" },
-    }}
   />
 </aside>`;
 
@@ -47,7 +41,6 @@ const REPEATED_SOURCE = `<ForsteArtikkel />
   survey={survey}
   transport={{ endpoint: "/api/lumi/feedback" }}
   headingLevel="3"
-  context={{ tags: { surface: "inline", placement: "artikkel-1" } }}
 />
 
 <AndreArtikkel />
@@ -56,7 +49,6 @@ const REPEATED_SOURCE = `<ForsteArtikkel />
   survey={survey}
   transport={{ endpoint: "/api/lumi/feedback" }}
   headingLevel="3"
-  context={{ tags: { surface: "inline", placement: "artikkel-2" } }}
 />`;
 
 const PAGES_SOURCE = `<LumiSurveyInline
@@ -65,9 +57,6 @@ const PAGES_SOURCE = `<LumiSurveyInline
   transport={{ endpoint: "/api/lumi/feedback" }}
   headingLevel="3"
   behavior={{ showProgress: true }}
-  context={{
-    tags: { surface: "inline", placement: "under-kalkulator" },
-  }}
 />`;
 
 const meta: Meta<typeof LumiSurveyInline> = {
@@ -87,12 +76,6 @@ const meta: Meta<typeof LumiSurveyInline> = {
     survey: INLINE_CONTENT_DOCUMENT,
     transport: SUCCESS_TRANSPORT,
     headingLevel: "3",
-    context: {
-      tags: {
-        surface: "inline",
-        placement: "under-kalkulator",
-      },
-    },
   },
   argTypes: {
     transport: { control: false },
@@ -138,12 +121,6 @@ export const NarrowColumn: Story = {
   args: {
     surveyId: "storybook-inline-column",
     survey: INLINE_NARROW_COLUMN_DOCUMENT,
-    context: {
-      tags: {
-        surface: "inline",
-        placement: "sidekolonne",
-      },
-    },
   },
   parameters: {
     docs: {
@@ -167,17 +144,12 @@ export const SeveralOnOnePage: Story = {
   args: {
     surveyId: "storybook-inline-repeated",
     survey: INLINE_REPEATED_DOCUMENT,
-    context: {
-      tags: {
-        surface: "inline",
-      },
-    },
   },
   parameters: {
     docs: {
       description: {
         story:
-          "To artikler bruker samme surveyId. Hver survey har sine egne svar og sin egen kvittering, og context.tags.placement forteller hvilken artikkel svaret gjelder.",
+          "To artikler bruker samme surveyId. Hver survey har egne svar og egen kvittering.",
       },
     },
   },
