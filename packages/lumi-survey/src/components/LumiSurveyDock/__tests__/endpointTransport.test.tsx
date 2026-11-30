@@ -92,9 +92,10 @@ describe("LumiSurveyDock with transport={{ endpoint }}", () => {
 
     expect(dock()).toBeNull();
     expect(notShownErrors(error)).toHaveLength(1);
-    expect(String(notShownErrors(error)[0]?.[0])).toContain(
-      "not on the page's own origin",
-    );
+    const message = String(notShownErrors(error)[0]?.[0]);
+    expect(message).toContain("endpoint is not on the page's own origin");
+    expect(message).not.toContain("lumi-api.example");
+    expect(message).not.toContain(window.location.origin);
   });
 
   it("shows the survey once the endpoint becomes valid", async () => {

@@ -46,6 +46,12 @@ describe("describeTransportShape", () => {
 });
 
 describe("resolveEndpoint", () => {
+  const nonEmptyString = "endpoint must be a non-empty string";
+  const pathOrUrl =
+    'endpoint must start with "/" or be a URL on the same origin';
+  const ownOrigin =
+    "endpoint is not on the page's own origin. Send the answers to the app's own backend, which forwards them to Lumi API";
+
   it("accepts a path or a URL on the page's own origin", () => {
     expect(resolveEndpoint("/api/lumi/feedback")).toEqual({
       ok: true,
@@ -58,24 +64,35 @@ describe("resolveEndpoint", () => {
   });
 
   it.each([
-    ["an empty string", ""],
-    ["a missing value", undefined],
-    ["a value from a missing environment variable", "undefined/api/lumi"],
-    ["a path relative to the page", "api/lumi/feedback"],
-    ["a protocol-relative URL", "//evil.example/api"],
+    ["an empty string", "", nonEmptyString],
+    ["a missing value", undefined, nonEmptyString],
+    ["an object", { endpoint: "/api/lumi/private" }, nonEmptyString],
+    [
+      "a value from a missing environment variable",
+      "undefined/api/lumi",
+      pathOrUrl,
+    ],
+    ["a path relative to the page", "api/lumi/feedback", pathOrUrl],
+    ["a protocol-relative URL", "//evil.example/api", pathOrUrl],
+    [
+      "a malformed HTTP URL",
+      "https://[invalid]/api/lumi/private",
+      "endpoint is not a valid URL",
+    ],
     // These pass the form check, and the URL parser turns them into
     // protocol-relative URLs, so only the origin check stops them.
-    ["a backslash after the slash", "/\\evil.example/api"],
-    ["a tab between the slashes", "/\t/evil.example/api"],
-    ["another origin", "https://lumi-api.example/api/v1/feedback"],
-    ["a cluster-internal address", "http://lumi-api.team-esyfo/api"],
-  ])("rejects %s", (_name, endpoint) => {
-    expect(resolveEndpoint(endpoint)).toMatchObject({ ok: false });
+    ["a backslash after the slash", "/\\evil.example/api", ownOrigin],
+    ["a tab between the slashes", "/\t/evil.example/api", ownOrigin],
+    ["another origin", "https://lumi-api.example/api/v1/feedback", ownOrigin],
+    ["a cluster-internal address", "http://lumi-api.team-esyfo/api", ownOrigin],
+  ])("rejects %s with a fixed diagnostic", (_name, endpoint, problem) => {
+    expect(resolveEndpoint(endpoint)).toEqual({ ok: false, problem });
   });
 });
 
 describe("createEndpointTransport", () => {
   const fetchMock = vi.fn();
+  const endpoint = `${window.location.origin}/api/lumi/survey-ref?case=case-ref`;
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
@@ -112,14 +129,14 @@ describe("createEndpointTransport", () => {
       new Response(null, { status: 503, headers: { "Retry-After": "1" } }),
     );
 
-    const error = await createEndpointTransport("/api")
+    const error = await createEndpointTransport(endpoint)
       .submit(submission)
       .catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(LumiSurveyHttpError);
     expect(error).toMatchObject({ status: 503, retryAfterSeconds: 1 });
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("status 503"),
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      "[Lumi] Sending the survey failed with status 503: The endpoint returned an unsuccessful response.",
     );
   });
 
@@ -129,8 +146,11 @@ describe("createEndpointTransport", () => {
     fetchMock.mockResolvedValue(redirect);
 
     await expect(
-      createEndpointTransport("/api").submit(submission),
+      createEndpointTransport(endpoint).submit(submission),
     ).rejects.toMatchObject({ status: 0 });
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      "[Lumi] Sending the survey failed with status 0: The endpoint redirected instead of answering. The login may have expired, or the path differs from the route, for example in the base path or a trailing slash.",
+    );
   });
 
   it("treats a web page answered with 200 as a failure", async () => {
@@ -142,8 +162,11 @@ describe("createEndpointTransport", () => {
     );
 
     await expect(
-      createEndpointTransport("/api").submit(submission),
+      createEndpointTransport(endpoint).submit(submission),
     ).rejects.toMatchObject({ status: 200 });
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      "[Lumi] Sending the survey failed with status 200: The endpoint answered with a web page, not the backend route. Check the path and the base path.",
+    );
   });
 
   it("reads the content type without regard to case", async () => {

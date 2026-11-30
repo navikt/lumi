@@ -57,7 +57,7 @@ export function resolveEndpoint(endpoint: unknown): EndpointResolution {
   if (typeof endpoint !== "string" || endpoint.trim() === "") {
     return {
       ok: false,
-      problem: `endpoint must be a non-empty string, got ${JSON.stringify(endpoint)}`,
+      problem: "endpoint must be a non-empty string",
     };
   }
 
@@ -67,7 +67,7 @@ export function resolveEndpoint(endpoint: unknown): EndpointResolution {
   if (!isRootPath && !isAbsoluteUrl) {
     return {
       ok: false,
-      problem: `endpoint must start with "/" or be a URL on the same origin, got "${value}"`,
+      problem: 'endpoint must start with "/" or be a URL on the same origin',
     };
   }
 
@@ -79,12 +79,13 @@ export function resolveEndpoint(endpoint: unknown): EndpointResolution {
   try {
     url = new URL(value, document.baseURI);
   } catch {
-    return { ok: false, problem: `endpoint "${value}" is not a valid URL` };
+    return { ok: false, problem: "endpoint is not a valid URL" };
   }
   if (url.origin !== window.location.origin) {
     return {
       ok: false,
-      problem: `endpoint "${value}" is on ${url.origin}, not on the page's own origin ${window.location.origin}. Send the answers to the app's own backend, which forwards them to Lumi API.`,
+      problem:
+        "endpoint is not on the page's own origin. Send the answers to the app's own backend, which forwards them to Lumi API",
     };
   }
 
@@ -119,37 +120,42 @@ export function createEndpointTransport(url: string): LumiSurveyTransport {
       });
 
       if (response.type === "opaqueredirect") {
+        const reason =
+          "The endpoint redirected instead of answering. The login may have expired, or the path differs from the route, for example in the base path or a trailing slash.";
         throw failure(
-          new LumiSurveyHttpError(0, {
-            message:
-              "Lumi: The endpoint redirected instead of answering. The login may have expired, or the path differs from the route, for example in the base path or a trailing slash.",
-          }),
-          url,
+          new LumiSurveyHttpError(0, { message: `Lumi: ${reason}` }),
+          reason,
         );
       }
       if (!response.ok) {
-        throw failure(LumiSurveyHttpError.fromResponse(response), url);
+        throw failure(
+          LumiSurveyHttpError.fromResponse(response),
+          "The endpoint returned an unsuccessful response.",
+        );
       }
       const contentType = response.headers.get("Content-Type") ?? "";
       if (contentType.toLowerCase().includes("text/html")) {
+        const reason =
+          "The endpoint answered with a web page, not the backend route. Check the path and the base path.";
         throw failure(
           new LumiSurveyHttpError(response.status, {
-            message:
-              "Lumi: The endpoint answered with a web page, not the backend route. Check the path and the base path.",
+            message: `Lumi: ${reason}`,
           }),
-          url,
+          reason,
         );
       }
     },
   };
 }
 
-function failure(error: LumiSurveyHttpError, url: string): LumiSurveyHttpError {
-  // One line per error answer helps teams find the cause without the payload,
-  // which may contain personal data, ever reaching the console. Network
-  // errors and timeouts already show in DevTools.
+function failure(
+  error: LumiSurveyHttpError,
+  reason: string,
+): LumiSurveyHttpError {
+  // Log only the status and a fixed reason. The URL and payload can contain
+  // personal data.
   console.error(
-    `[Lumi] Sending the survey to ${url} failed with status ${error.status}: ${error.message}`,
+    `[Lumi] Sending the survey failed with status ${error.status}: ${reason}`,
   );
   return error;
 }

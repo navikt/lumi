@@ -69,7 +69,7 @@ stien blir `undefined/api/lumi/feedback`.
 
 Widgeten viser en feilmelding når innsendingen feiler. Med `{ endpoint }`
 skriver widgeten også en melding som starter med
-`[Lumi] Sending the survey to` i konsollen, med status og årsak. Se ellers først
+`[Lumi] Sending the survey failed` i konsollen, med status og årsak. Se ellers først
 i nettverksfanen i DevTools hvilken status kallet til appens backend får. Kallet
 videre til Lumi API vises ikke i nettleseren, så detaljene står i loggene til
 backenden. Ruten i
