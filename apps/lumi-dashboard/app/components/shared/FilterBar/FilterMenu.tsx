@@ -151,32 +151,30 @@ export function FilterMenu({
                   </ActionMenu.RadioGroup>
                 ) : null}
 
-                {features.showTextFilter || params.textResponse ? (
-                  <ActionMenu.RadioGroup
-                    label="Tekstsvar"
-                    value={params.textResponse ?? ""}
-                    onValueChange={(value) =>
-                      setParams({
-                        textResponse:
-                          value === "with" || value === "without"
-                            ? value
-                            : undefined,
-                        hasText: undefined,
-                        page: "1",
-                      })
-                    }
-                  >
-                    <ActionMenu.RadioItem value="">
-                      Alle svar
-                    </ActionMenu.RadioItem>
-                    <ActionMenu.RadioItem value="with">
-                      {TEXT_RESPONSE_FILTER_LABELS.with}
-                    </ActionMenu.RadioItem>
-                    <ActionMenu.RadioItem value="without">
-                      {TEXT_RESPONSE_FILTER_LABELS.without}
-                    </ActionMenu.RadioItem>
-                  </ActionMenu.RadioGroup>
-                ) : null}
+                <ActionMenu.RadioGroup
+                  label="Tekstsvar"
+                  value={params.textResponse ?? ""}
+                  onValueChange={(value) =>
+                    setParams({
+                      textResponse:
+                        value === "with" || value === "without"
+                          ? value
+                          : undefined,
+                      hasText: undefined,
+                      page: "1",
+                    })
+                  }
+                >
+                  <ActionMenu.RadioItem value="">
+                    Alle svar
+                  </ActionMenu.RadioItem>
+                  <ActionMenu.RadioItem value="with">
+                    {TEXT_RESPONSE_FILTER_LABELS.with}
+                  </ActionMenu.RadioItem>
+                  <ActionMenu.RadioItem value="without">
+                    {TEXT_RESPONSE_FILTER_LABELS.without}
+                  </ActionMenu.RadioItem>
+                </ActionMenu.RadioGroup>
 
                 {features.showRatingFilter && !hasRatingAnswerFilter ? (
                   <ActionMenu.Group label="Vis kun">

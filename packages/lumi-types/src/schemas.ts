@@ -89,6 +89,7 @@ export type FeedbackParams = z.infer<typeof FeedbackParamsSchema>;
 
 export const TopTasksParamsSchema = z.object({
   textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -108,6 +109,7 @@ export type TopTasksParams = z.infer<typeof TopTasksParamsSchema>;
 
 export const DiscoveryParamsSchema = z.object({
   textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -125,6 +127,7 @@ export type DiscoveryParams = z.infer<typeof DiscoveryParamsSchema>;
 
 export const BlockerParamsSchema = z.object({
   textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),

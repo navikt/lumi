@@ -37,6 +37,7 @@ class DiscoveryRoutesTest : FunSpec({
         taskText: String,
         success: String, // "yes", "partial", "no"
         blocker: String? = null,
+        segment: String = "arbeidstaker",
     ): String {
         val blockerAnswer = if (blocker != null) """
             ,{
@@ -52,7 +53,7 @@ class DiscoveryRoutesTest : FunSpec({
               "schemaVersion": 1,
               "surveyId": "$surveyId",
               "surveyType": "discovery",
-              "context": {"deviceType": "desktop"},
+              "context": {"deviceType": "desktop", "tags": {"rolle": "$segment"}},
               "answers": [
                 {
                   "fieldId": "task",
@@ -218,6 +219,44 @@ class DiscoveryRoutesTest : FunSpec({
 
             // Only 2 should be in range
             stats.totalSubmissions shouldBe 2
+        }
+    }
+
+    test("GET /api/v1/intern/stats/discovery combines the app, segment and answer filters") {
+        testApplication {
+            application { testModule() }
+
+            val team = "flex"
+            val surveyId = "survey-discovery-segments"
+            val submittedAt = OffsetDateTime.parse("2026-01-15T10:00:00+01:00")
+            suspend fun insert(app: String, segment: String, success: String, taskText: String) {
+                insertTestFeedbackWithJson(
+                    team = team,
+                    app = app,
+                    feedbackJson = discoveryJson(surveyId, taskText, success, segment = segment),
+                    opprettet = submittedAt,
+                )
+            }
+            insert("spinnsyn", "arbeidsgiver", "yes", "Sjekke fravær")
+            insert("spinnsyn", "arbeidsgiver", "no", "Finne veiledning")
+            insert("spinnsyn", "arbeidstaker", "yes", "Søke om sykepenger")
+            insert("annen-app", "arbeidsgiver", "yes", "Se utbetaling")
+
+            val client = createTestClient()
+            val scope = "team=$team&app=spinnsyn&surveyId=$surveyId&textResponse=with&choice=success:yes"
+            suspend fun stats(segment: String): DiscoveryStatsResponse {
+                val response = client.get("/api/v1/intern/stats/discovery?$scope&segment=rolle:$segment") {
+                    header(HttpHeaders.Authorization, "Bearer test-token")
+                }
+                response.status shouldBe HttpStatusCode.OK
+                return json.decodeFromString(response.bodyAsText())
+            }
+            val employer = stats("arbeidsgiver")
+            employer.totalSubmissions shouldBe 1
+            employer.recentResponses.single().task shouldBe "Sjekke fravær"
+            val employee = stats("arbeidstaker")
+            employee.totalSubmissions shouldBe 1
+            employee.recentResponses.single().task shouldBe "Søke om sykepenger"
         }
     }
 

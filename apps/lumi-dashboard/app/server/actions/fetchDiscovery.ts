@@ -11,28 +11,13 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { DiscoveryResponse } from "~/types/api";
-import { type DiscoveryParams, DiscoveryParamsSchema } from "~/types/schemas";
+import { DiscoveryParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
-
-type DiscoveryActionParams = DiscoveryParams;
-
-function toMockSearchParams(data: DiscoveryActionParams): URLSearchParams {
-  const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(data)) {
-    if (Array.isArray(value)) {
-      if (value.length > 0) {
-        searchParams.set(key, value.join(","));
-      }
-      continue;
-    }
-
-    if (value) {
-      searchParams.set(key, value);
-    }
-  }
-  return searchParams;
-}
+import {
+  toStatsMockSearchParams,
+  transformStatsToBackendParams,
+} from "./fetchStats";
 
 export const fetchDiscoveryServerFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -44,26 +29,13 @@ export const fetchDiscoveryServerFn = createServerFn({ method: "GET" })
       await mockDelay();
       assertMockTeamAccess(data.team);
       assertMockAnalysisBudget(mockFeedbackItems, data);
-      return getMockDiscoveryStats(toMockSearchParams(data));
+      return getMockDiscoveryStats(toStatsMockSearchParams(data));
     }
-
-    const backendParams = {
-      team: data.team,
-      includeArchived: data.includeArchived === "true" ? "true" : undefined,
-      app: data.app,
-      surveyId: data.surveyId,
-      fromDate: data.fromDate,
-      toDate: data.toDate,
-      deviceType: data.deviceType,
-      textResponse: data.textResponse,
-      rating: data.rating,
-      choice: data.choice,
-    };
 
     const url = buildUrl(
       backendUrl,
       "/api/v1/intern/stats/discovery",
-      backendParams,
+      transformStatsToBackendParams(data),
     );
     const response = await lumiApiFetch(url, {
       headers: getHeaders(oboToken),

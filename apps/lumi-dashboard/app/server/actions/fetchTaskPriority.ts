@@ -11,31 +11,13 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { TaskPriorityResponse } from "~/types/api";
-import {
-  type TaskPriorityParams,
-  TaskPriorityParamsSchema,
-} from "~/types/schemas";
+import { TaskPriorityParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
-
-type TaskPriorityActionParams = TaskPriorityParams;
-
-function toMockSearchParams(data: TaskPriorityActionParams): URLSearchParams {
-  const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(data)) {
-    if (Array.isArray(value)) {
-      if (value.length > 0) {
-        searchParams.set(key, value.join(","));
-      }
-      continue;
-    }
-
-    if (value) {
-      searchParams.set(key, value);
-    }
-  }
-  return searchParams;
-}
+import {
+  toStatsMockSearchParams,
+  transformStatsToBackendParams,
+} from "./fetchStats";
 
 export const fetchTaskPriorityServerFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -47,27 +29,13 @@ export const fetchTaskPriorityServerFn = createServerFn({ method: "GET" })
       await mockDelay();
       assertMockTeamAccess(data.team);
       assertMockAnalysisBudget(mockFeedbackItems, data);
-      return getMockTaskPriorityStats(toMockSearchParams(data));
+      return getMockTaskPriorityStats(toStatsMockSearchParams(data));
     }
-
-    const backendParams = {
-      team: data.team,
-      includeArchived: data.includeArchived === "true" ? "true" : undefined,
-      app: data.app,
-      surveyId: data.surveyId,
-      fromDate: data.fromDate,
-      toDate: data.toDate,
-      deviceType: data.deviceType,
-      textResponse: data.textResponse,
-      segment: data.segment?.split(",").filter(Boolean),
-      rating: data.rating,
-      choice: data.choice,
-    };
 
     const url = buildUrl(
       backendUrl,
       "/api/v1/intern/stats/task-priority",
-      backendParams,
+      transformStatsToBackendParams(data),
     );
     const response = await lumiApiFetch(url, {
       headers: getHeaders(oboToken),

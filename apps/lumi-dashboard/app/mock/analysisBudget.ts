@@ -31,6 +31,7 @@ interface SqlFilters {
   fromDate?: string;
   toDate?: string;
   deviceType?: string;
+  segment?: string;
   task?: string;
   textResponse?: string;
 }
@@ -48,6 +49,7 @@ export function assertMockAnalysisBudget(
     fromDate,
     toDate,
     deviceType,
+    segment,
     task,
     textResponse,
   }: SqlFilters,
@@ -60,6 +62,7 @@ export function assertMockAnalysisBudget(
     fromDate,
     toDate,
     deviceType,
+    segment,
     task: task?.trim() || undefined,
     textResponse,
   });
