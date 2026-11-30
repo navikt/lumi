@@ -139,6 +139,7 @@ export function ExportPanel() {
           fromDate: params.fromDate,
           toDate: params.toDate,
           hasText: params.hasText,
+          textResponse: params.textResponse,
           query: params.query,
           lowRating: params.lowRating,
           deviceType: params.deviceType,

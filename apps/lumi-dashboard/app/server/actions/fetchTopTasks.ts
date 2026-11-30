@@ -11,22 +11,11 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { TopTasksResponse } from "~/types/api";
-import { TopTasksParamsSchema } from "~/types/schemas";
+import { type TopTasksParams, TopTasksParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
-interface TopTasksActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  fromDate?: string;
-  toDate?: string;
-  deviceType?: string;
-  task?: string;
-  rating?: string[];
-  choice?: string[];
-}
+type TopTasksActionParams = TopTasksParams;
 
 function toMockSearchParams(data: TopTasksActionParams): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -66,6 +55,7 @@ export const fetchTopTasksServerFn = createServerFn({ method: "GET" })
       fromDate: data.fromDate,
       toDate: data.toDate,
       deviceType: data.deviceType,
+      textResponse: data.textResponse,
       task: data.task,
       rating: data.rating,
       choice: data.choice,

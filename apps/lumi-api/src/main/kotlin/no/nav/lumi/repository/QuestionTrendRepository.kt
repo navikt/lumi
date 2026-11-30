@@ -180,6 +180,7 @@ internal class QuestionTrendSqlFilters(query: StatsQuery) {
             parameters += key.trim()
             parameters += value.trim()
         }
+        query.textResponse?.let { clauses += it.sqlPredicate("f.feedback_json") }
         query.task?.let { addChoiceFilter("task", it) }
         query.ratingFilters.forEach { (filterFieldId, rating) ->
             clauses += """

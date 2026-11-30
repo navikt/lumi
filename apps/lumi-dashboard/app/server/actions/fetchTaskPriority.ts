@@ -11,22 +11,14 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { TaskPriorityResponse } from "~/types/api";
-import { TaskPriorityParamsSchema } from "~/types/schemas";
+import {
+  type TaskPriorityParams,
+  TaskPriorityParamsSchema,
+} from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
-interface TaskPriorityActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  fromDate?: string;
-  toDate?: string;
-  deviceType?: string;
-  segment?: string;
-  rating?: string[];
-  choice?: string[];
-}
+type TaskPriorityActionParams = TaskPriorityParams;
 
 function toMockSearchParams(data: TaskPriorityActionParams): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -66,6 +58,7 @@ export const fetchTaskPriorityServerFn = createServerFn({ method: "GET" })
       fromDate: data.fromDate,
       toDate: data.toDate,
       deviceType: data.deviceType,
+      textResponse: data.textResponse,
       segment: data.segment?.split(",").filter(Boolean),
       rating: data.rating,
       choice: data.choice,

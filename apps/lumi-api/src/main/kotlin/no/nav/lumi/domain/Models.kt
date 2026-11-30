@@ -403,6 +403,15 @@ data class PhraseFilter(
     val surface: String
 )
 
+@Serializable
+enum class TextResponseFilter {
+    @SerialName("with")
+    WITH,
+
+    @SerialName("without")
+    WITHOUT,
+}
+
 /**
  * Query parameters for feedback list.
  * 
@@ -444,6 +453,7 @@ data class FeedbackQuery(
     val ratingFilters: List<Pair<String, Int>> = emptyList(),
     /** Single phrase filter matched by its two normalized content words */
     val phraseFilter: PhraseFilter? = null,
+    val textResponse: TextResponseFilter? = null,
 )
 
 /**
@@ -472,6 +482,7 @@ data class StatsQuery(
     val choiceFilters: List<Pair<String, String>> = emptyList(),
     /** Multi-value rating filters: list of (fieldId, ratingValue) pairs */
     val ratingFilters: List<Pair<String, Int>> = emptyList(),
+    val textResponse: TextResponseFilter? = null,
 )
 
 // ============================================

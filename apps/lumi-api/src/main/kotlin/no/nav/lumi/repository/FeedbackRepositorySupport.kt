@@ -87,13 +87,29 @@ private fun throwAnalysisBudgetExceeded(maxRows: Int, maxJsonBytes: Long): Nothi
     )
 }
 
+private const val TEXT_RESPONSE_PATH = "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
+
+internal fun textResponseFilter(legacyHasText: Boolean, filter: TextResponseFilter?): TextResponseFilter? =
+    filter ?: TextResponseFilter.WITH.takeIf { legacyHasText }
+
+internal fun Query.applyTextResponseFilter(filter: TextResponseFilter?) {
+    if (filter == null) return
+    val hasText = JsonbPathExists(FeedbackTable.feedbackJson, TEXT_RESPONSE_PATH)
+    andWhere { if (filter == TextResponseFilter.WITH) hasText else not(hasText) }
+}
+
+internal fun TextResponseFilter.sqlPredicate(jsonColumn: String): String {
+    val hasText = "jsonb_path_exists($jsonColumn::jsonb, '$TEXT_RESPONSE_PATH')"
+    return if (this == TextResponseFilter.WITH) hasText else "NOT $hasText"
+}
+
 internal fun applyContextTagAnalysisFilters(
     query: Query,
     segments: List<Pair<String, String>>,
     fromDate: String?,
     toDate: String?,
     deviceType: String?,
-    hasText: Boolean,
+    textResponse: TextResponseFilter?,
     lowRating: Boolean,
 ) {
     segments.forEach { (key, value) ->
@@ -127,14 +143,7 @@ internal fun applyContextTagAnalysisFilters(
         }
     }
 
-    if (hasText) {
-        query.andWhere {
-            JsonbPathExists(
-                FeedbackTable.feedbackJson,
-                "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
-            )
-        }
-    }
+    query.applyTextResponseFilter(textResponse)
 
     if (lowRating) {
         query.andWhere { LowRatingOp(FeedbackTable.feedbackJson) }
@@ -197,14 +206,7 @@ internal fun applyCommonFilters(query: Query, criteria: FeedbackQuery, log: Logg
     }
 
     // Filter for feedback with text responses
-    if (criteria.hasText) {
-        query.andWhere {
-            JsonbPathExists(
-                FeedbackTable.feedbackJson,
-                "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
-            )
-        }
-    }
+    query.applyTextResponseFilter(textResponseFilter(criteria.hasText, criteria.textResponse))
 
     // Filter by survey ID
     criteria.surveyId?.let { surveyId ->

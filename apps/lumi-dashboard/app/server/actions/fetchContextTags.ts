@@ -33,6 +33,7 @@ export const fetchContextTagsServerFn = createServerFn({ method: "GET" })
           fromDate: data.fromDate,
           toDate: data.toDate,
           deviceType: data.deviceType,
+          textResponse: data.textResponse,
         });
       }
 
@@ -48,6 +49,7 @@ export const fetchContextTagsServerFn = createServerFn({ method: "GET" })
         data.deviceType,
         data.hasText ?? false,
         data.lowRating ?? false,
+        data.textResponse,
       );
 
       return {
@@ -69,6 +71,7 @@ export const fetchContextTagsServerFn = createServerFn({ method: "GET" })
         toDate: data.toDate,
         deviceType: data.deviceType,
         hasText: data.hasText === true ? "true" : undefined,
+        textResponse: data.textResponse,
         lowRating: data.lowRating === true ? "true" : undefined,
       },
     );

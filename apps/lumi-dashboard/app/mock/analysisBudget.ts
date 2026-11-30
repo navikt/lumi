@@ -32,6 +32,7 @@ interface SqlFilters {
   toDate?: string;
   deviceType?: string;
   task?: string;
+  textResponse?: string;
 }
 
 /**
@@ -41,7 +42,15 @@ interface SqlFilters {
  */
 export function assertMockAnalysisBudget(
   items: FeedbackDto[],
-  { surveyId, app, fromDate, toDate, deviceType, task }: SqlFilters,
+  {
+    surveyId,
+    app,
+    fromDate,
+    toDate,
+    deviceType,
+    task,
+    textResponse,
+  }: SqlFilters,
 ): void {
   if (surveyId !== MOCK_ANALYSIS_BUDGET_SURVEY_ID) return;
 
@@ -52,6 +61,7 @@ export function assertMockAnalysisBudget(
     toDate,
     deviceType,
     task: task?.trim() || undefined,
+    textResponse,
   });
   if (answers.length > MOCK_ANALYSIS_BUDGET) throw analysisBudgetError();
 }

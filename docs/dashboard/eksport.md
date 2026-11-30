@@ -62,7 +62,7 @@ Eksporten har fritekstsvarene slik de ble lagret, med kjente mønstre for person
 Hver bruker kan eksportere 30 ganger per minutt. Går dere over grensen, viser eksportsiden en feilmelding med knappen **Prøv igjen**. Alle grensene står under [Rate limiting](/referanse/sikkerhet#rate-limiting).
 
 ::: details For utviklere: endepunktet
-Dashboardet henter filen fra `GET /api/v1/intern/export`. `format` er `csv`, `json` eller `excel`, og et ukjent format gir CSV. De andre parameterne er de samme filtrene som dashboardet bruker: `team`, `includeArchived`, `app`, `surveyId`, `fromDate`, `toDate`, `hasText`, `lowRating`, `query`, `tag`, `deviceType`, `segment`, `theme`, `task`, `choice`, `rating` og `phrase`. `tag`, `segment`, `choice` og `rating` kan gjentas. `choice` har formatet `fieldId:optionId`, og `rating` har formatet `fieldId:verdi`.
+Dashboardet henter filen fra `GET /api/v1/intern/export`. `format` er `csv`, `json` eller `excel`, og et ukjent format gir CSV. De andre parameterne er de samme filtrene som dashboardet bruker: `team`, `includeArchived`, `app`, `surveyId`, `fromDate`, `toDate`, `textResponse`, `lowRating`, `query`, `tag`, `deviceType`, `segment`, `theme`, `task`, `choice`, `rating` og `phrase`. `textResponse=with` velger innsendinger med tekstsvar og `textResponse=without` velger innsendinger uten. Det eldre parameteret `hasText=true` virker fortsatt. `tag`, `segment`, `choice` og `rating` kan gjentas. `choice` har formatet `fieldId:optionId`, og `rating` har formatet `fieldId:verdi`.
 
 Svaret har headerne `X-Lumi-Export-Total` med antall svar som passer med filtrene, og `X-Lumi-Export-Count` med antall svar i filen. Er `X-Lumi-Export-Total` større enn `X-Lumi-Export-Count`, er eksporten avkortet.
 

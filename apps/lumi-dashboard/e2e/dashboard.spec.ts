@@ -89,6 +89,37 @@ test.describe("Dashboard", () => {
     ).toBeChecked();
   });
 
+  test("uses the same text response filter on Dashboard, Tilbakemeldinger and Eksporter", async ({
+    page,
+  }) => {
+    await page.goto("/?surveyId=survey-vurdering&hasText=true");
+
+    const filter = page.getByRole("button", { name: /^Filter/ });
+    await expect(page.getByText("Vis kun: Med tekstsvar")).toBeVisible();
+    await filter.click();
+    await expect(
+      page.getByRole("menuitemradio", { name: "Med tekstsvar", checked: true }),
+    ).toBeVisible();
+    await page.getByRole("menuitemradio", { name: "Uten tekstsvar" }).click();
+    await expect(page).toHaveURL(/textResponse=without/);
+    await expect(page).not.toHaveURL(/hasText=/);
+    await expect(page.getByText("Vis kun: Uten tekstsvar")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Tilbakemeldinger" }).click();
+    await expect(page).toHaveURL(/\/feedback\?.*textResponse=without/);
+    await expect(page.getByText("Vis kun: Uten tekstsvar")).toBeVisible();
+
+    await page.getByRole("link", { name: "Eksporter" }).click();
+    await expect(page).toHaveURL(/\/export\?.*textResponse=without/);
+    await expect(
+      page.getByText("Uten tekstsvar", { exact: false }),
+    ).toBeVisible();
+    await filter.click();
+    await page.getByRole("menuitemradio", { name: "Alle svar" }).click();
+    await expect(page).not.toHaveURL(/textResponse=/);
+  });
+
   test("shows getting started guidance for a team without answers", async ({
     page,
   }) => {

@@ -10,7 +10,7 @@ import type { FeedbackDto } from "~/types/api";
 import { parseChoiceParam } from "~/utils/choiceFilterUtils";
 import { parsePhraseParam } from "~/utils/phraseFilterUtils";
 import { parseRatingParam } from "~/utils/ratingFilterUtils";
-import { isLowRating } from "../helpers";
+import { filterByTextResponse, isLowRating } from "../helpers";
 import { phraseStemKey, textMatchesPhrase } from "../stats/phrases";
 import { mockThemes } from "../themes";
 import { getDiscoveryTaskText, getTaskIdFromFeedback } from "./extractors";
@@ -30,6 +30,7 @@ export interface FilterParams {
   segment?: string;
   task?: string;
   hasText?: string;
+  textResponse?: string;
   lowRating?: string;
   theme?: string;
   rating?: string;
@@ -116,13 +117,11 @@ export function applyFeedbackFilters(
     }
   }
 
-  if (filters.hasText === "true") {
-    filtered = filtered.filter((item) =>
-      item.answers.some(
-        (answer) => answer.fieldType === "TEXT" && answer.value.text?.trim(),
-      ),
-    );
-  }
+  filtered = filterByTextResponse(
+    filtered,
+    filters.textResponse,
+    filters.hasText === "true",
+  );
 
   if (filters.lowRating === "true") {
     // Like the API: only the first rating answer counts.
@@ -219,6 +218,7 @@ function normalizeParams(params: FilterParams | URLSearchParams): FilterParams {
       segment: params.get("segment") ?? undefined,
       task: params.get("task") ?? undefined,
       hasText: params.get("hasText") ?? undefined,
+      textResponse: params.get("textResponse") ?? undefined,
       lowRating: params.get("lowRating") ?? undefined,
       theme: params.get("theme") ?? undefined,
       rating: params.get("rating") ?? undefined,

@@ -46,12 +46,7 @@ class FeedbackStatsRepository {
             
             val textQuery = FeedbackTable.selectAll()
             applyStatsFilters(textQuery, query)
-            textQuery.andWhere {
-                JsonbPathExists(
-                    FeedbackTable.feedbackJson,
-                    "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
-                )
-            }
+            textQuery.applyTextResponseFilter(TextResponseFilter.WITH)
             val countWithText = textQuery.count()
             
             val typeQuery = FeedbackTable.selectAll()
@@ -547,6 +542,7 @@ class FeedbackStatsRepository {
     
     private fun applyStatsFilters(query: Query, criteria: StatsQuery) {
         query.andWhere { FeedbackTable.team eq criteria.team }
+        query.applyTextResponseFilter(criteria.textResponse)
         if (!criteria.includeArchived) {
             query.andWhere { SurveyIsNotArchived() }
         }

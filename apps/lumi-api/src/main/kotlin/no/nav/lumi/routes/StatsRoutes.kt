@@ -24,18 +24,19 @@ internal fun ApiV1Intern.Stats.toStatsQuery(
     val normalizedToDate = toDate?.takeIf { it.isNotBlank() }
     validateDateRange(normalizedFromDate, normalizedToDate)
     return StatsQuery(
-    team = team,
-    includeArchived = includeArchived ?: false,
-    app = app?.takeIf { it != FILTER_ALL },
-    fromDate = normalizedFromDate,
-    toDate = normalizedToDate,
-    surveyId = surveyIdOverride,
-    deviceType = deviceType?.takeIf { it != FILTER_ALL },
-    segments = parseSegments(segment),
-    task = task,
-    choiceFilters = parseChoiceFilters(choice, choiceFieldId, choiceValue),
-    ratingFilters = parseRatingFilters(rating, ratingFieldId, ratingValue),
-)
+        team = team,
+        includeArchived = includeArchived ?: false,
+        app = app?.takeIf { it != FILTER_ALL },
+        fromDate = normalizedFromDate,
+        toDate = normalizedToDate,
+        surveyId = surveyIdOverride,
+        deviceType = deviceType?.takeIf { it != FILTER_ALL },
+        segments = parseSegments(segment),
+        task = task,
+        choiceFilters = parseChoiceFilters(choice, choiceFieldId, choiceValue),
+        ratingFilters = parseRatingFilters(rating, ratingFieldId, ratingValue),
+        textResponse = textResponse,
+    )
 }
 
 /**

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TextResponseFilterSchema } from "~/types/schemas";
 
 // .catch(undefined) turns an invalid value into undefined instead of an error.
 // In zod 4 it keeps the input type of the field, so search in Link, navigate
@@ -32,6 +33,7 @@ export const searchSchema = z
       .catch(undefined),
     toDate: optionalStringParam,
     hasText: optionalStringParam,
+    textResponse: TextResponseFilterSchema.optional().catch(undefined),
     query: optionalStringParam,
     tag: optionalStringParam,
     surveyId: optionalStringParam,
@@ -64,6 +66,8 @@ export const searchSchema = z
       ...rest
     }) => ({
       ...rest,
+      textResponse:
+        rest.textResponse ?? (rest.hasText === "true" ? "with" : undefined),
       choice:
         choice ??
         (choiceFieldId && choiceValue

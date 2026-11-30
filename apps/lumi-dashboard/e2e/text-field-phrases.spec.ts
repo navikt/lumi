@@ -72,12 +72,11 @@ test.describe("TextFieldCard phrases", () => {
       })
       .toBeNull();
 
-    // Should have hasText param set
     await expect
-      .poll(() => new URL(page.url()).searchParams.get("hasText"), {
+      .poll(() => new URL(page.url()).searchParams.get("textResponse"), {
         timeout: 5000,
       })
-      .toBe("true");
+      .toBe("with");
 
     // A phrase filter chip should appear
     const chipText = new RegExp(`«${phraseText}»`);

@@ -115,8 +115,7 @@ describe("TextFieldCard", () => {
     expect(href).toMatch(/vanskelig/);
     // Should NOT have query param (mutual exclusion)
     expect(href).not.toMatch(/query=/);
-    // Should have hasText and page
-    expect(href).toMatch(/hasText=(%22|"|)true(%22|"|)/);
+    expect(href).toMatch(/textResponse=(%22|"|)with(%22|"|)/);
     expect(href).toMatch(/page=(%22|"|)1(%22|"|)/);
   });
 

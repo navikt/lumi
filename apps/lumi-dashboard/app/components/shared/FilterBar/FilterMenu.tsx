@@ -18,7 +18,10 @@ import { useRatingFilter } from "~/hooks/useRatingFilter";
 import type { SearchParams } from "~/hooks/useSearchParams";
 import { useStats } from "~/hooks/useStats";
 import type { ChoiceStats, FieldStat, RatingStats } from "~/types/api";
-import { getTaskLabel } from "~/utils/filterLabels";
+import {
+  getTaskLabel,
+  TEXT_RESPONSE_FILTER_LABELS,
+} from "~/utils/filterLabels";
 import {
   inferRatingVariantFromDistribution,
   type RatingVariant,
@@ -84,7 +87,7 @@ export function FilterMenu({
       params.task,
       params.theme,
       params.deviceType && params.deviceType !== "alle",
-      params.hasText === "true",
+      params.textResponse,
       !hasRatingAnswerFilter && params.lowRating === "true",
       selectedTags.length > 0,
       params.segment,
@@ -148,36 +151,46 @@ export function FilterMenu({
                   </ActionMenu.RadioGroup>
                 ) : null}
 
-                {features.showTextFilter ||
-                (features.showRatingFilter && !hasRatingAnswerFilter) ? (
-                  <ActionMenu.Group label="Vis kun">
-                    {features.showTextFilter ? (
-                      <ActionMenu.CheckboxItem
-                        checked={params.hasText === "true"}
-                        onCheckedChange={(checked) =>
-                          setParams({
-                            hasText: checked ? "true" : undefined,
-                            page: "1",
-                          })
-                        }
-                      >
-                        Med tekstsvar
-                      </ActionMenu.CheckboxItem>
-                    ) : null}
+                {features.showTextFilter || params.textResponse ? (
+                  <ActionMenu.RadioGroup
+                    label="Tekstsvar"
+                    value={params.textResponse ?? ""}
+                    onValueChange={(value) =>
+                      setParams({
+                        textResponse:
+                          value === "with" || value === "without"
+                            ? value
+                            : undefined,
+                        hasText: undefined,
+                        page: "1",
+                      })
+                    }
+                  >
+                    <ActionMenu.RadioItem value="">
+                      Alle svar
+                    </ActionMenu.RadioItem>
+                    <ActionMenu.RadioItem value="with">
+                      {TEXT_RESPONSE_FILTER_LABELS.with}
+                    </ActionMenu.RadioItem>
+                    <ActionMenu.RadioItem value="without">
+                      {TEXT_RESPONSE_FILTER_LABELS.without}
+                    </ActionMenu.RadioItem>
+                  </ActionMenu.RadioGroup>
+                ) : null}
 
-                    {features.showRatingFilter && !hasRatingAnswerFilter ? (
-                      <ActionMenu.CheckboxItem
-                        checked={params.lowRating === "true"}
-                        onCheckedChange={(checked) =>
-                          setParams({
-                            lowRating: checked ? "true" : undefined,
-                            page: "1",
-                          })
-                        }
-                      >
-                        Lav score
-                      </ActionMenu.CheckboxItem>
-                    ) : null}
+                {features.showRatingFilter && !hasRatingAnswerFilter ? (
+                  <ActionMenu.Group label="Vis kun">
+                    <ActionMenu.CheckboxItem
+                      checked={params.lowRating === "true"}
+                      onCheckedChange={(checked) =>
+                        setParams({
+                          lowRating: checked ? "true" : undefined,
+                          page: "1",
+                        })
+                      }
+                    >
+                      Lav score
+                    </ActionMenu.CheckboxItem>
                   </ActionMenu.Group>
                 ) : null}
               </VStack>

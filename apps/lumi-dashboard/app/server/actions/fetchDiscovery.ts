@@ -11,21 +11,11 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { DiscoveryResponse } from "~/types/api";
-import { DiscoveryParamsSchema } from "~/types/schemas";
+import { type DiscoveryParams, DiscoveryParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
-interface DiscoveryActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  fromDate?: string;
-  toDate?: string;
-  deviceType?: string;
-  rating?: string[];
-  choice?: string[];
-}
+type DiscoveryActionParams = DiscoveryParams;
 
 function toMockSearchParams(data: DiscoveryActionParams): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -65,6 +55,7 @@ export const fetchDiscoveryServerFn = createServerFn({ method: "GET" })
       fromDate: data.fromDate,
       toDate: data.toDate,
       deviceType: data.deviceType,
+      textResponse: data.textResponse,
       rating: data.rating,
       choice: data.choice,
     };

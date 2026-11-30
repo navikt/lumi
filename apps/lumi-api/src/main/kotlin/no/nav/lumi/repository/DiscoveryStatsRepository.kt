@@ -24,6 +24,7 @@ class DiscoveryStatsRepository {
         val records = dbQuery {
             val dbQuery = FeedbackTable.selectAll()
             dbQuery.andWhere { FeedbackTable.team eq query.team }
+            dbQuery.applyTextResponseFilter(query.textResponse)
             if (!query.includeArchived) {
                 dbQuery.andWhere { SurveyIsNotArchived() }
             }

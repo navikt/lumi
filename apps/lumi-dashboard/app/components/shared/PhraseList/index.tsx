@@ -44,7 +44,8 @@ export function PhraseList({
               phrase: stringifyPhraseFilter(fieldId, phrase.text),
               query: undefined,
               page: "1",
-              hasText: "true",
+              textResponse: "with",
+              hasText: undefined,
             })}
             className={styles.phraseLink}
           >

@@ -219,6 +219,7 @@ function transformToBackendParams(data: ExportParams) {
     fromDate: data.fromDate,
     toDate: data.toDate,
     hasText: data.hasText === "true" ? "true" : undefined,
+    textResponse: data.textResponse,
     lowRating: data.lowRating === "true" ? "true" : undefined,
     query: effectiveQuery,
     tag: tag && tag.length > 0 ? tag : undefined,

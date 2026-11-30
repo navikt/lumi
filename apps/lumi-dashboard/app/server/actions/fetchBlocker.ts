@@ -11,22 +11,11 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { BlockerResponse } from "~/types/api";
-import { BlockerParamsSchema } from "~/types/schemas";
+import { type BlockerParams, BlockerParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
-interface BlockerActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  fromDate?: string;
-  toDate?: string;
-  deviceType?: string;
-  task?: string;
-  rating?: string[];
-  choice?: string[];
-}
+type BlockerActionParams = BlockerParams;
 
 function toMockSearchParams(data: BlockerActionParams): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -66,6 +55,7 @@ export const fetchBlockerServerFn = createServerFn({ method: "GET" })
       fromDate: data.fromDate,
       toDate: data.toDate,
       deviceType: data.deviceType,
+      textResponse: data.textResponse,
       task: data.task,
       rating: data.rating,
       choice: data.choice,

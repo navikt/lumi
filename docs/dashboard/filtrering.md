@@ -4,20 +4,21 @@ title: Filtrering
 
 # Filtrering
 
-Filterlinjen øverst på **Dashboard**, **Tilbakemeldinger** og **Eksporter** har team, app, survey og periode. Filtrene følger med når dere bytter mellom disse sidene i menyen. Til **Surveyverksted** følger bare teamet med. Søk, **Vis kun** og **Tags** finnes bare på **Tilbakemeldinger** og **Eksporter**, og de fjernes når dere går til **Dashboard**.
+Filterlinjen øverst på **Dashboard**, **Tilbakemeldinger** og **Eksporter** har team, app, survey, periode og knappen **Filter**. De felles filtrene følger med når dere bytter mellom disse sidene. Til **Surveyverksted** følger bare teamet med. **Søk i tekst**, **Lav score** og **Tags** gjelder på **Tilbakemeldinger** og **Eksporter**.
 
 ## Hvor filtrene ligger {#hvor}
 
-På **Tilbakemeldinger** og **Eksporter** ligger de fleste filtrene i menyen **Filter**. **Dashboard** har ikke den menyen. Der filtrerer dere ved å klikke i kortene.
+Åpne **Filter** i filterlinjen. På **Dashboard** kan dere også sette filtre ved å klikke i kortene.
 
 | Filter | På **Dashboard** | På **Tilbakemeldinger** og **Eksporter** |
 | :--- | :--- | :--- |
 | Team, app, survey og periode | Filterlinjen | Filterlinjen |
-| Enhet | Klikk på en enhet i kortet **Enheter** | **Enhet** i **Filter** |
-| Segmentering | Klikk på en verdi i kortet **Segmentering** | **Segmentering** i **Filter** |
-| Svar på et spørsmål | Klikk på et svaralternativ under **Statistikk per felt** | **Svar-filtre** i **Filter** |
+| Enhet | **Filter** eller kortet **Enheter** | **Filter** |
+| Segmentering | **Filter** eller kortet **Segmentering** | **Filter** |
+| Svar på et spørsmål | **Filter** eller **Statistikk per felt** | **Filter** |
+| Tekstsvar | **Filter** | **Filter** |
 | Oppgave i Top Tasks | Klikk på et punkt i **Oppgavekvadrant** | Følger med fra **Dashboard** |
-| Søk, **Vis kun** og **Tags** | Finnes ikke | Filterlinjen og **Filter** |
+| Søk, **Lav score** og **Tags** | – | Filterlinjen og **Filter** |
 
 På **Dashboard** og **Tilbakemeldinger** står de aktive filtrene som merkelapper over resultatene, for eksempel **Enhet: Mobil**. Krysset på merkelappen fjerner filteret. På **Eksporter** står de i kortet **Aktive filtre**.
 
@@ -60,20 +61,17 @@ Uten en valgt periode viser dashboardet de siste 30 dagene til og med i dag. Med
 
 En periode dere har valgt selv, beholdes når dere bytter survey. Ligger perioden helt utenfor datoene surveyen har svar fra, viser dashboardet hvilke datoer surveyen har svar fra, og knappen **Vis hele svarperioden**.
 
-## Søk og Vis kun {#sok}
+## Tekstsvar, søk og lav score {#sok}
 
 På **Tilbakemeldinger** og **Eksporter** har filterlinjen søkefeltet **Søk i tekst...**. Søket leter i hele det lagrede svaret, også i spørsmålsteksten og i teknisk kontekst som adressen til siden, og i tagsene. Søker dere etter et ord som står i et spørsmål, kan dere derfor få treff på alle svarene på surveyen. Søket skiller ikke mellom store og små bokstaver.
 
 Fritekst som så ut som personopplysninger, er maskert før svaret ble lagret, så søket treffer den maskerte teksten. Hva som maskeres, står under [PII-maskering](/referanse/sikkerhet#pii-maskering).
 
-Under **Vis kun** i **Filter** finnes to valg:
+Under **Tekstsvar** i **Filter** kan dere velge **Alle svar**, **Med tekstsvar** eller **Uten tekstsvar**. **Med tekstsvar** tar med innsendinger med minst ett utfylt fritekstfelt. For å sammenligne snittet på et vurderingsspørsmål, velg de to gruppene etter tur på **Dashboard**.
 
-| Valg | Viser |
-| :--- | :--- |
-| **Med tekstsvar** | Svar der brukeren har skrevet noe i et fritekstfelt |
-| **Lav score** | Svar med lav score på det første vurderingsspørsmålet: 1–2 for emoji og stjerner, 0–2 for NPS og tommel ned for tommel |
+For å lese fritekstsvarene om hindringer i Top Tasks klikker dere på et uttrykk under **Det som hindrer brukerne** på **Dashboard**, eller på lenken **Se alle tilbakemeldinger** nederst i kortet. Begge åpner **Tilbakemeldinger** med filteret **Med tekstsvar** på. Krysset på merkelappen **Vis kun: Med tekstsvar** fjerner filteret.
 
-Søkefeltet og **Med tekstsvar** vises ikke når den valgte surveyen er **Top Tasks** eller **Task Priority**. For å lese fritekstsvarene om hindringer i Top Tasks klikker dere på et uttrykk under **Det som hindrer brukerne** på **Dashboard**, eller på lenken **Se alle tilbakemeldinger** nederst i kortet. Begge åpner **Tilbakemeldinger** med fritekstsvarene. Lenkene setter på filteret **Med tekstsvar**, og over resultatene står merkelappen **Vis kun: Med tekstsvar**. Krysset på merkelappen fjerner filteret, og valgt survey, app og periode blir stående.
+**Lav score** ligger under **Vis kun** på **Tilbakemeldinger** og **Eksporter**. Filteret bruker det første vurderingsspørsmålet. Det viser 1–2 for emoji og stjerner, 0–2 for NPS og tommel ned for tommel.
 
 **Lav score** er for oversikten over flere surveyer. Når dere har valgt én survey med et vurderingsspørsmål, filtrerer dere i stedet på vurderingen under **Svar-filtre**. For **Top Tasks**, **Discovery** og **Task Priority** vises filteret ikke. Er filteret på, står merkelappen **Vis kun: Lav score** over resultatene, også når valget ikke vises i **Filter**. Krysset på merkelappen fjerner filteret.
 
@@ -83,7 +81,7 @@ Søkefeltet og **Med tekstsvar** vises ikke når den valgte surveyen er **Top Ta
 
 ## Enhet {#enhet}
 
-Enhetsfilteret har valgene **Mobil**, **Nettbrett** og **Desktop**. På **Dashboard** klikker dere på en enhet i kortet **Enheter**. På **Tilbakemeldinger** og **Eksporter** velger dere under **Enhet** i **Filter**, der **Alle enheter** fjerner filteret.
+Enhetsfilteret har valgene **Mobil**, **Nettbrett** og **Desktop**. Velg under **Enhet** i **Filter**. **Alle enheter** fjerner filteret. På **Dashboard** kan dere også klikke på en enhet i kortet **Enheter**.
 
 ## Segmentering {#segmentering}
 

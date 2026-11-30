@@ -82,6 +82,7 @@ class StatsService(
             "toDate" to toDate,
             "surveyId" to surveyId,
             "deviceType" to deviceType,
+            "textResponse" to textResponse?.name,
             "segment" to segmentValue,
             "task" to task,
             "choice" to choiceValue,

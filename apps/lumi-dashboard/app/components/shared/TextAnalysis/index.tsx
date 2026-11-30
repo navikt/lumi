@@ -573,7 +573,8 @@ export function TextAnalysis({
                 search={(prev) => ({
                   ...prev,
                   page: "1",
-                  hasText: "true",
+                  textResponse: "with",
+                  hasText: undefined,
                   phrase: undefined,
                   query: undefined,
                 })}

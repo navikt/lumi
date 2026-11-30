@@ -136,18 +136,16 @@ function DashboardPage() {
   // Clean up params that are only used on the feedback route (not the dashboard).
   // page/size are kept because filter changes set page=1, and theme is used by discovery.
   useEffect(() => {
-    const hasUnsupported =
-      !!params.hasText || !!params.lowRating || !!params.query || !!params.tag;
+    const hasUnsupported = !!params.lowRating || !!params.query || !!params.tag;
 
     if (!hasUnsupported) return;
 
     setParams({
-      hasText: undefined,
       lowRating: undefined,
       query: undefined,
       tag: undefined,
     });
-  }, [params.hasText, params.lowRating, params.query, params.tag, setParams]);
+  }, [params.lowRating, params.query, params.tag, setParams]);
 
   // A mixed result set can report the type of its newest response. Only a
   // selected survey should choose a type-specific dashboard.
