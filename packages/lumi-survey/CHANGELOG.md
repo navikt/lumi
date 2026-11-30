@@ -10,6 +10,9 @@ This project follows SemVer.
 
 - Console messages for the built-in transport omit the configured endpoint and
   report the validation problem or the HTTP status and failure reason.
+- Surveys rendered into an iframe through a portal report the iframe's
+  viewport. Device-based visibility also uses that viewport when browser
+  device hints are unavailable.
 
 ## [2.6.0] - 2026-11-30
 

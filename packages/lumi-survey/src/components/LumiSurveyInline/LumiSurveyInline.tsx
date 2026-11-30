@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   LumiSurveyContext,
   LumiSurveyEndpoint,
@@ -25,6 +19,7 @@ import type {
   LumiSurveyLabels,
   LumiSurveySuccessConfig,
 } from "../LumiSurveyDock/propTypes.js";
+import { SurveyWindow } from "../shared/SurveyWindow.js";
 import { SurveyFieldIdProvider } from "../shared/surveyFieldId.js";
 import {
   resolveSurveyHeadingLevel,
@@ -151,18 +146,6 @@ export interface LumiSurveyInlineProps {
   headingLevel?: SurveyHeadingLevel;
 }
 
-const subscribeToNothing = () => () => {};
-const inBrowser = () => true;
-const onServer = () => false;
-
-/**
- * False on the server and while hydrating, true in the browser from then on.
- * Which questions show can depend on the viewport and the device, which the
- * server does not know. The survey is therefore only rendered in the browser.
- */
-const useIsBrowser = (): boolean =>
-  useSyncExternalStore(subscribeToNothing, inBrowser, onServer);
-
 const randomPart = (): string => Math.random().toString(36).slice(2, 8);
 
 /**
@@ -187,7 +170,8 @@ const InlineSurvey = ({
   intro,
   lang,
   headingLevel,
-}: LumiSurveyInlineProps) => {
+  surveyWindow,
+}: LumiSurveyInlineProps & { surveyWindow: Window }) => {
   const config = useSurveyConfig({
     survey,
     labels,
@@ -216,6 +200,7 @@ const InlineSurvey = ({
     events,
     context,
     config,
+    surveyWindow,
     onInteraction: reportInteraction,
   });
   const { rootRef, restartTimer, questionDomKey } = flow;
@@ -229,9 +214,8 @@ const InlineSurvey = ({
     [domIdPrefix, questionDomKey],
   );
 
-  const isBrowser = useIsBrowser();
   // A survey that cannot be sent, or has nothing to show, renders nothing.
-  const isShown = isBrowser && flow.hasTransport && !flow.isEmpty;
+  const isShown = flow.hasTransport && !flow.isEmpty;
 
   // What is measured is the panel the user sees. The element around it can be
   // stretched by a flex row or a grid, and that empty space is no survey.
@@ -337,7 +321,15 @@ export const LumiSurveyInline = (props: LumiSurveyInlineProps) => (
   // A new `surveyId` is a new survey. It starts without the answers and the
   // receipt of the one before it, counts its own view and times its own
   // answer.
-  <InlineSurvey key={props.surveyId} {...props} />
+  <SurveyWindow>
+    {(surveyWindow) => (
+      <InlineSurvey
+        key={props.surveyId}
+        {...props}
+        surveyWindow={surveyWindow}
+      />
+    )}
+  </SurveyWindow>
 );
 
 LumiSurveyInline.displayName = "LumiSurveyInline";

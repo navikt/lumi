@@ -129,4 +129,36 @@ describe("useEnrichedContext", () => {
       writable: true,
     });
   });
+
+  it("resumes measuring the survey window when the simulated viewport is removed", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const surveyWindow = frame.contentWindow;
+    if (!surveyWindow) throw new Error("Expected an iframe window");
+
+    const { result, rerender, unmount } = renderHook(
+      ({ simulatedViewport }) =>
+        useEnrichedContext(undefined, { surveyWindow, simulatedViewport }),
+      {
+        initialProps: {
+          simulatedViewport: { width: 300, height: 600 } as
+            | { width: number; height: number }
+            | undefined,
+        },
+      },
+    );
+    try {
+      expect(result.current.viewport).toEqual({ width: 300, height: 600 });
+      expect(result.current.deviceType).toBe("mobile");
+
+      Object.defineProperty(surveyWindow, "innerWidth", { value: 910 });
+      Object.defineProperty(surveyWindow, "innerHeight", { value: 370 });
+      rerender({ simulatedViewport: undefined });
+
+      expect(result.current.viewport).toEqual({ width: 910, height: 370 });
+    } finally {
+      unmount();
+      frame.remove();
+    }
+  });
 });
