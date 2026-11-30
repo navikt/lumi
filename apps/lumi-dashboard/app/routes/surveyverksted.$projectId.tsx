@@ -16,10 +16,7 @@ import {
 } from "~/components/surveyverksted/EditorTopbar";
 import { FlowOverview } from "~/components/surveyverksted/FlowOverview";
 import { PageRail } from "~/components/surveyverksted/PageRail";
-import {
-  changePresentation,
-  type InlinePreviewWidth,
-} from "~/components/surveyverksted/PresentationControls";
+import type { InlinePreviewWidth } from "~/components/surveyverksted/PresentationControls";
 import {
   PreviewStage,
   STAGE_ENVIRONMENT_TAG,
@@ -43,7 +40,6 @@ import {
 import {
   isDraftAnswer,
   isRevisionAnswer,
-  presentationAsStored,
   type SurveyAuthoringProject,
   type SurveyAuthoringProjectSummary,
   type SurveyPresentation,
@@ -126,7 +122,7 @@ const SAVE_NOT_KNOWN = "";
 
 /**
  * The draft as text, to tell whether it has changed since it was saved. It is
- * read as the API stores it, so a name, survey id or placement note that
+ * read as the API stores it, so a name or survey id that
  * differs only in spaces at its ends is no change.
  */
 const fingerprintOf = (draft: EditableDraft) =>
@@ -134,7 +130,7 @@ const fingerprintOf = (draft: EditableDraft) =>
     name: draft.name.trim(),
     surveyId: draft.surveyId.trim(),
     document: draft.document,
-    presentation: presentationAsStored(draft.presentation),
+    presentation: draft.presentation.mode,
   });
 
 type UndoState =
@@ -640,17 +636,12 @@ function SurveyWorkshopEditor({
   // Refs keep option handlers stable without stale closures.
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  // The placement note from before the author chose the floating panel.
-  const noteAtTheContentRef = useRef(project.presentation.placementNote);
-  const handlePresentationChange = useCallback((next: SurveyPresentation) => {
-    const { presentation, noteAtTheContent } = changePresentation(
-      draftRef.current.presentation,
-      next,
-      noteAtTheContentRef.current,
-    );
-    noteAtTheContentRef.current = noteAtTheContent;
-    setDraft((current) => ({ ...current, presentation }));
-  }, []);
+  const handlePresentationChange = useCallback(
+    (presentation: SurveyPresentation) => {
+      setDraft((current) => ({ ...current, presentation }));
+    },
+    [],
+  );
   const selectedPageRef = useRef(selectedPageId);
 
   // Re-initialize which cards are open when the author switches page:

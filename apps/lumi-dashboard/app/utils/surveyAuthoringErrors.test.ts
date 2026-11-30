@@ -48,7 +48,7 @@ describe("saveFailureOf", () => {
     name: "Utkast",
     surveyId: "survey-1",
     document: { authoringSchemaVersion: 1 as const, pages: [] },
-    presentation: { mode: "dock" as const, placementNote: null },
+    presentation: { mode: "dock" as const },
     draftVersion: 4,
     createdAt: "2026-11-24T10:00:00Z",
     updatedAt: "2026-11-24T10:00:00Z",

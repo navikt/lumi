@@ -49,7 +49,7 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
             maxProjects = 1,
         )?.team shouldBe "team-b"
     }
-    test("a project stored before the presentation columns existed is the floating panel") {
+    test("a project stored before the display mode column existed is the floating panel") {
         val repository = SurveyAuthoringProjectRepository()
         // The row names no presentation column, as every row did before the
         // migration: the column defaults decide.
@@ -73,10 +73,10 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
         }
 
         repository.findById("team-a", id)!!.presentation shouldBe
-            SurveyAuthoringPresentation(SurveyDisplayMode.DOCK, null)
+            SurveyAuthoringPresentation(SurveyDisplayMode.DOCK)
     }
 
-    test("the database accepts only the two display modes and no blank placement note") {
+    test("the database accepts only the two display modes") {
         val repository = SurveyAuthoringProjectRepository()
         val document = buildJsonObject {
             put("authoringSchemaVersion", 1)
@@ -87,12 +87,12 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
             name = "Utkast",
             surveyId = "utkast-v1",
             document = document,
-            presentation = SurveyAuthoringPresentation(SurveyDisplayMode.INLINE, "Under resultatlisten"),
+            presentation = SurveyAuthoringPresentation(SurveyDisplayMode.INLINE),
             principalIdentity = "A123456",
             maxProjects = 10,
         )!!
         project.presentation shouldBe
-            SurveyAuthoringPresentation(SurveyDisplayMode.INLINE, "Under resultatlisten")
+            SurveyAuthoringPresentation(SurveyDisplayMode.INLINE)
 
         fun update(assignment: String): String? = TestDatabase.dataSource.connection.use { connection ->
             try {
@@ -111,11 +111,9 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
         }
 
         update("display_mode = 'popup'")!!.contains("chk_survey_authoring_display_mode") shouldBe true
-        update("placement_note = '   '")!!.contains("chk_survey_authoring_placement_note") shouldBe true
-        update("placement_note = NULL") shouldBe null
     }
 
-    test("a revision shared by an API from before the presentation columns gets the project's choice") {
+    test("a revision shared by an API from before the display mode column gets the project's choice") {
         val repository = SurveyAuthoringProjectRepository()
         val document = buildJsonObject {
             put("authoringSchemaVersion", 1)
@@ -123,16 +121,16 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
         }
         val project = repository.create(
             team = "team-a", name = "Ved innholdet", surveyId = "inline-v1", document = document,
-            presentation = SurveyAuthoringPresentation(SurveyDisplayMode.INLINE, "Under resultatlisten"),
+            presentation = SurveyAuthoringPresentation(SurveyDisplayMode.INLINE),
             principalIdentity = "A123456", maxProjects = 10,
         )!!
 
         // An instance from before V29 can run beside the new one during a
         // rollout, or alone after a rollback. Its insert names none of the
-        // presentation columns. `explicit` is what the API from V29 on adds.
+        // display mode column. `explicit` is what the API from V29 on adds.
         fun share(revisionNumber: Long, draftVersion: Long, explicit: String = ""): Any =
             TestDatabase.dataSource.connection.use { connection ->
-                val columns = if (explicit.isEmpty()) "" else ", display_mode, placement_note"
+                val columns = if (explicit.isEmpty()) "" else ", display_mode"
                 try {
                     val id = connection.prepareStatement(
                         """
@@ -161,22 +159,22 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
                 }
             }
 
-        fun presentationOf(revisionId: Any): Pair<String, String?> =
+        fun presentationOf(revisionId: Any): String =
             TestDatabase.dataSource.connection.use { connection ->
                 connection.prepareStatement(
-                    "SELECT display_mode, placement_note FROM survey_authoring_revisions WHERE id = ?::uuid",
+                    "SELECT display_mode FROM survey_authoring_revisions WHERE id = ?::uuid",
                 ).use { statement ->
                     statement.setString(1, revisionId as String)
                     statement.executeQuery().use { result ->
                         result.next()
-                        result.getString("display_mode") to result.getString("placement_note")
+                        result.getString("display_mode")
                     }
                 }
             }
 
         // The old insert copies the choice from the project, not 'dock'.
         presentationOf(share(revisionNumber = 1, draftVersion = 1)) shouldBe
-            ("inline" to "Under resultatlisten")
+            "inline"
 
         // A draft saved in the meantime has another version, and its choice
         // may not belong to the document that was shared.
@@ -184,8 +182,8 @@ class SurveyAuthoringProjectRepositoryTest : FunSpec({
         changed.sqlState shouldBe "40001"
 
         // Values the insert sets itself are kept.
-        presentationOf(share(revisionNumber = 2, draftVersion = 1, explicit = ", 'dock', NULL")) shouldBe
-            ("dock" to null)
+        presentationOf(share(revisionNumber = 2, draftVersion = 1, explicit = ", 'dock'")) shouldBe
+            "dock"
     }
 
     test("the team list carries each project's newest revision") {

@@ -91,12 +91,9 @@ class SurveyAuthoringRevisionRepository {
             it[documentHash] = validated.documentHash
             it[definition] = json.encodeToString(validated.definition)
             it[SurveyAuthoringRevisionTable.definitionHash] = definitionHash
-            // Frozen from the same project row as the document. They are not
-            // a part of either hash: a revision that only moves the survey
-            // has the same document as the one before it. An API from before
-            // V29 leaves both out, and a trigger copies them instead.
+            // Freeze the mode from the same row as the document. For older API
+            // instances that omit the mode, the V29 trigger copies it instead.
             it[displayMode] = projectRow[SurveyAuthoringProjectTable.displayMode]
-            it[placementNote] = projectRow[SurveyAuthoringProjectTable.placementNote]
             it[createdBy] = principalIdentity
         }
 
@@ -150,7 +147,6 @@ class SurveyAuthoringRevisionRepository {
 
     private fun toPresentation(row: ResultRow) = SurveyAuthoringPresentation(
         mode = SurveyDisplayMode.fromStoredValue(row[SurveyAuthoringRevisionTable.displayMode]),
-        placementNote = row[SurveyAuthoringRevisionTable.placementNote],
     )
 
     private fun toRevision(row: ResultRow) = SurveyAuthoringRevision(

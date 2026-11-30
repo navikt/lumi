@@ -159,7 +159,6 @@
   border: 1px solid var(--ax-border-neutral-subtle);
   border-radius: var(--ax-radius-8);
   counter-increment: changes;
-  /* A change can quote a placement note or a question with a long word. */
   overflow-wrap: anywhere;
 }
 

@@ -9,7 +9,6 @@ import {
 } from "@playwright/test";
 
 const QUESTION = "Hvor lett var det å bruke kalkulatoren?";
-const PLACEMENT = "Under resultatlisten";
 
 async function createDraft(page: Page, name: string) {
   await page.goto("/surveyverksted");
@@ -167,25 +166,15 @@ test("places a survey at the content, previews it and shares it with the develop
     inlineSurvey(preview(page)).getByText(QUESTION).first(),
   ).toBeVisible();
 
-  await preview(page)
-    .getByLabel("Plassering i appen (valgfritt)")
-    .fill(PLACEMENT);
-  await expect(
-    preview(page).getByText(`Plassering: ${PLACEMENT}`),
-  ).toBeVisible();
-
-  // The preview can be tried in a narrow column and at the width of a phone.
   const widths = preview(page).getByRole("radiogroup", {
     name: "Bredde i forhåndsvisningen",
   });
-  await widths.getByRole("radio", { name: "Smal kolonne" }).click();
-  await expect
-    .poll(() => width(inlineSurvey(preview(page))))
-    .toBeCloseTo(256, 0);
+  await expect(widths.getByRole("radio")).toHaveCount(2);
   await widths.getByRole("radio", { name: "Mobil" }).click();
   await expect
     .poll(() => width(inlineSurvey(preview(page))))
     .toBeLessThanOrEqual(360);
+  const mobileWidth = await width(inlineSurvey(preview(page)));
   const fits = await inlineSurvey(preview(page)).evaluate((survey) => {
     const stage = survey.closest('[class*="stageViewport"]');
     if (!stage) return null;
@@ -196,15 +185,16 @@ test("places a survey at the content, previews it and shares it with the develop
   expect(fits).toBe(true);
   await widths.getByRole("radio", { name: "Full bredde" }).click();
 
+  await expect
+    .poll(() => width(inlineSurvey(preview(page))))
+    .toBeGreaterThan(mobileWidth);
+
   // The choice is saved with the draft.
   await saved(page);
   await page.reload();
   await expect(
     preview(page).getByRole("radio", { name: "Ved innholdet" }),
   ).toBeChecked();
-  await expect(
-    preview(page).getByLabel("Plassering i appen (valgfritt)"),
-  ).toHaveValue(PLACEMENT);
   await expect(inlineSurvey(preview(page))).toBeVisible();
   await noAxeViolations(page);
 
@@ -215,12 +205,11 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(inlineSurvey(ownTab)).toBeVisible();
   await expect(dock(ownTab)).toHaveCount(0);
   await expect(ownTab.getByText("Eksempelinnhold")).toBeVisible();
-  await expect(ownTab.getByText(`Plassering: ${PLACEMENT}`)).toBeVisible();
   await expect(inlineSurvey(ownTab).getByText(QUESTION).first()).toBeVisible();
   await noAxeViolations(ownTab);
   await ownTab.close();
 
-  // The shared version tells the developer where the survey belongs.
+  // The shared version shows the chosen component.
   await page
     .getByRole("button", { name: "Del med utvikler", exact: true })
     .click();
@@ -230,12 +219,8 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(page).toHaveURL(/\/surveyverksted\/revisions\//);
   const firstVersionUrl = page.url();
   await expect(fact(page, "Visning")).toHaveText("Ved innholdet");
-  await expect(fact(page, "Plassering")).toHaveText(PLACEMENT);
   await expect(inlineSurvey(page)).toBeVisible();
   await expect(dock(page)).toHaveCount(0);
-  await expect(
-    page.getByText(`Plassering: ${PLACEMENT}`, { exact: true }),
-  ).toBeVisible();
   await expect(
     page.getByText("pnpm add @navikt/lumi-survey@^2.6.0", { exact: true }),
   ).toBeVisible();
@@ -246,7 +231,6 @@ test("places a survey at the content, previews it and shares it with the develop
     "// Krever @navikt/lumi-survey 2.6.0 eller nyere.",
   );
   await expect(example).toContainText("<LumiSurveyInline");
-  await expect(example).toContainText("// Plassering: Under resultatlisten");
   await expect(example).not.toContainText("context=");
   await expect(
     page.getByRole("button", { name: "Kopier eksempelet" }),
@@ -260,17 +244,8 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(document).not.toContainText("inline");
   await noAxeViolations(page);
 
-  // Moving the survey back is a change the next version shows. The note is
-  // about a place at the content: it leaves with the floating panel, and is
-  // back if the author chooses the content again.
   await page.getByRole("button", { name: "Rediger utkastet" }).click();
   await expect(editor(page)).toBeVisible();
-  const note = preview(page).getByLabel("Plassering i appen (valgfritt)");
-  await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
-  await expect(dock(preview(page))).toBeVisible();
-  await expect(note).toHaveCount(0);
-  await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-  await expect(note).toHaveValue(PLACEMENT);
   await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
   await expect(dock(preview(page))).toBeVisible();
   await saved(page);
@@ -287,11 +262,7 @@ test("places a survey at the content, previews it and shares it with the develop
       "Visningen er endret fra «Ved innholdet» til «Flytende panel».",
     ),
   ).toBeVisible();
-  await expect(
-    page.getByText(`Plasseringsbeskrivelsen «${PLACEMENT}» er fjernet.`),
-  ).toBeVisible();
   await expect(fact(page, "Visning")).toHaveText("Flytende panel");
-  await expect(fact(page, "Plassering")).toHaveCount(0);
   await expect(dock(page)).toBeVisible();
   await expect(
     page.locator("pre").filter({ hasText: "export function Tilbakemelding" }),
@@ -1105,96 +1076,6 @@ test("offers the display choice in the detailed editor too", async ({
   await noAxeViolations(page);
 });
 
-test("wraps a long placement note at phone width, in the preview and in its own tab", async ({
-  page,
-}) => {
-  // One word of 150 characters, as long as a note can be in one word.
-  const longWord = "resultatlisten".repeat(11).slice(0, 150);
-  await createDraft(page, "Langt ord på mobil");
-  await editor(page)
-    .getByLabel("Spørsmålstekst", { exact: true })
-    .fill(QUESTION);
-  await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-  await preview(page)
-    .getByLabel("Plassering i appen (valgfritt)")
-    .fill(longWord);
-  await preview(page)
-    .getByRole("radiogroup", { name: "Bredde i forhåndsvisningen" })
-    .getByRole("radio", { name: "Mobil" })
-    .click();
-  /** True when the line with the note is no wider than its box. */
-  const wraps = (scope: Page | Locator) =>
-    scope
-      .getByText(longWord)
-      .evaluate((line) => line.scrollWidth <= line.clientWidth + 1);
-  await expect.poll(() => wraps(preview(page))).toBe(true);
-  await saved(page);
-
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-  const ownTab = await popupPromise;
-  await ownTab.setViewportSize({ width: 360, height: 740 });
-  await expect(ownTab.getByText(longWord)).toBeVisible();
-  expect(await wraps(ownTab)).toBe(true);
-  // Nothing sticks out of the page at the side.
-  expect(
-    await ownTab.evaluate(
-      () =>
-        document.documentElement.scrollWidth <=
-        document.documentElement.clientWidth,
-    ),
-  ).toBe(true);
-  await ownTab.close();
-});
-
-test("wraps a long placement note in what changed, on a shared version at phone width", async ({
-  page,
-}) => {
-  const longWord = "resultatlisten".repeat(11).slice(0, 150);
-  await createDraft(page, "Langt ord i endringene");
-  await editor(page)
-    .getByLabel("Spørsmålstekst", { exact: true })
-    .fill(QUESTION);
-  await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-  await saved(page);
-  await page
-    .getByRole("button", { name: "Del med utvikler", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Del versjon 1", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/surveyverksted\/revisions\//);
-
-  await page.getByRole("button", { name: "Rediger utkastet" }).click();
-  await preview(page)
-    .getByLabel("Plassering i appen (valgfritt)")
-    .fill(longWord);
-  await saved(page);
-  await page
-    .getByRole("button", { name: "Del med utvikler", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Del versjon 2", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/surveyverksted\/revisions\//);
-
-  await page.setViewportSize({ width: 360, height: 740 });
-  const change = page
-    .getByRole("listitem")
-    .filter({ hasText: `Plasseringsbeskrivelsen «${longWord}» er lagt til.` });
-  await expect(change).toBeVisible();
-  // The whole change can be read: nothing sticks out of its box, and the box
-  // is inside the screen.
-  expect(
-    await change.evaluate(
-      (item) =>
-        item.scrollWidth <= item.clientWidth + 1 &&
-        item.getBoundingClientRect().right <=
-          document.documentElement.clientWidth + 1,
-    ),
-  ).toBe(true);
-});
-
 test.describe("while a new version of Lumi is rolled out", () => {
   test("saves the draft from a page that was open before the choice existed, and keeps the choice", async ({
     page,
@@ -1203,9 +1084,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
     const prompt = editor(page).getByLabel("Spørsmålstekst", { exact: true });
     await prompt.fill(QUESTION);
     await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-    await preview(page)
-      .getByLabel("Plassering i appen (valgfritt)")
-      .fill(PLACEMENT);
     await saved(page);
 
     // Such a page saves the draft without the choice.
@@ -1233,9 +1111,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
     await expect(
       preview(page).getByRole("radio", { name: "Ved innholdet" }),
     ).toBeChecked();
-    await expect(
-      preview(page).getByLabel("Plassering i appen (valgfritt)"),
-    ).toHaveValue(PLACEMENT);
   });
 
   test("does not say the choice is saved when a server from before it left the choice out", async ({
@@ -1343,35 +1218,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
 
     // The floating panel is what the server holds.
     await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
-    await expect(choiceNotSaved(page)).toHaveCount(0);
-    await saved(page);
-    await page
-      .getByRole("button", { name: "Del med utvikler", exact: true })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "Del versjon 1", exact: true }),
-    ).toBeEnabled();
-  });
-
-  test("lets the author share again when going back to a saved note with a space at its end", async ({
-    page,
-  }) => {
-    await createDraft(page, "Mellomrom i plasseringen");
-    await editor(page)
-      .getByLabel("Spørsmålstekst", { exact: true })
-      .fill(QUESTION);
-    await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-    const note = preview(page).getByLabel("Plassering i appen (valgfritt)");
-    // The API stores the note without the space at its end.
-    await note.fill("Under listen ");
-    await saved(page);
-    await leaveTheChoiceOut(page);
-    await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
-    await expect(choiceNotSaved(page)).toBeVisible({ timeout: 20_000 });
-
-    // Back at the content, the note is the one the server holds.
-    await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-    await expect(note).toHaveValue("Under listen ");
     await expect(choiceNotSaved(page)).toHaveCount(0);
     await saved(page);
     await page
@@ -1513,9 +1359,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
     const prompt = editor(page).getByLabel("Spørsmålstekst", { exact: true });
     await prompt.fill(QUESTION);
     await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-    await preview(page)
-      .getByLabel("Plassering i appen (valgfritt)")
-      .fill(PLACEMENT);
     await saved(page);
 
     // An API from before the choice existed answers when the draft is
@@ -1577,9 +1420,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
     await expect(
       preview(page).getByRole("radio", { name: "Ved innholdet" }),
     ).toBeChecked();
-    await expect(
-      preview(page).getByLabel("Plassering i appen (valgfritt)"),
-    ).toHaveValue(PLACEMENT);
   });
 
   test("says on a shared version and in its own tab that a choice it could not read is not known", async ({
@@ -1591,9 +1431,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
       .getByLabel("Spørsmålstekst", { exact: true })
       .fill(QUESTION);
     await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-    await preview(page)
-      .getByLabel("Plassering i appen (valgfritt)")
-      .fill(PLACEMENT);
     await saved(page);
     await page
       .getByRole("button", { name: "Del med utvikler", exact: true })
@@ -1627,7 +1464,6 @@ test.describe("while a new version of Lumi is rolled out", () => {
       ),
     ).toBeVisible();
     await expect(fact(page, "Visning")).toHaveText("Kunne ikke hentes");
-    await expect(fact(page, "Plassering")).toHaveCount(0);
     // No example tells the developer to use the floating panel.
     await expect(
       page.getByText(

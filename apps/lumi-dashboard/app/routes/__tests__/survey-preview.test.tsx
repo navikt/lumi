@@ -34,7 +34,7 @@ const draft: SurveyAuthoringProject = {
       },
     ],
   },
-  presentation: { mode: "inline", placementNote: null },
+  presentation: { mode: "inline" },
   draftVersion: 2,
   createdAt: "2026-11-01T10:00:00Z",
   updatedAt: "2026-11-01T10:00:00Z",
@@ -85,13 +85,11 @@ afterEach(() => {
 });
 
 describe("Draft preview in its own tab", () => {
-  it("displays the placement note without adding it to the survey context", async () => {
-    const note = "Under resultatlisten";
+  it("renders the inline survey without automatic placement metadata", async () => {
     const prompt = "Spørsmål med plasseringstagg";
     const page = draft.document.pages[0];
     await renderPreview({
       ...draft,
-      presentation: { mode: "inline", placementNote: note },
       document: {
         ...draft.document,
         pages: [
@@ -115,7 +113,7 @@ describe("Draft preview in its own tab", () => {
         ],
       },
     });
-    expect(screen.getByText(note)).toBeVisible();
+    expect(screen.getByText("Eksempelinnhold")).toBeVisible();
     expect(screen.queryByText(prompt)).not.toBeInTheDocument();
   });
 

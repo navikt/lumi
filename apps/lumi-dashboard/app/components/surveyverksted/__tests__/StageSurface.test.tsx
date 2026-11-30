@@ -239,7 +239,6 @@ describe("StageSurface respondent viewport", () => {
 describe("StageSurface at the content", () => {
   const atContent = {
     mode: "inline" as const,
-    placementNote: "Under resultatlisten",
   };
 
   it("shows the real inline survey below content that is marked as an example", () => {
@@ -259,25 +258,12 @@ describe("StageSurface at the content", () => {
     expect(example).toHaveTextContent(
       "Her står innholdet i appen som surveyen spør om.",
     );
-    expect(example).toHaveTextContent("Plassering: Under resultatlisten");
     // The example comes before the survey in the page.
     const survey = container.querySelector(".lumi-survey-inline") as Element;
     expect(
       example.compareDocumentPosition(survey) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  it("shows no placement line when the author has written no note", () => {
-    render(
-      <StageSurface
-        {...props}
-        presentation={{ mode: "inline", placementNote: null }}
-      />,
-    );
-
-    expect(screen.getByText("Eksempelinnhold")).toBeInTheDocument();
-    expect(screen.queryByText("Plassering:")).toBeNull();
   });
 
   it("lays the page out for the width the author chooses", () => {
@@ -287,11 +273,6 @@ describe("StageSurface at the content", () => {
     const page = () =>
       container.querySelector("[data-mode='inline'] [data-width]");
     expect(page()).toHaveAttribute("data-width", "full");
-
-    rerender(
-      <StageSurface {...props} presentation={atContent} inlineWidth="column" />,
-    );
-    expect(page()).toHaveAttribute("data-width", "column");
 
     rerender(
       <StageSurface {...props} presentation={atContent} inlineWidth="mobile" />,
@@ -384,7 +365,7 @@ describe("StageSurface at the content", () => {
     expect(onAnswersChange).toHaveBeenLastCalledWith({});
   });
 
-  it("keeps the placement note out of the survey context in both display modes", async () => {
+  it("adds no display metadata to the survey context in both display modes", async () => {
     const question = (id: string, key: string, value: string) => ({
       id,
       type: "text" as const,

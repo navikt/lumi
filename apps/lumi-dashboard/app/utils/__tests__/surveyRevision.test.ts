@@ -12,7 +12,6 @@ import {
 
 const FLOATING_PANEL: SurveyPresentation = {
   mode: "dock",
-  placementNote: null,
 };
 
 /** What a shared version holds: the document and where it is shown. */
@@ -228,45 +227,21 @@ describe("survey revision exports", () => {
 });
 
 describe("describeRevisionChanges for the presentation", () => {
-  const atContent = (placementNote: string | null): SurveyPresentation => ({
-    mode: "inline",
-    placementNote,
-  });
+  const atContent: SurveyPresentation = { mode: "inline" };
 
   it("describes a survey that is moved without a single question changing", () => {
     expect(
-      describeRevisionChanges(
-        shared(document, atContent("Under resultatlisten")),
-        shared(document),
-      ),
+      describeRevisionChanges(shared(document, atContent), shared(document)),
     ).toEqual([
       "Visningen er endret fra «Flytende panel» til «Ved innholdet».",
-      "Plasseringsbeskrivelsen «Under resultatlisten» er lagt til.",
     ]);
-  });
-
-  it("describes a placement note that is changed or removed", () => {
-    expect(
-      describeRevisionChanges(
-        shared(document, atContent("Under kalkulatoren")),
-        shared(document, atContent("Under resultatlisten")),
-      ),
-    ).toEqual([
-      "Plasseringsbeskrivelsen er endret fra «Under resultatlisten» til «Under kalkulatoren».",
-    ]);
-    expect(
-      describeRevisionChanges(
-        shared(document, atContent(null)),
-        shared(document, atContent("Under resultatlisten")),
-      ),
-    ).toEqual(["Plasseringsbeskrivelsen «Under resultatlisten» er fjernet."]);
   });
 
   it("says that nothing changed when neither the document nor the presentation did", () => {
     expect(
       describeRevisionChanges(
-        shared(document, atContent("Under resultatlisten")),
-        shared(document, atContent(" Under resultatlisten ")),
+        shared(document, atContent),
+        shared(document, atContent),
       ),
     ).toEqual(["Ingen semantiske endringer oppdaget."]);
   });
@@ -278,10 +253,7 @@ describe("describeRevisionChanges for the presentation", () => {
     };
 
     expect(
-      describeRevisionChanges(
-        shared(changed, atContent(null)),
-        shared(document),
-      ),
+      describeRevisionChanges(shared(changed, atContent), shared(document)),
     ).toEqual([
       "Visningen er endret fra «Flytende panel» til «Ved innholdet».",
       "Tittel eller beskrivelse er endret på 1 side(r).",
@@ -296,10 +268,7 @@ describe("describeRevisionChanges for the presentation", () => {
     const notCompared =
       "Visningen kunne ikke hentes, så den er ikke sammenlignet.";
     expect(
-      describeRevisionChanges(
-        shared(document, atContent("Under resultatlisten")),
-        unknown,
-      ),
+      describeRevisionChanges(shared(document, atContent), unknown),
     ).toEqual([`Ingen endringer i surveydokumentet. ${notCompared}`]);
     const changed: SurveyDocumentV1 = {
       ...document,
@@ -308,7 +277,7 @@ describe("describeRevisionChanges for the presentation", () => {
     expect(
       describeRevisionChanges(
         { ...shared(changed), presentationUnknown: true },
-        shared(document, atContent("Under resultatlisten")),
+        shared(document, atContent),
       ),
     ).toEqual([
       "Tittel eller beskrivelse er endret på 1 side(r).",
@@ -363,12 +332,11 @@ describe("serializeSurveyEmbedExample", () => {
     expect(example).not.toContain("context=");
   });
 
-  it("includes the inline component, its lowest version and the placement note", () => {
+  it("includes the inline component and its minimum version", () => {
     const example = serializeSurveyEmbedExample({
       surveyId: "kalkulator-v1",
       presentation: {
         mode: "inline",
-        placementNote: "Under resultatlisten på Min side",
       },
     });
 
@@ -378,22 +346,9 @@ describe("serializeSurveyEmbedExample", () => {
     expect(example).toContain(
       'import { LumiSurveyInline } from "@navikt/lumi-survey/client";',
     );
-    expect(example).toContain(
-      "    // Plassering: Under resultatlisten på Min side",
-    );
     expect(example).not.toContain("context=");
 
     expect(example).not.toContain("LumiSurveyDock");
-  });
-
-  it("omits the placement comment when there is no note", () => {
-    const example = serializeSurveyEmbedExample({
-      surveyId: "kalkulator-v1",
-      presentation: { mode: "inline", placementNote: "  " },
-    });
-
-    expect(example).not.toContain("context=");
-    expect(example).not.toContain("Plassering:");
   });
 
   it("writes a survey id with quotes or braces as an expression", () => {
@@ -419,10 +374,7 @@ describe("serializeSurveyEmbedExample", () => {
   it("imports both components from the entry that works in a server component", () => {
     // The main entry has no "use client". Rendered from a server component
     // in the Next.js App Router, it fails.
-    for (const presentation of [
-      FLOATING_PANEL,
-      { mode: "inline" as const, placementNote: null },
-    ]) {
+    for (const presentation of [FLOATING_PANEL, { mode: "inline" as const }]) {
       const example = serializeSurveyEmbedExample({
         surveyId: "kalkulator-v1",
         presentation,

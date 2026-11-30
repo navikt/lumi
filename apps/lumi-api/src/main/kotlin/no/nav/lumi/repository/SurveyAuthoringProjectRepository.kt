@@ -41,8 +41,8 @@ class SurveyAuthoringProjectRepository {
 
         val sql = """
             INSERT INTO survey_authoring_projects
-                (team, name, survey_id, draft, display_mode, placement_note, created_by, updated_by)
-            SELECT ?, ?, ?, ?::jsonb, ?, ?, ?, ?
+                (team, name, survey_id, draft, display_mode, created_by, updated_by)
+            SELECT ?, ?, ?, ?::jsonb, ?, ?, ?
             WHERE (SELECT count(*) FROM survey_authoring_projects WHERE team = ?) < ?
             RETURNING id
         """.trimIndent()
@@ -52,11 +52,10 @@ class SurveyAuthoringProjectRepository {
             statement.setString(3, surveyId)
             statement.setString(4, document.toString())
             statement.setString(5, presentation.mode.storedValue)
-            statement.setString(6, presentation.placementNote)
+            statement.setString(6, principalIdentity)
             statement.setString(7, principalIdentity)
-            statement.setString(8, principalIdentity)
-            statement.setString(9, team)
-            statement.setInt(10, maxProjects)
+            statement.setString(8, team)
+            statement.setInt(9, maxProjects)
             statement.executeQuery().use { result ->
                 if (result.next()) result.getObject("id", UUID::class.java) else null
             }
@@ -149,7 +148,6 @@ class SurveyAuthoringProjectRepository {
             it[draft] = document.toString()
             if (presentation != null) {
                 it[displayMode] = presentation.mode.storedValue
-                it[placementNote] = presentation.placementNote
             }
             it[draftVersion] = expectedVersion + 1
             it[updatedBy] = principalIdentity
@@ -177,7 +175,6 @@ class SurveyAuthoringProjectRepository {
 
     private fun toPresentation(row: ResultRow) = SurveyAuthoringPresentation(
         mode = SurveyDisplayMode.fromStoredValue(row[SurveyAuthoringProjectTable.displayMode]),
-        placementNote = row[SurveyAuthoringProjectTable.placementNote],
     )
 
     private fun toProject(row: ResultRow) = SurveyAuthoringProject(

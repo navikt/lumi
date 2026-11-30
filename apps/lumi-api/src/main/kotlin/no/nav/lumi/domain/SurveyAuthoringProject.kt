@@ -27,18 +27,14 @@ enum class SurveyDisplayMode(val storedValue: String) {
  * How the author means the survey to be shown in the app. It is authoring
  * metadata beside the document: the document stays a SurveyDocumentV1, and the
  * developer still decides where the survey is placed.
- *
- * Neither field has a default, so a request that sends the object must send
- * both keys. `placementNote` is null when there is no note.
  */
 @Serializable
 data class SurveyAuthoringPresentation(
     val mode: SurveyDisplayMode,
-    val placementNote: String?,
 ) {
     companion object {
         /** What every project had before the choice existed. */
-        val FLOATING_PANEL = SurveyAuthoringPresentation(SurveyDisplayMode.DOCK, null)
+        val FLOATING_PANEL = SurveyAuthoringPresentation(SurveyDisplayMode.DOCK)
     }
 }
 

@@ -64,9 +64,9 @@ class SurveyAuthoringPresentationMigrationTest : FunSpec({
 
         connected { connection ->
             presentationOf(connection, "survey_authoring_projects", "id = '$PROJECT_ID'") shouldBe
-                ("dock" to null)
+                "dock"
             presentationOf(connection, "survey_authoring_revisions", "revision_number = 1") shouldBe
-                ("dock" to null)
+                "dock"
 
             // The author places the draft at the content. The version shared
             // before stays as it was shared.
@@ -74,13 +74,13 @@ class SurveyAuthoringPresentationMigrationTest : FunSpec({
                 statement.executeUpdate(
                     """
                     UPDATE survey_authoring_projects
-                    SET display_mode = 'inline', placement_note = 'Under listen', draft_version = 3
+                    SET display_mode = 'inline', draft_version = 3
                     WHERE id = '$PROJECT_ID'
                     """.trimIndent(),
                 ) shouldBe 1
             }
             presentationOf(connection, "survey_authoring_revisions", "revision_number = 1") shouldBe
-                ("dock" to null)
+                "dock"
             // The version keeps the document and the hashes it was shared with.
             connection.prepareStatement(
                 """
@@ -100,11 +100,11 @@ class SurveyAuthoringPresentationMigrationTest : FunSpec({
     }
 })
 
-private fun presentationOf(connection: Connection, table: String, where: String): Pair<String, String?> =
-    connection.prepareStatement("SELECT display_mode, placement_note FROM $table WHERE $where").use { statement ->
+private fun presentationOf(connection: Connection, table: String, where: String): String =
+    connection.prepareStatement("SELECT display_mode FROM $table WHERE $where").use { statement ->
         statement.executeQuery().use { result ->
             result.next() shouldBe true
-            val presentation = result.getString("display_mode") to result.getString("placement_note")
+            val presentation = result.getString("display_mode")
             result.next() shouldBe false
             presentation
         }

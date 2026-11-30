@@ -238,7 +238,6 @@ export const StageSurface = memo(function StageSurface({
     : { title: successTitle, body: successBody };
 
   if (presentation.mode === "inline") {
-    const placementNote = presentation.placementNote?.trim();
     return (
       <div
         ref={viewportRef}
@@ -254,7 +253,7 @@ export const StageSurface = memo(function StageSurface({
               <span />
               <span className={styles.stageUrl}>nav.no</span>
             </div>
-            <div className={styles.stageInlineBody} data-width={inlineWidth}>
+            <div className={styles.stageInlineBody}>
               <div className={styles.stageExample}>
                 <Detail as="p" className={styles.eyebrow}>
                   Eksempelinnhold
@@ -262,14 +261,6 @@ export const StageSurface = memo(function StageSurface({
                 <BodyShort size="small">
                   Her står innholdet i appen som surveyen spør om.
                 </BodyShort>
-                {placementNote ? (
-                  <BodyShort size="small">
-                    <span className={styles.stageExampleLabel}>
-                      Plassering:
-                    </span>{" "}
-                    {placementNote}
-                  </BodyShort>
-                ) : null}
                 <span
                   className={styles.stageLine}
                   data-width="72"

@@ -75,16 +75,12 @@ innsending registrerer fremdeles produksjonens analytiske definisjon.
 ## Visningsmåte (lagt til 2026-11-23) {#visningsmate}
 
 Den som lager surveyen, velger om den skal vises som flytende panel eller ved
-innholdet, og kan beskrive plasseringen i appen (#805, #806).
+innholdet (#805, #806).
 
-- Visningsmåten og plasseringsbeskrivelsen er authoring-metadata, som navn og
-  `surveyId`. De ligger i kolonnene `display_mode` og `placement_note` på
-  prosjektet og kopieres til revisjonen når den opprettes.
-- Plasseringsbeskrivelsen hører til visning ved innholdet. API-et lagrer ingen
-  beskrivelse for flytende panel.
-- De er ikke en del av `SurveyDocumentV1` og inngår verken i `documentHash`
-  eller `definitionHash`. To revisjoner med samme dokument og ulik visning har
-  samme `documentHash`.
+- Visningsmåten lagres i prosjektets kolonne `display_mode` og kopieres til
+  revisjonen når den opprettes. Den ligger utenfor `SurveyDocumentV1`, så to
+  revisjoner med samme dokument og ulik visning har samme `documentHash`
+  og `definitionHash`.
 - En lagring som bare endrer visningen, øker `draft_version`. En revisjon er
   knyttet til en lagret draft-versjon, så endringen kan deles som en ny
   revisjon.
@@ -92,11 +88,10 @@ innholdet, og kan beskrive plasseringen i appen (#805, #806).
   og appen velger komponent og plassering i koden.
 - Prosjekter og revisjoner fra før valget fantes, er flytende panel.
 - Forhåndsvisningen bruker komponenten som hører til valget, `LumiSurveyDock`
-  eller `LumiSurveyInline`, med inert transport. Plasseringsbeskrivelsen vises
-  som tekst til utvikleren.
-- Et API fra før V29 kjenner ikke kolonnene. Kolonnene på revisjonen har
-  derfor ingen standardverdi, og en trigger kopierer prosjektets verdier når en
-  revisjon opprettes uten dem. Valget fryses dermed riktig også mens gamle og
+  eller `LumiSurveyInline`, med inert transport.
+- Et API fra før V29 kjenner ikke visningsmåten. Kolonnen på revisjonen har
+  derfor ingen standardverdi, og en trigger kopierer prosjektets visningsmåte når en
+  revisjon opprettes uten feltet. Valget fryses dermed riktig også mens gamle og
   nye instanser kjører samtidig, og etter en tilbakerulling av API-et. Er
   utkastet lagret på nytt mens revisjonen opprettes, avviser triggeren den.
 - API-et må settes i produksjon før dashboardet. Et dashboard uten feltet kan
@@ -116,7 +111,7 @@ innholdet, og kan beskrive plasseringen i appen (#805, #806).
   åpnes, sier siden at visningen ikke kunne hentes, og versjonssiden viser
   ikke eksempelet for appen.
 
-Egne kolonner er valgt framfor et metadataobjekt i `draft`-kolonnen fordi
+En egen kolonne er valgt framfor et metadataobjekt i `draft`-kolonnen fordi
 `draft` er selve `SurveyDocumentV1`, og fordi databasen da kan avvise ukjente
 verdier.
 

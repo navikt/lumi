@@ -127,7 +127,6 @@ function DraftPreview({
   }, [project]);
 
   const presentation = project?.presentation;
-  const placementNote = presentation?.placementNote?.trim();
   const success = validation?.document?.success?.title.trim()
     ? undefined
     : {
@@ -199,12 +198,6 @@ function DraftPreview({
             <BodyShort>
               Her står innholdet i appen som surveyen spør om.
             </BodyShort>
-            {placementNote ? (
-              <BodyShort>
-                <span className={styles.placementLabel}>Plassering:</span>{" "}
-                {placementNote}
-              </BodyShort>
-            ) : null}
           </div>
           <LumiSurveyInline
             key={`${projectId}:${project.draftVersion}`}

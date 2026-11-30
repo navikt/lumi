@@ -900,16 +900,10 @@
   padding: var(--ax-space-16);
 }
 
-.stageInlineBody[data-width="column"] {
-  flex-flow: row wrap;
-  align-items: flex-start;
-}
-
 .stageExample {
   display: flex;
   flex-direction: column;
   gap: var(--ax-space-8);
-  /* A placement note can be one long word, and a phone is narrow. */
   overflow-wrap: anywhere;
   padding: var(--ax-space-16);
   background: var(--ax-bg-default);
@@ -917,21 +911,8 @@
   border-radius: var(--ax-radius-8);
 }
 
-.stageInlineBody[data-width="column"] > .stageExample {
-  flex: 1 1 12rem;
-}
-
-.stageExampleLabel {
-  font-weight: 600;
-}
-
 .stageInlineSurvey {
   min-width: 0;
-}
-
-.stageInlineBody[data-width="column"] > .stageInlineSurvey {
-  flex: 0 0 16rem;
-  max-width: 100%;
 }
 
 .presentationControls {
@@ -939,10 +920,6 @@
   flex-direction: column;
   gap: var(--ax-space-12);
   align-items: flex-start;
-}
-
-.presentationControls > :global(.aksel-form-field) {
-  width: 100%;
 }
 
 .stageEmpty {

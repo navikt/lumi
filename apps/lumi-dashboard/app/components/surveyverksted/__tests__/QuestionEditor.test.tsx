@@ -62,7 +62,7 @@ const followup: SurveyQuestionV1 = {
 };
 /** The floating panel, as every existing test of the editor assumes. */
 const presentationProps = {
-  presentation: { mode: "dock" as const, placementNote: null },
+  presentation: { mode: "dock" as const },
   onPresentationChange: () => {},
   inlineWidth: "full" as const,
   onInlineWidthChange: () => {},
@@ -272,31 +272,11 @@ describe("QuestionEditor controlled editing", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Ved innholdet" }));
     expect(onPresentationChange).toHaveBeenCalledExactlyOnceWith({
       mode: "inline",
-      placementNote: null,
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Angre" }));
     expect(onChange).toHaveBeenLastCalledWith(initial);
     expect(onPresentationChange).toHaveBeenCalledOnce();
-  });
-
-  it("reports no change when a full placement note takes nothing more", async () => {
-    const full = "a".repeat(200);
-    const onPresentationChange = vi.fn();
-    render(
-      <QuestionEditor
-        {...presentationProps}
-        presentation={{ mode: "inline", placementNote: full }}
-        onPresentationChange={onPresentationChange}
-        document={makeDocument(choice, followup)}
-        surveyId="dialogmote"
-        onChange={vi.fn()}
-        onAdvanced={vi.fn()}
-      />,
-    );
-    await userEvent.type(screen.getByLabelText(/Plassering i appen/), "b");
-
-    expect(onPresentationChange).not.toHaveBeenCalled();
   });
 
   it("can still undo a deleted question after the display is changed", async () => {

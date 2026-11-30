@@ -290,7 +290,6 @@ describe("mock survey authoring store", () => {
     const store = await import("../surveyAuthoring");
     const atTheContent = {
       mode: "inline" as const,
-      placementNote: "Under resultatlisten",
     };
     const project = store.createMockSurveyProject({
       team: "team-a",
@@ -318,7 +317,7 @@ describe("mock survey authoring store", () => {
         expectedDraftVersion,
       });
 
-    expect(project.presentation).toEqual({ mode: "dock", placementNote: null });
+    expect(project.presentation).toEqual({ mode: "dock" });
     const asPanel = await share(1);
 
     expect(save(1, atTheContent).presentation).toEqual(atTheContent);
@@ -334,7 +333,6 @@ describe("mock survey authoring store", () => {
     expect(detail?.revision.presentation).toEqual(atTheContent);
     expect(detail?.previousRevision?.presentation).toEqual({
       mode: "dock",
-      placementNote: null,
     });
   });
 

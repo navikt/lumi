@@ -169,7 +169,6 @@ function SurveyRevision({
   // shows the floating panel, says so, and gives no example for the app.
   const presentationUnknown = Boolean(revision.presentationUnknown);
   const isInline = revision.presentation.mode === "inline";
-  const placementNote = revision.presentation.placementNote?.trim();
   const embedComponent = DISPLAY_MODE_COMPONENTS[revision.presentation.mode];
   // The width of the preview is a way to look at the version, not a part of it.
   const [inlineWidth, setInlineWidth] = useState<InlinePreviewWidth>("full");
@@ -502,12 +501,6 @@ function SurveyRevision({
                   : DISPLAY_MODE_LABELS[revision.presentation.mode]}
               </dd>
             </div>
-            {placementNote ? (
-              <div>
-                <dt>Plassering</dt>
-                <dd>{placementNote}</dd>
-              </div>
-            ) : null}
             <div>
               <dt>Opprettet av</dt>
               <dd>{revision.createdBy}</dd>

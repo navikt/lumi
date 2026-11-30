@@ -13,16 +13,11 @@ export type SurveyDisplayMode = "dock" | "inline";
  */
 export interface SurveyPresentation {
   mode: SurveyDisplayMode;
-  /** Where in the app the survey belongs, in the author's own words. */
-  placementNote: string | null;
 }
-
-export const MAX_PLACEMENT_NOTE_LENGTH = 200;
 
 /** What every survey was before the choice existed. */
 export const FLOATING_PANEL_PRESENTATION: SurveyPresentation = {
   mode: "dock",
-  placementNote: null,
 };
 
 /**
@@ -160,47 +155,9 @@ export const SurveyAuthoringProjectIdSchema = SurveyAuthoringTeamSchema.extend({
   projectId: z.uuid(),
 });
 
-/** One short line of text. A blank note is no note. */
-const placementNoteSchema = z
-  .union([
-    z.null(),
-    z
-      .string()
-      .trim()
-      .max(MAX_PLACEMENT_NOTE_LENGTH)
-      // U+2028 and U+2029 break a line without being control characters.
-      .regex(
-        /^[^\p{Cc}\u2028\u2029]*$/u,
-        "placementNote must be a single line of text",
-      )
-      // Half of a UTF-16 surrogate pair is no character. The database would
-      // store a question mark in its place.
-      .regex(/^\P{Cs}*$/u, "placementNote must be valid Unicode text"),
-  ])
-  .transform((note) => note || null);
-
-export const SurveyPresentationSchema = z
-  .object({
-    mode: z.enum(["dock", "inline"]),
-    placementNote: placementNoteSchema,
-  })
-  // The note describes a place at the content. The floating panel has none.
-  .transform((presentation) =>
-    presentation.mode === "dock"
-      ? { ...presentation, placementNote: null }
-      : presentation,
-  );
-
-/**
- * The presentation in an answer from Lumi API. An API from before the choice
- * existed sends none.
- */
-const presentationAnswerSchema = z
-  .object({
-    mode: z.enum(["dock", "inline"]),
-    placementNote: z.string().nullable(),
-  })
-  .optional();
+export const SurveyPresentationSchema = z.object({
+  mode: z.enum(["dock", "inline"]),
+});
 
 /** The answer to a created or saved draft. */
 export const SurveyAuthoringProjectAnswerSchema = z.object({
@@ -209,7 +166,7 @@ export const SurveyAuthoringProjectAnswerSchema = z.object({
   name: z.string(),
   surveyId: z.string(),
   document: documentSchema,
-  presentation: presentationAnswerSchema,
+  presentation: SurveyPresentationSchema.optional(),
   draftVersion: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -224,24 +181,12 @@ export const SurveyAuthoringRevisionAnswerSchema = z.object({
   name: z.string(),
   surveyId: z.string(),
   document: documentSchema,
-  presentation: presentationAnswerSchema,
+  presentation: SurveyPresentationSchema.optional(),
   documentHash: z.string(),
   definitionHash: z.string(),
   createdBy: z.string(),
   createdAt: z.string(),
 });
-
-/**
- * The presentation as the API stores it: the note trimmed, a blank note as
- * none, and no note for the floating panel. A presentation the API would
- * refuse is left as it is.
- */
-export function presentationAsStored(
-  presentation: SurveyPresentation,
-): SurveyPresentation {
-  const parsed = SurveyPresentationSchema.safeParse(presentation);
-  return parsed.success ? parsed.data : presentation;
-}
 
 /**
  * Whether an answer is the draft `projectId` of `team`. A proxy in front of
@@ -291,8 +236,7 @@ export function isRevisionAnswer(
 /**
  * Whether the server saved the presentation that was sent. A dashboard
  * server from before the choice existed leaves the presentation out of its
- * request, and the API keeps the choice it had. The API stores the
- * presentation as `SurveyPresentationSchema` reads it.
+ * request, and the API keeps the choice it had.
  */
 export function savedAsSent(
   sent: SurveyPresentation,
@@ -301,13 +245,7 @@ export function savedAsSent(
     presentationUnknown?: boolean;
   },
 ): boolean {
-  if (!saved.presentation || saved.presentationUnknown) return false;
-  const expected = SurveyPresentationSchema.safeParse(sent);
-  return (
-    expected.success &&
-    expected.data.mode === saved.presentation.mode &&
-    expected.data.placementNote === (saved.presentation.placementNote ?? null)
-  );
+  return !saved.presentationUnknown && sent.mode === saved.presentation?.mode;
 }
 
 export const CreateSurveyAuthoringProjectSchema =

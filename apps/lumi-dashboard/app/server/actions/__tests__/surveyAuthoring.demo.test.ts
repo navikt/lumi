@@ -40,7 +40,7 @@ vi.mock("~/server/utils", async (importOriginal) => ({
 }));
 
 const team = "team-esyfo";
-const presentation = { mode: "dock" as const, placementNote: null };
+const presentation = { mode: "dock" as const };
 const document: SurveyDocumentV1 = {
   authoringSchemaVersion: 1,
   pages: [

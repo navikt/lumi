@@ -88,7 +88,6 @@ export function serializeSurveyEmbedExample({
 }): string {
   const { component, minWidgetVersion } =
     DISPLAY_MODE_COMPONENTS[presentation.mode];
-  const placementNote = presentation.placementNote?.trim();
 
   // The client entry also works in a server component in the Next.js App
   // Router. TypeScript finds its types with "bundler" and "node16", not with
@@ -100,9 +99,6 @@ export function serializeSurveyEmbedExample({
     "",
     "export function Tilbakemelding() {",
     "  return (",
-    ...(presentation.mode === "inline" && placementNote
-      ? [`    // Plassering: ${placementNote.replace(/\s+/g, " ")}`]
-      : []),
     `    <${component}`,
     `      surveyId=${jsxString(surveyId)}`,
     "      survey={survey}",
@@ -188,18 +184,6 @@ function describePresentationChange(
   if (current.mode !== previous.mode) {
     changes.push(
       `Visningen er endret fra «${DISPLAY_MODE_NAMES[previous.mode]}» til «${DISPLAY_MODE_NAMES[current.mode]}».`,
-    );
-  }
-  const note = current.placementNote?.trim() ?? "";
-  const previousNote = previous.placementNote?.trim() ?? "";
-  if (note === previousNote) return;
-  if (!previousNote) {
-    changes.push(`Plasseringsbeskrivelsen «${note}» er lagt til.`);
-  } else if (!note) {
-    changes.push(`Plasseringsbeskrivelsen «${previousNote}» er fjernet.`);
-  } else {
-    changes.push(
-      `Plasseringsbeskrivelsen er endret fra «${previousNote}» til «${note}».`,
     );
   }
 }

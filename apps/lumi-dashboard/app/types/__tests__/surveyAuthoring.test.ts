@@ -4,7 +4,6 @@ import {
   FLOATING_PANEL_PRESENTATION,
   isDraftAnswer,
   isRevisionAnswer,
-  presentationAsStored,
   SaveSurveyAuthoringDraftSchema,
   SurveyAuthoringProjectAnswerSchema,
   SurveyAuthoringRevisionAnswerSchema,
@@ -88,78 +87,13 @@ describe("survey authoring input contracts", () => {
 });
 
 describe("survey presentation", () => {
-  it("trims the placement note and treats a blank note as no note", () => {
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "  Under resultatlisten  ",
-      }),
-    ).toEqual({ mode: "inline", placementNote: "Under resultatlisten" });
-    expect(
-      SurveyPresentationSchema.parse({ mode: "inline", placementNote: "   " }),
-    ).toEqual({ mode: "inline", placementNote: null });
-    expect(
-      SurveyPresentationSchema.parse({ mode: "dock", placementNote: null }),
-    ).toEqual(FLOATING_PANEL_PRESENTATION);
-  });
-
-  it("rejects an unknown display mode, a long note and a note of several lines", () => {
-    expect(() =>
-      SurveyPresentationSchema.parse({ mode: "popup", placementNote: null }),
-    ).toThrow();
-    expect(() =>
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "a".repeat(201),
-      }),
-    ).toThrow();
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "a".repeat(200),
-      }).placementNote,
-    ).toHaveLength(200);
-    // The API and the database count characters, not UTF-16 code units.
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "📍".repeat(200),
-      }).placementNote,
-    ).toBe("📍".repeat(200));
-    expect(() =>
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "📍".repeat(201),
-      }),
-    ).toThrow();
-    expect(() =>
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "Under\nlisten",
-      }),
-    ).toThrow();
-    expect(() =>
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "Under\u2028listen",
-      }),
-    ).toThrow();
-  });
-
-  it("saves no placement note for the floating panel", () => {
-    // The note describes a place at the content.
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "dock",
-        placementNote: "Under resultatlisten",
-      }),
-    ).toEqual({ mode: "dock", placementNote: null });
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "Under resultatlisten",
-      }),
-    ).toEqual({ mode: "inline", placementNote: "Under resultatlisten" });
+  it("accepts the two display modes and requires a known mode", () => {
+    for (const mode of ["inline", "dock"]) {
+      expect(SurveyPresentationSchema.parse({ mode })).toEqual({ mode });
+    }
+    for (const invalid of [{}, { mode: "popup" }, null]) {
+      expect(SurveyPresentationSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 
   it("shows a response without presentation as the floating panel, and says the choice is unknown", () => {
@@ -176,62 +110,10 @@ describe("survey presentation", () => {
     // Read twice, on the server and in the browser, it stays unknown.
     expect(withPresentation(read)).toEqual(read);
 
-    const inline = { mode: "inline" as const, placementNote: "Under listen" };
+    const inline = { mode: "inline" as const };
     const known = withPresentation({ presentation: inline });
     expect(known.presentation).toBe(inline);
     expect(known).not.toHaveProperty("presentationUnknown");
-  });
-
-  it("trims as the API trims: a control character first is kept and rejected, a byte order mark is removed", () => {
-    expect(() =>
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "\u001CUnder listen",
-      }),
-    ).toThrow("placementNote must be a single line of text");
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "\uFEFF\u3000Under listen\uFEFF",
-      }).placementNote,
-    ).toBe("Under listen");
-  });
-
-  it("rejects half of a surrogate pair, which is no character", () => {
-    for (const note of ["a\ud800b", "a\udc00b", "\ude00\ud83d"]) {
-      expect(() =>
-        SurveyPresentationSchema.parse({ mode: "inline", placementNote: note }),
-      ).toThrow("placementNote must be valid Unicode text");
-    }
-    // A whole pair is one character.
-    expect(
-      SurveyPresentationSchema.parse({
-        mode: "inline",
-        placementNote: "Under 😀",
-      }).placementNote,
-    ).toBe("Under 😀");
-  });
-});
-
-describe("presentationAsStored", () => {
-  it("reads the presentation as the API stores it", () => {
-    expect(
-      presentationAsStored({ mode: "inline", placementNote: " Under listen " }),
-    ).toEqual({ mode: "inline", placementNote: "Under listen" });
-    expect(
-      presentationAsStored({ mode: "inline", placementNote: "   " }),
-    ).toEqual({ mode: "inline", placementNote: null });
-    expect(
-      presentationAsStored({ mode: "dock", placementNote: "Under listen" }),
-    ).toEqual(FLOATING_PANEL_PRESENTATION);
-  });
-
-  it("leaves a presentation the API would refuse as it is", () => {
-    const long: SurveyPresentation = {
-      mode: "inline",
-      placementNote: "a".repeat(201),
-    };
-    expect(presentationAsStored(long)).toBe(long);
   });
 });
 
@@ -310,7 +192,7 @@ describe("answers to a write", () => {
     authoringSchemaVersion: 1,
     pages: [{ id: "side", questions: [] }],
   };
-  const inline = { mode: "inline", placementNote: "Under listen" };
+  const inline = { mode: "inline" };
   const project = {
     id: "p1",
     team: "team-a",
@@ -365,42 +247,23 @@ describe("answers to a write", () => {
     expect(
       SurveyAuthoringRevisionAnswerSchema.safeParse({
         ...revision,
-        presentation: { mode: "popup", placementNote: null },
+        presentation: { mode: "popup" },
       }).success,
     ).toBe(false);
   });
 });
 
 describe("savedAsSent", () => {
-  const inline = { mode: "inline" as const, placementNote: "Under listen" };
+  const inline = { mode: "inline" as const };
 
   it("is true when the server holds the choice that was sent, as the API stores it", () => {
     expect(savedAsSent(inline, { presentation: inline })).toBe(true);
-    // The API trims the note, and keeps none for the floating panel.
-    expect(
-      savedAsSent(
-        { mode: "inline", placementNote: "  Under listen " },
-        { presentation: inline },
-      ),
-    ).toBe(true);
-    expect(
-      savedAsSent(
-        { mode: "dock", placementNote: "Under listen" },
-        { presentation: FLOATING_PANEL_PRESENTATION },
-      ),
-    ).toBe(true);
   });
 
   it("is false when a server from before the choice existed kept the old one", () => {
     // The old server leaves the choice out, and the API keeps the panel.
     expect(
       savedAsSent(inline, { presentation: FLOATING_PANEL_PRESENTATION }),
-    ).toBe(false);
-    // Or keeps the choice, but not the new note.
-    expect(
-      savedAsSent(inline, {
-        presentation: { mode: "inline", placementNote: "Over listen" },
-      }),
     ).toBe(false);
     // An API from before the choice existed says nothing about it.
     const fromOlderApi: { id: string; presentation?: SurveyPresentation } = {
@@ -414,7 +277,7 @@ describe("savedAsSent", () => {
 });
 
 describe("withStoredPresentation", () => {
-  const inline = { mode: "inline" as const, placementNote: "Under listen" };
+  const inline = { mode: "inline" as const };
 
   it("keeps the choice the answer holds", () => {
     expect(
