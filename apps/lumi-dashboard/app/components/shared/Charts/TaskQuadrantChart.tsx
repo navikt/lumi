@@ -146,10 +146,11 @@ export function TaskQuadrantChart({
     VOLUME_THRESHOLD * 2,
   );
 
-  const handleClick = (data: TaskDataPoint) => {
-    if (onTaskSelect) {
+  // Recharts keeps the task in `payload`. It does not copy `id` onto the point.
+  const handleClick = ({ payload: task }: { payload?: TaskDataPoint }) => {
+    if (onTaskSelect && task) {
       // Toggle selection: if clicking the same task, deselect
-      onTaskSelect(data.id === selectedTask ? null : data.id);
+      onTaskSelect(task.id === selectedTask ? null : task.id);
     }
   };
 
@@ -328,7 +329,7 @@ export function TaskQuadrantChart({
           name="Oppgaver"
           data={data}
           cursor={onTaskSelect ? "pointer" : "default"}
-          onClick={(data) => handleClick(data as unknown as TaskDataPoint)}
+          onClick={handleClick}
           shape={renderTaskPoint}
         />
       </ScatterChart>
