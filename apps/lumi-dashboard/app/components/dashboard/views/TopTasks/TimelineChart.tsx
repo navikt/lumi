@@ -120,9 +120,9 @@ export function useSuccessRateSeries(): {
 } {
   const { data, isPending, isPlaceholderData } = useTopTasksStats();
   const dailyStats = data?.dailyStats;
-  // The statistics filter on segment, and the Top Tasks numbers do not yet.
-  // Without a start date, the axis must also reach the Top Tasks answers
-  // from before the first day in the statistics.
+  // The Top Tasks numbers come from their own query. Without a start date,
+  // the axis must also reach Top Tasks answers from before the first day in
+  // the statistics.
   const answerDays = useMemo(() => Object.keys(dailyStats ?? {}), [dailyStats]);
   const {
     window,
@@ -157,17 +157,6 @@ function hasAnswers(
   point: SuccessRatePoint,
 ): point is SuccessRatePoint & { rate: number } {
   return point.rate !== null;
-}
-
-/**
- * The search that opens a bucket's answers. The Top Tasks numbers do not
- * filter on segment yet, so the answers they open leave it out too.
- */
-function successRateSearch<P extends object>(
-  params: P,
-  bucket: SuccessRatePoint,
-) {
-  return bucketFeedbackSearch({ ...params, segment: undefined }, bucket);
 }
 
 /** Names the partial weeks or months that have answers, under the chart. */
@@ -212,7 +201,7 @@ export function TopTasksTimelineTable({
         header: isStale ? (
           point.label
         ) : (
-          <BucketLink search={successRateSearch(params, point)}>
+          <BucketLink search={bucketFeedbackSearch(params, point)}>
             {point.label}
           </BucketLink>
         ),
@@ -328,7 +317,7 @@ export function TopTasksTimelineChart({
           }
           navigate({
             to: "/feedback",
-            search: successRateSearch(params, point),
+            search: bucketFeedbackSearch(params, point),
           });
         }}
         onTouchStart={tapGuard.onTouchStart}

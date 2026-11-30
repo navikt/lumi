@@ -410,7 +410,7 @@ describe("chart tables", () => {
     expect(within(table).getAllByRole("link")).toHaveLength(2);
   });
 
-  it("links the success rate without the segment, which its numbers do not filter on", async () => {
+  it("links the success rate with the segment its numbers filter on", async () => {
     mockParams.segment = "rolle:leder";
     render(
       <TopTasksTimelineTable
@@ -422,7 +422,9 @@ describe("chart tables", () => {
     await openTable();
 
     const href = screen.getByRole("link").getAttribute("href") ?? "";
-    expect(new URL(href, "http://x").searchParams.has("segment")).toBe(false);
+    expect(new URL(href, "http://x").searchParams.get("segment")).toBe(
+      "rolle:leder",
+    );
   });
 
   it("shows the previous success rate without links while new numbers load", async () => {
