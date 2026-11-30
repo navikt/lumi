@@ -63,7 +63,7 @@ En periode dere har valgt selv, beholdes når dere bytter survey. Ligger periode
 
 ## Tekstsvar, søk og lav score {#sok}
 
-På **Tilbakemeldinger** og **Eksporter** har filterlinjen søkefeltet **Søk i tekst...**. Søket leter i hele det lagrede svaret, også i spørsmålsteksten og i teknisk kontekst som adressen til siden, og i tagsene. Søker dere etter et ord som står i et spørsmål, kan dere derfor få treff på alle svarene på surveyen. Søket skiller ikke mellom store og små bokstaver.
+På **Tilbakemeldinger** og **Eksporter** har filterlinjen søkefeltet **Søk i tekst...**. Søket leter i hele det lagrede svaret, også i spørsmålsteksten og i teknisk kontekst som adressen til siden, og i tagsene. Søker dere etter et ord som står i et spørsmål, kan dere derfor få treff på alle svarene på surveyen. Søket skiller ikke mellom store og små bokstaver. Søkefeltet vises ikke når den valgte surveyen er **Top Tasks** eller **Task Priority**.
 
 Fritekst som så ut som personopplysninger, er maskert før svaret ble lagret, så søket treffer den maskerte teksten. Hva som maskeres, står under [PII-maskering](/referanse/sikkerhet#pii-maskering).
 

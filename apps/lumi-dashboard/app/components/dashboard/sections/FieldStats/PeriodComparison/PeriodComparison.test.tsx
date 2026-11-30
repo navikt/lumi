@@ -124,6 +124,9 @@ describe("comparison data and recovery", () => {
     vi.mocked(fetchStatsServerFn).mockResolvedValue(stats(80, 40));
     renderComparison();
     expect(await screen.findByText("+20")).toBeInTheDocument();
+    expect(
+      screen.getByText("innsendinger i valgt periode"),
+    ).toBeInTheDocument();
     expect(fetchStatsServerFn).toHaveBeenCalledWith({
       data: {
         team: "esyfo",

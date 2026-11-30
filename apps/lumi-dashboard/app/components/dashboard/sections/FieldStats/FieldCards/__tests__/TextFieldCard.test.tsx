@@ -151,7 +151,7 @@ describe("TextFieldCard", () => {
       <TextFieldCard field={mockField(emptyStats)} totalCount={30} />,
     );
 
-    expect(screen.getByText("Ingen tekstsvar ennå")).toBeInTheDocument();
+    expect(screen.getByText("Ingen tekstsvar å vise")).toBeInTheDocument();
   });
 
   it("fraser har korrekte aria-labels med «»-format", async () => {
