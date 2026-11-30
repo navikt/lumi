@@ -3,6 +3,7 @@ package no.nav.lumi.routes
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -25,6 +26,7 @@ import no.nav.lumi.config.configureRateLimiting
 import no.nav.lumi.config.configureSerialization
 import no.nav.lumi.config.configureStatusPages
 import no.nav.lumi.createTestClient
+import no.nav.lumi.domain.AnswerValue
 import no.nav.lumi.domain.FeedbackQuery
 import no.nav.lumi.repository.FeedbackRepository
 import no.nav.lumi.repository.SurveyDefinitionRepository
@@ -66,6 +68,33 @@ class SubmissionRoutesTest : FunSpec({
     beforeTest {
         DatabaseHolder.initializeForTesting(TestDatabase.dataSource)
         TestDatabase.clearAllData()
+    }
+
+    test("rejects malformed UTF-8 and preserves a literal replacement character") {
+        testApplication {
+            application { testModule() }
+            val client = createTestClient()
+            val repository = FeedbackRepository()
+            val invalid = submissionPayloadWithDedup("invalid-utf8-feedback", text = "ÿ")
+                .toByteArray(Charsets.ISO_8859_1)
+
+            val rejected = client.post("/api/tokenx/v1/feedback") {
+                contentType(ContentType.Application.Json)
+                setBody(invalid)
+            }
+            rejected.status shouldBe HttpStatusCode.BadRequest
+            rejected.bodyAsText() shouldContain "Request body must be valid UTF-8"
+            repository.findPaginated(FeedbackQuery(team = "local-dev")).second shouldBe 0L
+
+            val accepted = client.post("/api/tokenx/v1/feedback") {
+                contentType(ContentType.Application.Json)
+                setBody(submissionPayloadWithDedup("valid-utf8-feedback", text = "Blåbær �"))
+            }
+            accepted.status shouldBe HttpStatusCode.Created
+            val (rows, total, _) = repository.findPaginated(FeedbackQuery(team = "local-dev"))
+            total shouldBe 1L
+            (rows.single().answers.single().value as AnswerValue.Text).text shouldBe "Blåbær �"
+        }
     }
 
     test("should accept canonical schemaVersion=1 submissions") {

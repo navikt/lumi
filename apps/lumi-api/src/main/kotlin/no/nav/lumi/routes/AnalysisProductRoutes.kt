@@ -5,11 +5,8 @@ import io.ktor.server.resources.get
 import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import io.ktor.utils.io.core.readText
-import io.ktor.utils.io.readRemaining
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import no.nav.lumi.config.OpaqueNotFoundResponseKey
@@ -127,10 +124,7 @@ fun Route.analysisProductRoutes(
 }
 
 private suspend inline fun <reified T> ApplicationCall.receiveAnalysisRequest(maxBytes: Long): T {
-    val text = receiveChannel().readRemaining(maxBytes + 1).readText()
-    if (text.toByteArray(Charsets.UTF_8).size > maxBytes) {
-        throw ApiErrorException.PayloadTooLargeException("Analysis product request is too large")
-    }
+    val text = receiveUtf8Body(maxBytes, "Analysis product request is too large")
     return try {
         releaseRequestJson.decodeFromString<T>(text)
     } catch (_: SerializationException) {

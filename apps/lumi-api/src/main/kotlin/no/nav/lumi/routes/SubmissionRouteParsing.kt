@@ -1,10 +1,6 @@
 package no.nav.lumi.routes
 
-import io.ktor.http.HttpHeaders
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveChannel
-import io.ktor.utils.io.core.readText
-import io.ktor.utils.io.readRemaining
 import kotlinx.serialization.MissingFieldException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -60,20 +56,8 @@ internal fun decodeValidatedSubmission(jsonElement: JsonElement): ParsedSubmissi
     }
 }
 
-internal suspend fun receiveTextWithLimit(call: ApplicationCall): String {
-    val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-    if (contentLength != null && contentLength > MAX_SUBMISSION_BYTES) {
-        throw ApiErrorException.PayloadTooLargeException("Payload too large")
-    }
-
-    val packet = call.receiveChannel().readRemaining(MAX_SUBMISSION_BYTES + 1)
-    val text = packet.readText()
-    if (text.toByteArray().size > MAX_SUBMISSION_BYTES) {
-        throw ApiErrorException.PayloadTooLargeException("Payload too large")
-    }
-
-    return text
-}
+internal suspend fun receiveTextWithLimit(call: ApplicationCall): String =
+    call.receiveUtf8Body(MAX_SUBMISSION_BYTES, "Payload too large")
 
 private fun extractSchemaVersion(jsonElement: JsonElement): Int {
     val jsonObject = runCatching { jsonElement.jsonObject }

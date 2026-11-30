@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import no.nav.lumi.TestDatabase
 import no.nav.lumi.createTestClient
 import no.nav.lumi.domain.DiscoveryStatsResponse
@@ -218,6 +219,29 @@ class DiscoveryRoutesTest : FunSpec({
 
             // Only 2 should be in range
             stats.totalSubmissions shouldBe 2
+        }
+    }
+
+    test("creating a theme through content negotiation rejects malformed UTF-8") {
+        testApplication {
+            application { testModule() }
+            val client = createTestClient()
+            val url = "/api/v1/intern/themes?team=team-test"
+            val malformed = """{"name":"Tema ÿ","keywords":["hjelp"],"analysisContext":"GENERAL_FEEDBACK"}"""
+                .toByteArray(Charsets.ISO_8859_1)
+
+            val response = client.post(url) {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+                contentType(ContentType.Application.Json)
+                setBody(malformed)
+            }
+            response.status shouldBe HttpStatusCode.BadRequest
+
+            val listed = client.get(url) {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+            }
+            listed.status shouldBe HttpStatusCode.OK
+            Json.parseToJsonElement(listed.bodyAsText()).jsonArray.size shouldBe 0
         }
     }
 

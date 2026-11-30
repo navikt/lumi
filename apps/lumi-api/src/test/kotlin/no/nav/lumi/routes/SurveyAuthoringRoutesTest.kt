@@ -40,6 +40,29 @@ class SurveyAuthoringRoutesTest : FunSpec({
         }
     }
 
+    test("a draft with malformed UTF-8 is rejected before saving") {
+        testApplication {
+            application { testModule() }
+            val client = createTestClient()
+            val url = "/api/v1/intern/authoring/projects?team=team-test"
+            val malformed = createBody().replace("Første utkast", "Utkast ÿ")
+                .toByteArray(Charsets.ISO_8859_1)
+
+            val response = client.post(url) {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+                contentType(ContentType.Application.Json)
+                setBody(malformed)
+            }
+            response.status shouldBe HttpStatusCode.BadRequest
+
+            val listed = client.get(url) {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+            }
+            listed.status shouldBe HttpStatusCode.OK
+            Json.parseToJsonElement(listed.bodyAsText()).jsonArray.size shouldBe 0
+        }
+    }
+
     test("create, list and reopen a team-scoped draft") {
         testApplication {
             application { testModule() }

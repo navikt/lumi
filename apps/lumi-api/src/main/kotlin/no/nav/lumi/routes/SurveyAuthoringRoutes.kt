@@ -1,17 +1,13 @@
 package no.nav.lumi.routes
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.HttpHeaders
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
 import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import io.ktor.utils.io.core.readText
-import io.ktor.utils.io.readRemaining
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -180,20 +176,10 @@ private val authoringJson = Json {
 }
 
 private suspend inline fun <reified T> receiveAuthoringRequest(call: ApplicationCall): T {
-    val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-    if (contentLength != null && contentLength > MAX_REQUEST_BYTES) {
-        throw ApiErrorException.PayloadTooLargeException(
-            "Survey draft request must be at most $MAX_REQUEST_BYTES bytes",
-        )
-    }
-
-    val packet = call.receiveChannel().readRemaining(MAX_REQUEST_BYTES.toLong() + 1)
-    val text = packet.readText()
-    if (text.toByteArray(Charsets.UTF_8).size > MAX_REQUEST_BYTES) {
-        throw ApiErrorException.PayloadTooLargeException(
-            "Survey draft request must be at most $MAX_REQUEST_BYTES bytes",
-        )
-    }
+    val text = call.receiveUtf8Body(
+        MAX_REQUEST_BYTES.toLong(),
+        "Survey draft request must be at most $MAX_REQUEST_BYTES bytes",
+    )
 
     return try {
         authoringJson.decodeFromString<T>(text)

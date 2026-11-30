@@ -3,15 +3,12 @@ package no.nav.lumi.routes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.ratelimit.rateLimit
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
 import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import io.ktor.utils.io.core.readText
-import io.ktor.utils.io.readRemaining
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import no.nav.lumi.config.BigQueryExportComponents
@@ -90,10 +87,7 @@ private fun <T> BigQueryExportCommandResult<T>.orThrow(): T = when (this) {
 }
 
 private suspend inline fun <reified T> ApplicationCall.receiveBigQueryExportRequest(): T {
-    val text = receiveChannel().readRemaining(MAX_BIGQUERY_EXPORT_REQUEST_BYTES + 1).readText()
-    if (text.toByteArray(Charsets.UTF_8).size > MAX_BIGQUERY_EXPORT_REQUEST_BYTES) {
-        throw ApiErrorException.PayloadTooLargeException("BigQuery export request is too large")
-    }
+    val text = receiveUtf8Body(MAX_BIGQUERY_EXPORT_REQUEST_BYTES, "BigQuery export request is too large")
     return try {
         bigQueryExportRequestJson.decodeFromString<T>(text)
     } catch (_: SerializationException) {
