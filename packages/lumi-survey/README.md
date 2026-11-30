@@ -22,7 +22,7 @@ pnpm add @navikt/lumi-survey @navikt/ds-react @navikt/ds-css
 
 ## 3. Legg surveyen i appen
 
-Importer Aksel-stilarket før Lumi-stilarket, og bruk `survey` fra filen du kopierte fra Surveyverksted:
+Importer Aksel-stilarket før Lumi-stilarket, og bruk `survey` fra filen dere kopierte fra Surveyverksted:
 
 ```tsx
 import "@navikt/ds-css";
@@ -50,31 +50,17 @@ Widgeten bruker Nav-dekoratørens samtykkeløsning for å huske at brukeren har 
 
 ### Ved innholdet
 
-`LumiSurveyDock` viser surveyen i et panel nederst i vinduet. Spør surveyen om en bestemt del av siden, setter dere den inn ved innholdet med `LumiSurveyInline`:
+Fra versjon 2.6.0 kan dere plassere surveyen ved innholdet den gjelder. Importer `LumiSurveyInline` fra `@navikt/lumi-survey` og bruk samme `survey` og `transport` som i eksempelet over.
 
 ```tsx
-import { LumiSurveyInline } from "@navikt/lumi-survey";
-import { survey } from "./survey";
-
-export function KalkulatorSide() {
-  return (
-    <>
-      <Kalkulator />
-      <LumiSurveyInline
-        surveyId="kalkulator-tilbakemelding"
-        survey={survey}
-        transport={{ endpoint: "/api/lumi/feedback" }}
-        headingLevel="3"
-        context={{
-          tags: { surface: "inline", placement: "under-kalkulator" },
-        }}
-      />
-    </>
-  );
-}
+<LumiSurveyInline
+  surveyId="kalkulator-tilbakemelding"
+  survey={survey}
+  transport={{ endpoint: "/api/lumi/feedback" }}
+/>
 ```
 
-`LumiSurveyInline` følger bredden på elementet den står i, kan ikke lukkes og lagrer ingenting i nettleseren. Kvitteringen blir stående der surveyen var. Se [Vis surveyen ved innholdet](https://navikt.github.io/lumi/guider/inline-survey).
+Kvitteringen vises på samme sted som spørsmålene. [Vis surveyen ved innholdet](https://navikt.github.io/lumi/guider/inline-survey).
 
 ## 4. Koble til Lumi og se svarene
 
