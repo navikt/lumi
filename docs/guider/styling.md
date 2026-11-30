@@ -21,7 +21,7 @@ Hvis widgeten vises uten farger og med rar layout, sjekk at begge CSS-importene 
 
 ## `style`-prop
 
-Med `style` kan dere endre plassering og farger og legge til egne CSS-klasser:
+På `LumiSurveyDock` kan dere velge plassering og farger med `style`.
 
 ```tsx
 <LumiSurveyDock
@@ -53,7 +53,7 @@ Alle feltene står i [`style` i props-referansen](/referanse/props-referanse#sty
 
 ## `LumiSurveyInline`
 
-`LumiSurveyInline` har ingen plassering å stille på. Den står der dere setter den inn, og bredden følger elementet rundt. `style` har feltene `containerClassName`, `panelClassName`, `panelBackground` og `panelBorderColor`. Elementet rundt surveyen har klassen `lumi-survey-inline`. Se [Bredde og utseende](/guider/inline-survey#bredde-og-utseende).
+Sett bredden på elementet rundt surveyen. Med [`style` på `LumiSurveyInline`](/referanse/props-referanse#inline-style) kan dere velge bakgrunnsfarge, kantfarge og egne CSS-klasser.
 
 ## Aksel-kompatibilitet
 

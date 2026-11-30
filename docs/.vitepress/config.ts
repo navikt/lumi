@@ -5,6 +5,11 @@ export default withMermaid({
   description: "Dokumentasjon for Lumi, surveyverktøyet for team i Nav",
   base: "/lumi/",
   lang: "nb-NO",
+  srcExclude: [
+    "guider/branching.md",
+    "guider/presets-og-builders.md",
+    "referanse/migrer-eldre-survey.md",
+  ],
   head: [["link", { rel: "icon", href: "/lumi/lumi.png" }]],
   themeConfig: {
     logo: "/lumi.png",
@@ -99,10 +104,6 @@ export default withMermaid({
               link: "/referanse/api-endepunkter",
             },
             { text: "Datakontrakt", link: "/referanse/datakontrakt" },
-            {
-              text: "Migrer en eldre survey",
-              link: "/referanse/migrer-eldre-survey",
-            },
             {
               text: "Sikkerhet og personvern",
               link: "/referanse/sikkerhet",

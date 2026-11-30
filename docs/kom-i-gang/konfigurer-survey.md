@@ -33,7 +33,7 @@ export function FeedbackWidget() {
 
 Legg `FeedbackWidget` på siden der dere vil samle tilbakemeldinger. `survey` er innholdet brukeren møter, og `transport` sier hvor svarene skal sendes. Bruker appen Next.js App Router, se [Next.js App Router](#next-js).
 
-`LumiSurveyDock` viser surveyen i et panel nederst i vinduet. Spør surveyen om en bestemt del av siden, kan dere sette den inn ved innholdet med `LumiSurveyInline`. Se [Vis surveyen ved innholdet](/guider/inline-survey).
+`LumiSurveyDock` viser et panel nederst i vinduet. For spørsmål om en bestemt del av siden kan dere [vise surveyen ved innholdet med `LumiSurveyInline`](/guider/inline-survey).
 
 På versjonssiden i Surveyverksted står det under **Visning** hvilken av de to som er valgt for surveyen, og under **Slik viser appen surveyen** står et eksempel med den komponenten. Eksempelet importerer fra `@navikt/lumi-survey/client`, som også virker i en serverkomponent i Next.js. Bruker appen `"moduleResolution": "node"` i `tsconfig.json`, importerer dere fra `@navikt/lumi-survey` i en fil med `"use client"` øverst, se [Next.js App Router](#next-js). I et ESM-prosjekt med `"moduleResolution": "node16"` eller `"nodenext"` må en relativ import ha filendelsen, så dere importerer dokumentet fra `./survey.js`.
 
@@ -160,7 +160,7 @@ Behold ID-en så lenge svarene skal tilhøre samme analyseserie. Se [Survey-iden
 
 ## Når brukeren lukker surveyen
 
-Widgeten husker at brukeren har lukket surveyen bare når den får lagre det. Standarden virker bare på sider med Nav-dekoratøren og når brukeren har samtykket. I apper uten dekoratøren setter dere `storageStrategy: "localStorage"` i `behavior`. Les [Lagring](/guider/lagring) før dere setter appen i produksjon, og se [Props-referansen](/referanse/props-referanse) for andre innstillinger.
+`LumiSurveyDock` husker at brukeren har lukket panelet når den får lagre det. Standarden virker bare på sider med Nav-dekoratøren og når brukeren har samtykket. I apper uten dekoratøren setter dere `storageStrategy: "localStorage"` i `behavior`. Les [Lagring](/guider/lagring) før dere setter appen i produksjon, og se [Props-referansen](/referanse/props-referanse) for andre innstillinger.
 
 ## Språk
 
