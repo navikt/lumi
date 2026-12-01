@@ -43,6 +43,7 @@ fun Route.exportRoutes(exportService: ExportService = defaultExportService) {
             page = 0,
             size = ExportService.MAX_EXPORT_SIZE,
             hasText = params.hasText ?: false,
+            textResponse = params.textResponse,
             lowRating = params.lowRating ?: false,
             tags = tags,
             query = parseSearchQuery(params.query),

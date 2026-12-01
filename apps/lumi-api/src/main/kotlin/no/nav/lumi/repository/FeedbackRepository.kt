@@ -457,6 +457,7 @@ class FeedbackRepository(
         deviceType: String? = null,
         hasText: Boolean = false,
         lowRating: Boolean = false,
+        textResponse: TextResponseFilter? = null,
     ): Map<String, List<MetadataValueWithCount>> {
         return contextTagsRepository.findContextTagsForSurvey(
             surveyId = surveyId,
@@ -467,7 +468,8 @@ class FeedbackRepository(
             toDate = toDate,
             deviceType = deviceType,
             hasText = hasText,
-            lowRating = lowRating
+            lowRating = lowRating,
+            textResponse = textResponse,
         )
     }
 

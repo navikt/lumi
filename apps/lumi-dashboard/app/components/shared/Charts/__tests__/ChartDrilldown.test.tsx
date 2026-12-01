@@ -748,7 +748,7 @@ describe("chart drilldown", () => {
     expect(chart).toHaveStyle({ cursor: "default" });
   });
 
-  it("opens the success rate without the segment, which its numbers do not filter on", async () => {
+  it("opens the success rate with the segment its numbers filter on", async () => {
     const user = userEvent.setup();
     mockParams.segment = "rolle:leder";
     try {
@@ -767,7 +767,7 @@ describe("chart drilldown", () => {
 
       expect(mockNavigate.mock.calls[0]?.[0].search).toHaveProperty(
         "segment",
-        undefined,
+        "rolle:leder",
       );
     } finally {
       mockParams.segment = undefined;

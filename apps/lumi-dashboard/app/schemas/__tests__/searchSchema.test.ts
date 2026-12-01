@@ -26,6 +26,20 @@ describe("searchSchema", () => {
     expect(search.query).toBeUndefined();
   });
 
+  it("keeps old text links and gives the explicit filter precedence", () => {
+    expect(searchSchema.parse({ hasText: "true" }).textResponse).toBe("with");
+    expect(
+      searchSchema.parse({ hasText: "false" }).textResponse,
+    ).toBeUndefined();
+    expect(
+      searchSchema.parse({ hasText: "true", textResponse: "without" })
+        .textResponse,
+    ).toBe("without");
+    expect(
+      searchSchema.parse({ textResponse: "unknown" }).textResponse,
+    ).toBeUndefined();
+  });
+
   it("keeps valid values", () => {
     expect(
       searchSchema.parse({

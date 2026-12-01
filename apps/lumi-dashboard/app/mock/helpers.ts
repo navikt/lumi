@@ -139,6 +139,20 @@ export function hasTextResponse(item: FeedbackDto): boolean {
   return getTextResponses(item).length > 0;
 }
 
+export function filterByTextResponse(
+  items: FeedbackDto[],
+  textResponse: string | null | undefined,
+  hasText = false,
+): FeedbackDto[] {
+  if (textResponse === "without") {
+    return items.filter((item) => !hasTextResponse(item));
+  }
+  if (textResponse === "with" || hasText) {
+    return items.filter(hasTextResponse);
+  }
+  return items;
+}
+
 /**
  * Same rule as the API's low score filter: thumbs up is stored as 2, so only
  * thumbs down (1) counts for thumbs. Emoji, stars and NPS count 2 and lower.

@@ -47,10 +47,9 @@ const NO_DAYS: readonly string[] = [];
  * the bootstrap does not apply, the first days can be empty. Previous
  * numbers keep the first answer they were shown with.
  *
- * `extraDays` are days with answers in numbers the statistics do not count,
- * such as Top Tasks, which does not filter on segment yet. They count like
- * the days in the statistics, so a period without a start begins with the
- * earliest of them.
+ * `extraDays` are days with answers in numbers that come from their own
+ * query, such as Top Tasks. They count like the days in the statistics, so
+ * a period without a start begins with the earliest of them.
  */
 export function useSeriesWindow(
   extraDays: readonly string[] = NO_DAYS,

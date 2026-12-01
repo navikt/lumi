@@ -128,7 +128,7 @@ export function TextFieldCard({
 
       {!hasPhrases && !hasKeywords && !hasRecentResponses && (
         <BodyShort size="small" className={styles.emptyState}>
-          Ingen tekstsvar ennå
+          Ingen tekstsvar å vise
         </BodyShort>
       )}
     </DashboardCard>

@@ -4,6 +4,7 @@ import no.nav.lumi.domain.AnswerValue
 import no.nav.lumi.domain.FieldType
 import no.nav.lumi.domain.MetadataValueWithCount
 import no.nav.lumi.domain.SpecializedSurveyFieldIds
+import no.nav.lumi.domain.TextResponseFilter
 import org.jetbrains.exposed.v1.core.IColumnType
 import org.jetbrains.exposed.v1.core.VarCharColumnType
 import org.jetbrains.exposed.v1.core.eq
@@ -114,7 +115,9 @@ class FeedbackContextTagsRepository {
         deviceType: String? = null,
         hasText: Boolean = false,
         lowRating: Boolean = false,
+        textResponse: TextResponseFilter? = null,
     ): Map<String, List<MetadataValueWithCount>> {
+        val selectedTextResponse = textResponseFilter(hasText, textResponse)
         if (task.isNullOrBlank()) {
             return dbQuery {
                 // Build dynamic filter clauses
@@ -151,9 +154,8 @@ class FeedbackContextTagsRepository {
                     filterArgs.add(VarCharColumnType() to deviceType)
                 }
 
-                // Has text filter
-                if (hasText) {
-                    filterClauses.add("AND jsonb_path_exists(feedback_json::jsonb, '\$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")')")
+                selectedTextResponse?.let { filter ->
+                    filterClauses.add("AND ${filter.sqlPredicate("feedback_json")}")
                 }
 
                 // Low rating filter, see isLowRating
@@ -219,7 +221,7 @@ class FeedbackContextTagsRepository {
                 fromDate = fromDate,
                 toDate = toDate,
                 deviceType = deviceType,
-                hasText = hasText,
+                textResponse = selectedTextResponse,
                 lowRating = lowRating,
             )
             dbQuery.materializeFeedbackForAnalysis()

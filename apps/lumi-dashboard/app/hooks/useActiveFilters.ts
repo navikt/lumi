@@ -25,7 +25,8 @@ export function hasActiveNonPeriodFilters(params: SearchParams): boolean {
       params.surveyId ||
       params.app ||
       params.lowRating ||
-      params.hasText ||
+      params.textResponse ||
+      params.hasText === "true" ||
       params.deviceType ||
       params.tag ||
       params.segment ||

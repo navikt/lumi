@@ -18,7 +18,7 @@ import type {
 import { parseChoiceParam } from "~/utils/choiceFilterUtils";
 import { parseRatingParam } from "~/utils/ratingFilterUtils";
 import { getScreenResolutionBucket } from "~/utils/screenResolution";
-import { getRating, hasTextResponse } from "./helpers";
+import { filterByTextResponse, getRating, hasTextResponse } from "./helpers";
 import { extractPhrases, extractTopKeywords } from "./stats/phrases";
 import { getDiscoveryTaskText } from "./utils/extractors";
 import { matchesThemeKeywords } from "./utils/textAnalysis";
@@ -321,7 +321,7 @@ export function calculateStats(
   params: URLSearchParams,
 ): FeedbackStats {
   // Filter items based on params
-  let filtered = [...items];
+  let filtered = filterByTextResponse(items, params.get("textResponse"));
 
   const app = params.get("app");
   const fromDate = params.get("fromDate");
@@ -633,7 +633,7 @@ function applyFiltersToItems(
   items: FeedbackDto[],
   params: URLSearchParams,
 ): FeedbackDto[] {
-  let filtered = [...items];
+  let filtered = filterByTextResponse(items, params.get("textResponse"));
   const app = params.get("app");
   const fromDate = params.get("fromDate");
   const toDate = params.get("toDate");

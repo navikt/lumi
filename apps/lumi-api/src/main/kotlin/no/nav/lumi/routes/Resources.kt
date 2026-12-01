@@ -3,6 +3,7 @@ package no.nav.lumi.routes
 import io.ktor.resources.*
 import kotlinx.serialization.Serializable
 import no.nav.lumi.domain.QuestionTrendInterval
+import no.nav.lumi.domain.TextResponseFilter
 
 @Resource("/api/v1/intern")
 class ApiV1Intern {
@@ -66,6 +67,7 @@ class ApiV1Intern {
         val size: Int? = null,
         /** Filter for feedback with text responses */
         val hasText: Boolean? = null,
+        val textResponse: TextResponseFilter? = null,
         /** Filter for low ratings (1-2) */
         val lowRating: Boolean? = null,
         /** Tags filter - repeated params like tag=foo&tag=bar (also accepts comma-separated values per entry) */
@@ -158,6 +160,7 @@ class ApiV1Intern {
         val ratingValue: Int? = null,
         val choiceFieldId: String? = null,
         val choiceValue: String? = null,
+        val textResponse: TextResponseFilter? = null,
     ) {
         @Resource("dashboard")
         @Serializable
@@ -267,6 +270,7 @@ class ApiV1Intern {
                 val deviceType: String? = null,
                 /** Filter for feedback with text responses */
                 val hasText: Boolean? = null,
+                val textResponse: TextResponseFilter? = null,
                 /** Filter for low ratings (1-2) */
                 val lowRating: Boolean? = null,
             )
@@ -310,6 +314,7 @@ class ApiV1Intern {
         val format: String = "CSV",
         val app: String? = null,
         val hasText: Boolean? = null,
+        val textResponse: TextResponseFilter? = null,
         val lowRating: Boolean? = null,
         val tag: List<String>? = null,
         val query: String? = null,

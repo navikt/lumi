@@ -126,6 +126,9 @@ function FilterBarContent({
     });
 
   const features = getSurveyFeatures(stats?.surveyType);
+  const menuFeatures = showDetails
+    ? features
+    : { ...features, showRatingFilter: false, showTagsFilter: false };
   const { themeLabel } = getFilterLabels({
     params,
     stats,
@@ -432,6 +435,7 @@ function FilterBarContent({
       tag: undefined,
       deviceType: undefined,
       hasText: undefined,
+      textResponse: undefined,
       lowRating: undefined,
       segment: undefined,
       task: undefined,
@@ -540,16 +544,14 @@ function FilterBarContent({
                 />
               )}
 
-              {showDetails && (
-                <FilterMenu
-                  params={params}
-                  setParams={setParams}
-                  features={features}
-                  allTags={allTags}
-                  selectedTags={selectedTags}
-                  themeLabel={themeLabel}
-                />
-              )}
+              <FilterMenu
+                params={params}
+                setParams={setParams}
+                features={menuFeatures}
+                allTags={allTags}
+                selectedTags={selectedTags}
+                themeLabel={themeLabel}
+              />
             </HStack>
 
             <HStack gap="space-8" align="end">
@@ -634,16 +636,14 @@ function FilterBarContent({
               <HStack gap="space-8" align="center">
                 {archiveToggle}
                 {!periodControl && <PeriodSelector />}
-                {showDetails && (
-                  <FilterMenu
-                    params={params}
-                    setParams={setParams}
-                    features={features}
-                    allTags={allTags}
-                    selectedTags={selectedTags}
-                    themeLabel={themeLabel}
-                  />
-                )}
+                <FilterMenu
+                  params={params}
+                  setParams={setParams}
+                  features={menuFeatures}
+                  allTags={allTags}
+                  selectedTags={selectedTags}
+                  themeLabel={themeLabel}
+                />
               </HStack>
               {hasActiveFilters && (
                 <Button

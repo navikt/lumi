@@ -9,7 +9,7 @@ import type {
   LumiSurveyTransport,
   RatingQuestion,
 } from "../../core";
-
+import { SurveyWindow } from "../shared/SurveyWindow.js";
 import { SurveyLanguageProvider } from "../shared/surveyLanguage.js";
 import { hasFocusInside, treeOf } from "../shared/surveyTree.js";
 import type { LumiSurveyDefinition } from "../surveyTypes.js";
@@ -128,7 +128,7 @@ export interface LumiSurveyDockProps {
   lang?: string;
 }
 
-export const LumiSurveyDock = ({
+const DockSurvey = ({
   surveyId,
   survey,
   transport,
@@ -140,7 +140,8 @@ export const LumiSurveyDock = ({
   behavior,
   intro,
   lang,
-}: LumiSurveyDockProps) => {
+  surveyWindow,
+}: LumiSurveyDockProps & { surveyWindow: Window }) => {
   // Resolve all config with defaults
   const config = useSurveyConfig({
     survey,
@@ -185,6 +186,7 @@ export const LumiSurveyDock = ({
     events,
     context,
     config,
+    surveyWindow,
     onInteraction: handleInteraction,
   });
   const {
@@ -406,5 +408,11 @@ export const LumiSurveyDock = ({
     </aside>
   );
 };
+
+export const LumiSurveyDock = (props: LumiSurveyDockProps) => (
+  <SurveyWindow>
+    {(surveyWindow) => <DockSurvey {...props} surveyWindow={surveyWindow} />}
+  </SurveyWindow>
+);
 
 LumiSurveyDock.displayName = "LumiSurveyDock";

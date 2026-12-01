@@ -105,7 +105,7 @@ class InMemoryAnalysisGuardTest : FunSpec({
                 fromDate = "2024-02-01",
                 toDate = "2024-02-01",
                 deviceType = null,
-                hasText = false,
+                textResponse = null,
                 lowRating = false,
             )
             query.materializeFeedbackForAnalysis(maxRows = 1)

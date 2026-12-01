@@ -115,8 +115,7 @@ describe("TextFieldCard", () => {
     expect(href).toMatch(/vanskelig/);
     // Should NOT have query param (mutual exclusion)
     expect(href).not.toMatch(/query=/);
-    // Should have hasText and page
-    expect(href).toMatch(/hasText=(%22|"|)true(%22|"|)/);
+    expect(href).toMatch(/textResponse=(%22|"|)with(%22|"|)/);
     expect(href).toMatch(/page=(%22|"|)1(%22|"|)/);
   });
 
@@ -152,7 +151,7 @@ describe("TextFieldCard", () => {
       <TextFieldCard field={mockField(emptyStats)} totalCount={30} />,
     );
 
-    expect(screen.getByText("Ingen tekstsvar ennå")).toBeInTheDocument();
+    expect(screen.getByText("Ingen tekstsvar å vise")).toBeInTheDocument();
   });
 
   it("fraser har korrekte aria-labels med «»-format", async () => {

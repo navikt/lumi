@@ -14,12 +14,15 @@ const MOBILE_UA =
  * 4. iPadOS 13+ heuristic (Macintosh UA + multi-touch)
  * 5. Viewport width fallback (SSR, unknown UA)
  */
-export function detectDeviceType(viewportWidth: number): DeviceType {
-  if (typeof navigator === "undefined") {
+export function detectDeviceType(
+  viewportWidth: number,
+  browserNavigator = typeof navigator === "undefined" ? undefined : navigator,
+): DeviceType {
+  if (!browserNavigator) {
     return classifyByViewport(viewportWidth);
   }
 
-  const ua = navigator.userAgent || "";
+  const ua = browserNavigator.userAgent || "";
 
   // Tablet patterns are distinctive — check regardless of Client Hints.
   // Catches iPad (pre-iPadOS 13) and Android tablets (no "Mobile" token).
@@ -28,7 +31,7 @@ export function detectDeviceType(viewportWidth: number): DeviceType {
   }
 
   // Client Hints (Chromium 90+): authoritative mobile/desktop signal.
-  const uaData = navigator.userAgentData;
+  const uaData = browserNavigator.userAgentData;
   if (uaData !== undefined) {
     return uaData.mobile ? "mobile" : "desktop";
   }
@@ -42,10 +45,10 @@ export function detectDeviceType(viewportWidth: number): DeviceType {
     // iPadOS 13+ Safari sends a Mac-like UA without "iPad" and no Client Hints.
     // Detect via Macintosh UA + multi-touch support (real Macs have 0 touch points).
     const isMacLike =
-      ua.includes("Macintosh") || navigator.platform === "MacIntel";
+      ua.includes("Macintosh") || browserNavigator.platform === "MacIntel";
     const hasTouch =
-      typeof navigator.maxTouchPoints === "number" &&
-      navigator.maxTouchPoints > 1;
+      typeof browserNavigator.maxTouchPoints === "number" &&
+      browserNavigator.maxTouchPoints > 1;
     if (isMacLike && hasTouch) {
       return "tablet";
     }

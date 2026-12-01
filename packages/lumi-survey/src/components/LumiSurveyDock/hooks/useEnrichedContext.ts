@@ -53,6 +53,7 @@ export interface EnrichedContextOptions {
    * the real window. For embedded previews that simulate a page.
    */
   simulatedViewport?: { width: number; height: number };
+  surveyWindow?: Window;
 }
 
 /**
@@ -68,6 +69,8 @@ export function useEnrichedContext(
 ): LumiSurveyContext {
   const shouldCollectLocation = options?.collectLocation ?? false;
   const isBrowser = typeof window !== "undefined";
+  const surveyWindow =
+    options?.surveyWindow ?? (isBrowser ? window : undefined);
 
   const [location, setLocation] = useState(() => {
     if (!shouldCollectLocation) return { pathname: undefined };
@@ -78,9 +81,10 @@ export function useEnrichedContext(
   });
 
   const simulatedViewport = options?.simulatedViewport;
+  const hasSimulatedViewport = simulatedViewport !== undefined;
   const [measuredViewport, setMeasuredViewport] = useState(() => ({
-    width: isBrowser ? window.innerWidth : 0,
-    height: isBrowser ? window.innerHeight : 0,
+    width: surveyWindow?.innerWidth ?? 0,
+    height: surveyWindow?.innerHeight ?? 0,
   }));
   const viewport = simulatedViewport ?? measuredViewport;
 
@@ -108,33 +112,38 @@ export function useEnrichedContext(
   }, [isBrowser, shouldCollectLocation]);
 
   useEffect(() => {
-    if (!isBrowser) return;
-    if (simulatedViewport) return;
+    if (!surveyWindow || hasSimulatedViewport) return;
     const updateViewport = () => {
-      setMeasuredViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
+      const { innerWidth: width, innerHeight: height } = surveyWindow;
+      setMeasuredViewport((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
     };
 
-    window.addEventListener("resize", updateViewport);
+    surveyWindow.addEventListener("resize", updateViewport);
+    updateViewport();
     return () => {
-      window.removeEventListener("resize", updateViewport);
+      surveyWindow.removeEventListener("resize", updateViewport);
     };
-  }, [isBrowser, simulatedViewport]);
+  }, [hasSimulatedViewport, surveyWindow]);
 
   const deviceType = simulatedViewport
     ? classifyDeviceTypeByViewport(simulatedViewport.width)
-    : detectDeviceType(viewport.width);
+    : detectDeviceType(viewport.width, surveyWindow?.navigator);
 
   return useMemo((): LumiSurveyContext => {
     return {
       // System-collected
       viewport,
       deviceType,
-      userAgent: isBrowser ? navigator.userAgent : undefined,
-      screenResolution: isBrowser
-        ? { width: window.screen.width, height: window.screen.height }
+      userAgent: surveyWindow?.navigator.userAgent,
+      screenResolution: surveyWindow
+        ? {
+            width: surveyWindow.screen.width,
+            height: surveyWindow.screen.height,
+          }
         : undefined,
       // User-provided
       // NOTE: url/pathname are opt-in. If you enable auto-collection, make sure
@@ -149,7 +158,7 @@ export function useEnrichedContext(
     };
   }, [
     location.pathname,
-    isBrowser,
+    surveyWindow,
     shouldCollectLocation,
     userContext?.pathname,
     userContext?.url,

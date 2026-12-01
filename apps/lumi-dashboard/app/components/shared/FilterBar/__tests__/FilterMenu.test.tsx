@@ -303,6 +303,19 @@ beforeEach(() => {
 });
 
 describe("FilterMenu", () => {
+  it("offers text response filters even when free-text search is disabled", async () => {
+    const user = userEvent.setup();
+    renderFilterMenu({ surveyId: "survey-top-tasks" });
+
+    expect(screen.getByRole("radio", { name: "Alle svar" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Med tekstsvar" }));
+    expect(setParams).toHaveBeenCalledWith({
+      textResponse: "with",
+      hasText: undefined,
+      page: "1",
+    });
+  });
+
   it("shows answer filters only when a survey is selected", () => {
     renderFilterMenu();
 

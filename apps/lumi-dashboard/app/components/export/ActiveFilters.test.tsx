@@ -74,7 +74,7 @@ describe("ActiveFilters", () => {
   });
 
   it("names the text answer filter like the filter chip", () => {
-    renderActiveFilters({ hasText: "true" });
+    renderActiveFilters({ textResponse: "with" });
 
     expect(screen.getByText("Vis kun:")).toBeInTheDocument();
     expect(screen.getByText("Med tekstsvar")).toBeInTheDocument();

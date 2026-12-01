@@ -376,7 +376,7 @@ export * from "./helpers"; // export helpers if needed by tests
 // Feedback filtering and pagination
 // ============================================
 
-import { hasTextResponse, isLowRating } from "./helpers";
+import { filterByTextResponse, isLowRating } from "./helpers";
 
 function applyFilters(
   items: FeedbackDto[],
@@ -387,7 +387,6 @@ function applyFilters(
   const app = params.get("app");
   const fromDate = params.get("fromDate");
   const toDate = params.get("toDate");
-  const hasText = params.get("hasText");
   const query = params.get("query");
   const surveyId = params.get("surveyId");
   const lowRating = params.get("lowRating");
@@ -409,9 +408,11 @@ function applyFilters(
       (item) => item.submittedAt <= `${toDate}T23:59:59Z`,
     );
   }
-  if (hasText === "true") {
-    filtered = filtered.filter((item) => hasTextResponse(item));
-  }
+  filtered = filterByTextResponse(
+    filtered,
+    params.get("textResponse"),
+    params.get("hasText") === "true",
+  );
   // "Wall of Shame" - filter for low ratings, see isLowRating
   if (lowRating === "true") {
     filtered = filtered.filter((item) => {
@@ -988,6 +989,7 @@ export function getMockContextTags(
   deviceType?: string,
   hasText = false,
   lowRating = false,
+  textResponse?: string,
 ): Record<string, { value: string; count: number }[]> {
   // Filter items by surveyId (and team)
   let surveyItems = getMockItemsForTeam(team).filter(
@@ -1011,10 +1013,7 @@ export function getMockContextTags(
     );
   }
 
-  // Has text filter
-  if (hasText) {
-    surveyItems = surveyItems.filter((item) => hasTextResponse(item));
-  }
+  surveyItems = filterByTextResponse(surveyItems, textResponse, hasText);
 
   // Low rating filter, see isLowRating
   if (lowRating) {

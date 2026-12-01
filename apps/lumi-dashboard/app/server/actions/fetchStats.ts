@@ -10,25 +10,13 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { FeedbackStats } from "~/types/api";
-import { StatsParamsSchema } from "~/types/schemas";
+import { type StatsParams, StatsParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
 export const STATS_DASHBOARD_PATH = "/api/v1/intern/stats/dashboard" as const;
 
-export interface StatsActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  fromDate?: string;
-  toDate?: string;
-  deviceType?: string;
-  segment?: string;
-  task?: string;
-  rating?: string[];
-  choice?: string[];
-}
+export type StatsActionParams = StatsParams;
 
 export function toStatsMockSearchParams(
   data: StatsActionParams,
@@ -58,6 +46,7 @@ export function transformStatsToBackendParams(data: StatsActionParams) {
     fromDate: data.fromDate,
     toDate: data.toDate,
     deviceType: data.deviceType,
+    textResponse: data.textResponse,
     segment: data.segment?.split(",").filter(Boolean),
     task: data.task,
     rating: data.rating,

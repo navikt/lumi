@@ -338,7 +338,7 @@ describe("ActiveFiltersChips", () => {
   it("shows the text answer filter set by phrase links and removes it", async () => {
     const user = userEvent.setup();
     renderActiveFiltersChips({
-      hasText: "true",
+      textResponse: "with",
     });
 
     expect(screen.getByText("Vis kun: Med tekstsvar")).toBeInTheDocument();
@@ -350,6 +350,7 @@ describe("ActiveFiltersChips", () => {
     );
 
     expect(setParams).toHaveBeenCalledWith({
+      textResponse: undefined,
       hasText: undefined,
       page: "1",
     });

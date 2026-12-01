@@ -38,9 +38,7 @@ export function Skeleton({
               {showDetails && (
                 <AkselSkeleton variant="rounded" width={180} height={32} />
               )}
-              {showDetails && (
-                <AkselSkeleton variant="rounded" width={96} height={32} />
-              )}
+              <AkselSkeleton variant="rounded" width={96} height={32} />
             </HStack>
 
             {/* Right side: Period + Reset */}
@@ -74,9 +72,7 @@ export function Skeleton({
             <HStack gap="space-8" justify="space-between" align="center">
               <HStack gap="space-8" align="center">
                 <AkselSkeleton variant="rounded" width={156} height={34} />
-                {showDetails && (
-                  <AkselSkeleton variant="rounded" width={96} height={32} />
-                )}
+                <AkselSkeleton variant="rounded" width={96} height={32} />
               </HStack>
               {hasActiveFilters && (
                 <AkselSkeleton variant="rounded" width={32} height={32} />

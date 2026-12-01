@@ -4,7 +4,10 @@ import type { SearchParams } from "~/hooks/useSearchParams";
 import { useStats } from "~/hooks/useStats";
 import { useThemes } from "~/hooks/useThemes";
 import { isSinceFirst, sinceFirstLabel } from "~/utils/dashboardPeriod";
-import { getFilterLabels } from "~/utils/filterLabels";
+import {
+  getFilterLabels,
+  TEXT_RESPONSE_FILTER_LABELS,
+} from "~/utils/filterLabels";
 import { parsePhraseParam } from "~/utils/phraseFilterUtils";
 import {
   formatMetadataLabel,
@@ -71,9 +74,10 @@ export function ActiveFilters({ params, firstAnswerDate }: ActiveFiltersProps) {
           <strong>Søk:</strong> {params.query}
         </BodyShort>
       )}
-      {params.hasText === "true" && (
+      {params.textResponse && (
         <BodyShort size="small" spacing>
-          <strong>Vis kun:</strong> Med tekstsvar
+          <strong>Vis kun:</strong>{" "}
+          {TEXT_RESPONSE_FILTER_LABELS[params.textResponse]}
         </BodyShort>
       )}
       {params.lowRating === "true" && (

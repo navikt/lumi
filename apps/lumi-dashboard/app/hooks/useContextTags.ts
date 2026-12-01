@@ -37,6 +37,7 @@ export function useContextTags(surveyId: string, maxCardinality?: number) {
       params.fromDate,
       params.toDate,
       params.deviceType,
+      params.textResponse,
       params.hasText,
       params.lowRating,
     ],
@@ -51,6 +52,7 @@ export function useContextTags(surveyId: string, maxCardinality?: number) {
           fromDate: params.fromDate, // Pass period filter
           toDate: params.toDate,
           deviceType: params.deviceType,
+          textResponse: params.textResponse,
           hasText: params.hasText === "true",
           lowRating: params.lowRating === "true",
         },

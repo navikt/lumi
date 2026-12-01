@@ -11,7 +11,11 @@ export const TeamParamsSchema = z.object({
 
 export type TeamParams = z.infer<typeof TeamParamsSchema>;
 
+export const TextResponseFilterSchema = z.enum(["with", "without"]);
+export type TextResponseFilter = z.infer<typeof TextResponseFilterSchema>;
+
 export const StatsParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -51,6 +55,7 @@ export type QuestionTrendParams = z.infer<typeof QuestionTrendParamsSchema>;
  * Uses canonical parameter names.
  */
 export const FeedbackParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -83,6 +88,8 @@ export const FeedbackParamsSchema = z.object({
 export type FeedbackParams = z.infer<typeof FeedbackParamsSchema>;
 
 export const TopTasksParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -101,6 +108,8 @@ export const TopTasksParamsSchema = z.object({
 export type TopTasksParams = z.infer<typeof TopTasksParamsSchema>;
 
 export const DiscoveryParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -117,6 +126,8 @@ export const DiscoveryParamsSchema = z.object({
 export type DiscoveryParams = z.infer<typeof DiscoveryParamsSchema>;
 
 export const BlockerParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
+  segment: z.string().optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -135,6 +146,7 @@ export const BlockerParamsSchema = z.object({
 export type BlockerParams = z.infer<typeof BlockerParamsSchema>;
 
 export const TaskPriorityParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
   team: z.string().optional(),
   includeArchived: z.string().optional(),
   app: z.string().optional(),
@@ -363,6 +375,7 @@ export const DeleteMarkerSchema = z.object({
 export type DeleteMarker = z.infer<typeof DeleteMarkerSchema>;
 
 export const ContextTagsParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
   surveyId: z.string(),
   team: z.string().optional(),
   /** Max unique values per key. Keys with more values are filtered out. */
@@ -386,6 +399,7 @@ export const ContextTagsParamsSchema = z.object({
 export type ContextTagsParams = z.infer<typeof ContextTagsParamsSchema>;
 
 export const ExportParamsSchema = z.object({
+  textResponse: TextResponseFilterSchema.optional(),
   format: z.enum(["csv", "json", "excel"]),
   team: z.string().optional(),
   includeArchived: z.string().optional(),

@@ -74,6 +74,7 @@ fun Route.feedbackRoutes(
             page = paging.page,
             size = paging.size,
             hasText = params.hasText ?: false,
+            textResponse = params.textResponse,
             lowRating = params.lowRating ?: false,
             tags = tags,
             query = parseSearchQuery(params.query),
@@ -233,6 +234,7 @@ fun Route.surveyFacetRoutes(
             toDate = params.toDate,
             deviceType = params.deviceType,
             hasText = params.hasText ?: false,
+            textResponse = params.textResponse,
             lowRating = params.lowRating ?: false,
         )
 

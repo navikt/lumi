@@ -1,8 +1,14 @@
 import type { SearchParams } from "~/hooks/useSearchParams";
 import type { ChoiceStats, FeedbackStats, TextTheme } from "~/types/api";
+import type { TextResponseFilter } from "~/types/schemas";
 import { parseChoiceParam } from "~/utils/choiceFilterUtils";
 import { inferRatingVariantFromDistribution } from "~/utils/ratingDisplay";
 import { parseRatingParam } from "~/utils/ratingFilterUtils";
+
+export const TEXT_RESPONSE_FILTER_LABELS = {
+  with: "Med tekstsvar",
+  without: "Uten tekstsvar",
+} satisfies Record<TextResponseFilter, string>;
 
 export interface ActiveFilterLabel {
   fieldId: string;

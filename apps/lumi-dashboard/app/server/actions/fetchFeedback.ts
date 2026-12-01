@@ -14,31 +14,11 @@ import {
   mockDelay,
 } from "~/server/utils";
 import type { FeedbackPage } from "~/types/api";
-import { FeedbackParamsSchema } from "~/types/schemas";
+import { type FeedbackParams, FeedbackParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
 
-interface FeedbackActionParams {
-  team?: string;
-  includeArchived?: string;
-  app?: string;
-  surveyId?: string;
-  page?: string;
-  size?: string;
-  fromDate?: string;
-  toDate?: string;
-  hasText?: string;
-  query?: string;
-  tag?: string;
-  lowRating?: string;
-  deviceType?: string;
-  theme?: string;
-  task?: string;
-  segment?: string;
-  choice?: string[];
-  rating?: string[];
-  phrase?: string;
-}
+type FeedbackActionParams = FeedbackParams;
 
 function toMockSearchParams(data: FeedbackActionParams): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -84,6 +64,7 @@ function transformToBackendParams(data: FeedbackActionParams) {
     query: effectiveQuery,
     tag: tag && tag.length > 0 ? tag : undefined,
     deviceType: data.deviceType,
+    textResponse: data.textResponse,
     theme: data.theme,
     task: data.task,
     segment: data.segment?.split(",").filter(Boolean),

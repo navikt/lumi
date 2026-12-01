@@ -66,6 +66,7 @@ export interface UseSurveyFlowOptions {
   events?: LumiSurveyEvents;
   context?: LumiSurveyContext;
   config: ResolvedConfig;
+  surveyWindow: Window;
   /** Called each time the user does something in the survey. */
   onInteraction?: () => void;
 }
@@ -126,6 +127,7 @@ export function useSurveyFlow({
   events,
   context,
   config,
+  surveyWindow,
   onInteraction,
 }: UseSurveyFlowOptions): SurveyFlow {
   const onInteractionRef = useRef(onInteraction);
@@ -195,6 +197,7 @@ export function useSurveyFlow({
   const enrichedContext = useEnrichedContext(context, {
     collectLocation: config.collectLocation,
     simulatedViewport: config.simulatedViewport,
+    surveyWindow,
   });
   const visibilityMetadata = useMemo(
     () => getVisibilityMetadata(enrichedContext),

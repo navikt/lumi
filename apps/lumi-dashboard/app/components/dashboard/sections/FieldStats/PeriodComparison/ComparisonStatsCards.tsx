@@ -262,7 +262,7 @@ export function ComparisonStatsCards() {
       label: "Tilbakemeldinger",
       current: stats.totalCount,
       previous: previousStats?.totalCount,
-      detail: "alle innsendinger",
+      detail: "innsendinger i valgt periode",
     }),
     ...(ratingField ? [ratingTopMetric(ratingField, previousRatingField)] : []),
   ];

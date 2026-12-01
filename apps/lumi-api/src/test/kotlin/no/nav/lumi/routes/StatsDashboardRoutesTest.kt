@@ -26,7 +26,10 @@ import no.nav.lumi.TestDatabase
 import no.nav.lumi.createTestClient
 import no.nav.lumi.domain.FieldStats
 import no.nav.lumi.domain.FieldType
+import no.nav.lumi.domain.FeedbackDto
+import no.nav.lumi.domain.FeedbackPage
 import no.nav.lumi.domain.FeedbackStats
+import no.nav.lumi.domain.QuestionTrendResponse
 import no.nav.lumi.insertTestFeedbackWithJson
 import no.nav.lumi.testModule
 import java.time.OffsetDateTime
@@ -43,7 +46,7 @@ class StatsDashboardRoutesTest : FunSpec({
         pathname: String,
         deviceType: String,
         rating: Int,
-        text: String,
+        text: String?,
         startedAt: OffsetDateTime,
         submittedAt: OffsetDateTime,
         screenWidth: Int? = null,
@@ -77,17 +80,19 @@ class StatsDashboardRoutesTest : FunSpec({
                         }
                     }
                 )
-                add(
-                    buildJsonObject {
-                        put("fieldId", "feedback")
-                        put("fieldType", "TEXT")
-                        putJsonObject("question") { put("label", "Har du tilbakemelding?") }
-                        putJsonObject("value") {
-                            put("type", "text")
-                            put("text", text)
+                if (text != null) {
+                    add(
+                        buildJsonObject {
+                            put("fieldId", "feedback")
+                            put("fieldType", "TEXT")
+                            putJsonObject("question") { put("label", "Har du tilbakemelding?") }
+                            putJsonObject("value") {
+                                put("type", "text")
+                                put("text", text)
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
             put("startedAt", startedAt.toInstant().toString())
             put("submittedAt", submittedAt.toInstant().toString())
@@ -235,6 +240,70 @@ class StatsDashboardRoutesTest : FunSpec({
 
             // No surveyId => backend should not compute fieldStats (avoid heavy payload).
             stats.fieldStats shouldBe emptyList()
+        }
+    }
+
+    test("the text response filter selects the same submissions in stats, trends, feedback and export") {
+        testApplication {
+            application { testModule() }
+
+            val team = "flex"
+            val app = "spinnsyn"
+            val surveyId = "survey-text-response"
+            val submittedAt = OffsetDateTime.parse("2026-01-21T10:00:00+01:00")
+            val ratingsAndTexts = listOf(4 to "Bra", 5 to "[MASKERT]", 2 to "", 1 to null)
+            ratingsAndTexts.forEach { (rating, text) ->
+                insertTestFeedbackWithJson(
+                    team = team,
+                    app = app,
+                    feedbackJson = feedbackJson(
+                        surveyId = surveyId,
+                        pathname = "/survey",
+                        deviceType = "desktop",
+                        rating = rating,
+                        text = text,
+                        startedAt = submittedAt.minusSeconds(30),
+                        submittedAt = submittedAt,
+                    ),
+                    opprettet = submittedAt,
+                )
+            }
+            val client = createTestClient()
+            val scope = "team=$team&app=$app&surveyId=$surveyId"
+
+            suspend fun getBody(path: String, filters: String = ""): String {
+                val response = client.get("/api/v1/intern/$path?$scope$filters") {
+                    header(HttpHeaders.Authorization, "Bearer test-token")
+                }
+                response.status shouldBe HttpStatusCode.OK
+                return response.bodyAsText()
+            }
+
+            val all = json.decodeFromString<FeedbackStats>(getBody("stats/dashboard"))
+            all.totalCount shouldBe 4
+            all.averageRating shouldBe 3.0
+
+            for ((group, expectedAverage) in listOf("with" to 4.5, "without" to 1.5)) {
+                val filter = "&textResponse=$group"
+                val stats = json.decodeFromString<FeedbackStats>(getBody("stats/dashboard", filter))
+                stats.totalCount shouldBe 2
+                stats.averageRating shouldBe expectedAverage
+
+                val trend = json.decodeFromString<QuestionTrendResponse>(
+                    getBody("stats/question-trend", "$filter&fieldId=svar&interval=day")
+                )
+                trend.buckets.single().average shouldBe expectedAverage
+
+                val feedback = json.decodeFromString<FeedbackPage>(getBody("feedback", filter))
+                feedback.totalElements shouldBe 2
+                val exported = json.decodeFromString<List<FeedbackDto>>(getBody("export", "$filter&format=json"))
+                exported.map { it.id }.toSet() shouldBe feedback.content.map { it.id }.toSet()
+            }
+
+            val legacy = json.decodeFromString<FeedbackPage>(getBody("feedback", "&hasText=true"))
+            legacy.totalElements shouldBe 2
+            val unfiltered = json.decodeFromString<FeedbackPage>(getBody("feedback", "&hasText=false"))
+            unfiltered.totalElements shouldBe 4
         }
     }
 

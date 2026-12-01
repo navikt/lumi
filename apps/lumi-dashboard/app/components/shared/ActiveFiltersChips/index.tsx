@@ -8,7 +8,10 @@ import { useSegmentFilter } from "~/hooks/useSegmentFilter";
 import { useStats } from "~/hooks/useStats";
 import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
 import { useThemes } from "~/hooks/useThemes";
-import { getFilterLabels } from "~/utils/filterLabels";
+import {
+  getFilterLabels,
+  TEXT_RESPONSE_FILTER_LABELS,
+} from "~/utils/filterLabels";
 import { formatMetadataLabel } from "~/utils/segmentUtils";
 import styles from "./ActiveFiltersChips.module.css";
 
@@ -61,16 +64,14 @@ export function ActiveFiltersChips() {
     });
   }
 
-  // Links from the text analysis set this filter even for Top Tasks and Task
-  // Priority, where the filter menu hides the checkbox. The chip is then the
-  // only place the filter shows.
-  if (params.hasText === "true") {
+  if (params.textResponse) {
     chips.push({
-      key: "hasText",
+      key: "textResponse",
       label: "Vis kun",
-      value: "Med tekstsvar",
+      value: TEXT_RESPONSE_FILTER_LABELS[params.textResponse],
       onRemove: () =>
         setParams({
+          textResponse: undefined,
           hasText: undefined,
           page: "1",
         }),

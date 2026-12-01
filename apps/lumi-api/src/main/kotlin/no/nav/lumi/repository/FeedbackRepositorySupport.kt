@@ -7,7 +7,9 @@ import no.nav.lumi.service.TextProcessor
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import java.nio.charset.StandardCharsets
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -87,13 +89,114 @@ private fun throwAnalysisBudgetExceeded(maxRows: Int, maxJsonBytes: Long): Nothi
     )
 }
 
+private const val TEXT_RESPONSE_PATH = "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
+
+internal fun textResponseFilter(legacyHasText: Boolean, filter: TextResponseFilter?): TextResponseFilter? =
+    filter ?: TextResponseFilter.WITH.takeIf { legacyHasText }
+
+internal fun Query.applyTextResponseFilter(filter: TextResponseFilter?) {
+    if (filter == null) return
+    val hasText = JsonbPathExists(FeedbackTable.feedbackJson, TEXT_RESPONSE_PATH)
+    andWhere { if (filter == TextResponseFilter.WITH) hasText else not(hasText) }
+}
+
+internal fun TextResponseFilter.sqlPredicate(jsonColumn: String): String {
+    val hasText = "jsonb_path_exists($jsonColumn::jsonb, '$TEXT_RESPONSE_PATH')"
+    return if (this == TextResponseFilter.WITH) hasText else "NOT $hasText"
+}
+
+private val statsFilterLog = LoggerFactory.getLogger(FeedbackStatsRepository::class.java)
+
+internal fun applyStatsFilters(query: Query, criteria: StatsQuery) {
+    query.andWhere { FeedbackTable.team eq criteria.team }
+    query.applyTextResponseFilter(criteria.textResponse)
+    if (!criteria.includeArchived) {
+        query.andWhere { SurveyIsNotArchived() }
+    }
+    criteria.app?.let { query.andWhere { FeedbackTable.app eq it } }
+
+    // Survey ID filter
+    criteria.surveyId?.let { surveyId ->
+        query.andWhere { JsonExtract(FeedbackTable.feedbackJson, listOf("surveyId")) eq surveyId }
+    }
+
+    // Date range filter - convert YYYY-MM-DD to UTC Instants (Europe/Oslo)
+    criteria.fromDate?.let { fromDate ->
+        try {
+            val localDate = LocalDate.parse(fromDate)
+            val startOfDay = localDate.atStartOfDay(ZoneId.of("Europe/Oslo")).toInstant()
+            query.andWhere { FeedbackTable.opprettet greaterEq startOfDay }
+        } catch (e: Exception) {
+            // If parsing fails, try as instant (backward compatibility)
+            try {
+                query.andWhere { FeedbackTable.opprettet greaterEq Instant.parse(fromDate) }
+            } catch (_: Exception) { }
+        }
+    }
+
+    criteria.toDate?.let { toDate ->
+        try {
+            val localDate = LocalDate.parse(toDate)
+            // Inclusive date filter: < start of next day in Europe/Oslo
+            val nextDayStart = localDate.plusDays(1)
+                .atStartOfDay(ZoneId.of("Europe/Oslo"))
+                .toInstant()
+            query.andWhere { FeedbackTable.opprettet less nextDayStart }
+        } catch (e: Exception) {
+            // If parsing fails, try as instant (backward compatibility)
+            try {
+                query.andWhere { FeedbackTable.opprettet lessEq Instant.parse(toDate) }
+            } catch (_: Exception) { }
+        }
+    }
+
+    // Device type filter
+    criteria.deviceType?.let { device ->
+        query.andWhere { JsonExtract(FeedbackTable.feedbackJson, listOf("context", "deviceType")) eq device }
+    }
+
+    // Segment filter (context.tags)
+    criteria.segments.forEach { (key, value) ->
+        val safeKey = key.trim()
+        val safeValue = value.trim()
+        if (safeKey.isBlank() || safeValue.isBlank()) return@forEach
+        query.andWhere {
+            JsonExtract(FeedbackTable.feedbackJson, listOf("context", "tags", safeKey)) eq safeValue
+        }
+    }
+
+    // Filter by specific rating answers (multi-value)
+    criteria.ratingFilters.forEach { (fieldId, ratingVal) ->
+        val safeFieldId = validateJsonPathFieldId(fieldId, "ratingFieldId", statsFilterLog)
+        if (safeFieldId != null) {
+            val ratingTextForField = JsonbPathQueryFirstText(
+                FeedbackTable.feedbackJson,
+                "$.answers[*] ? (@.fieldId == \"$safeFieldId\" && @.value.type == \"rating\").value.rating"
+            )
+            val ratingExpr = Cast(ratingTextForField, IntegerColumnType())
+            query.andWhere { ratingExpr eq ratingVal }
+        }
+    }
+
+    // Filter by specific choice answers (multi-value)
+    (criteria.choiceFilters + listOfNotNull(criteria.task?.let { "task" to it })).forEach { (fieldId, value) ->
+        val choiceJsonPaths = buildChoiceJsonPaths(fieldId, value, statsFilterLog)
+        if (choiceJsonPaths != null) {
+            query.andWhere {
+                JsonbPathExists(FeedbackTable.feedbackJson, choiceJsonPaths.singleChoicePath) or
+                    JsonbPathExists(FeedbackTable.feedbackJson, choiceJsonPaths.multiChoicePath)
+            }
+        }
+    }
+}
+
 internal fun applyContextTagAnalysisFilters(
     query: Query,
     segments: List<Pair<String, String>>,
     fromDate: String?,
     toDate: String?,
     deviceType: String?,
-    hasText: Boolean,
+    textResponse: TextResponseFilter?,
     lowRating: Boolean,
 ) {
     segments.forEach { (key, value) ->
@@ -127,14 +230,7 @@ internal fun applyContextTagAnalysisFilters(
         }
     }
 
-    if (hasText) {
-        query.andWhere {
-            JsonbPathExists(
-                FeedbackTable.feedbackJson,
-                "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
-            )
-        }
-    }
+    query.applyTextResponseFilter(textResponse)
 
     if (lowRating) {
         query.andWhere { LowRatingOp(FeedbackTable.feedbackJson) }
@@ -197,14 +293,7 @@ internal fun applyCommonFilters(query: Query, criteria: FeedbackQuery, log: Logg
     }
 
     // Filter for feedback with text responses
-    if (criteria.hasText) {
-        query.andWhere {
-            JsonbPathExists(
-                FeedbackTable.feedbackJson,
-                "$.answers[*] ? (@.value.type == \"text\" && @.value.text != \"\")"
-            )
-        }
-    }
+    query.applyTextResponseFilter(textResponseFilter(criteria.hasText, criteria.textResponse))
 
     // Filter by survey ID
     criteria.surveyId?.let { surveyId ->
