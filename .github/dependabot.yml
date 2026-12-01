@@ -24,6 +24,8 @@ updates:
       - github-npm-nais
     schedule:
       interval: "weekly"
+      time: "06:00"
+      timezone: Europe/Oslo
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
@@ -103,6 +105,8 @@ updates:
     directory: "/apps/lumi-api"
     schedule:
       interval: "weekly"
+      time: "06:00"
+      timezone: Europe/Oslo
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
@@ -121,6 +125,8 @@ updates:
     directory: "/apps/lumi-submission-proxy"
     schedule:
       interval: "weekly"
+      time: "06:00"
+      timezone: Europe/Oslo
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
@@ -148,6 +154,8 @@ updates:
       - "/apps/lumi-submission-proxy"
     schedule:
       interval: "weekly"
+      time: "06:00"
+      timezone: Europe/Oslo
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
@@ -168,6 +176,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      time: "06:00"
+      timezone: Europe/Oslo
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
@@ -175,3 +185,5 @@ updates:
       actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "navikt/teamesyfo-github-actions-workflows*"
