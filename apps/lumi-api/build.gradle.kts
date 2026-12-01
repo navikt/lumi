@@ -26,17 +26,17 @@ repositories {
 }
 
 val ktorVersion = "3.6.1"
-val logbackVersion = "1.6.7"
+val logbackVersion = "1.6.8"
 val logstashVersion = "9.0"
-val postgresVersion = "42.7.14"
+val postgresVersion = "42.7.15"
 val hikariVersion = "7.1.0"
-val flywayVersion = "13.12.2"
+val flywayVersion = "13.13.0"
 val kotestVersion = "6.2.7"
 val mockkVersion = "1.14.12"
 val testcontainersVersion = "1.21.4"
 val tokenSupportVersion = "5.0.13"
 val exposedVersion = "1.6.1"
-val micrometerVersion = "1.17.2"
+val micrometerVersion = "1.18.0"
 val log4jVersion = "2.26.1"
 val nettyVersion = "4.2.21.Final"
 
