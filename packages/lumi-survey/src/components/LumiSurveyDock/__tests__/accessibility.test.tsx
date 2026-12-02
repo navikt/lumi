@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -756,27 +757,31 @@ describe("LumiSurveyDock Accessibility", () => {
 
     const renderDockAfterHost = (
       success?: React.ComponentProps<typeof LumiSurveyDock>["success"],
-    ) =>
-      render(
+      mount?: HTMLElement,
+    ) => {
+      const dock = (
         <LumiSurveyDock
           surveyId="focus-return-test"
           survey={survey}
           transport={mockTransport}
           behavior={{ storageStrategy: "none" }}
           success={success}
-        />,
+        />
       );
+      return render(mount ? createPortal(dock, mount) : dock);
+    };
 
     const answerAndCloseReceipt = async (
       user: ReturnType<typeof userEvent.setup>,
+      scope = within(document.body),
     ) => {
-      await user.click(await screen.findByRole("radio", { name: /5\./i }));
-      await user.click(screen.getByRole("button", { name: /send/i }));
-      await screen.findByRole("heading", {
+      await user.click(await scope.findByRole("radio", { name: /5\./i }));
+      await user.click(scope.getByRole("button", { name: /send/i }));
+      await scope.findByRole("heading", {
         name: /takk for tilbakemeldingen/i,
       });
       // The receipt has two close controls; the primary one is last.
-      const closeButtons = screen.getAllByRole("button", { name: "Lukk" });
+      const closeButtons = scope.getAllByRole("button", { name: "Lukk" });
       await user.click(closeButtons[closeButtons.length - 1]);
     };
 
@@ -819,6 +824,49 @@ describe("LumiSurveyDock Accessibility", () => {
       await waitFor(() => {
         expect(host).toHaveFocus();
       });
+    });
+
+    it.each(["button", "main"] as const)(
+      "returns focus to the %s in the iframe that contains the dock",
+      async (target) => {
+        const frame = document.createElement("iframe");
+        document.body.append(frame);
+        hostNodes.push(frame);
+        const frameDocument = frame.contentDocument as Document;
+        const button = frameDocument.createElement("button");
+        const main = frameDocument.createElement("main");
+        main.id = "maincontent";
+        frameDocument.body.append(button, main);
+        const scope = within(frameDocument.body);
+        const user = userEvent.setup({ document: frameDocument });
+        renderDockAfterHost(undefined, main);
+        await scope.findByRole("radio", { name: /5\./i });
+        if (target === "button") button.focus();
+
+        await answerAndCloseReceipt(user, scope);
+
+        expect(frameDocument.activeElement).toBe(
+          target === "button" ? button : main,
+        );
+      },
+    );
+
+    it("returns focus to the earlier button in a closed shadow tree", async () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      hostNodes.push(host);
+      const shadow = host.attachShadow({ mode: "closed" });
+      const button = document.createElement("button");
+      const mount = document.createElement("div");
+      shadow.append(button, mount);
+      const scope = within(mount);
+      renderDockAfterHost(undefined, mount);
+      await scope.findByRole("radio", { name: /5\./i });
+      button.focus();
+
+      await answerAndCloseReceipt(userEvent.setup(), scope);
+
+      expect(shadow.activeElement).toBe(button);
     });
 
     it("falls back to #maincontent when the earlier element is gone", async () => {

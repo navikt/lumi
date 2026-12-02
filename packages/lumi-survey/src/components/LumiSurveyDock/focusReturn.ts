@@ -1,9 +1,11 @@
+import { treeOf } from "../shared/surveyTree.js";
+
 /** Nav pages, and the decorator's skip link, use this id for the main region. */
 const MAIN_CONTENT_ID = "maincontent";
 
 const tryFocus = (element: HTMLElement, options?: FocusOptions): boolean => {
   element.focus(options);
-  return element.ownerDocument.activeElement === element;
+  return treeOf(element).activeElement === element;
 };
 
 /**
@@ -44,15 +46,15 @@ const focusLandmark = (element: HTMLElement): boolean => {
  * Return focus to the host page after the dock has disappeared. Prefer the
  * element that had focus before the dock, then `#maincontent`, then `<body>`.
  */
-export const returnFocusToPage = (previous: HTMLElement | null): void => {
-  if (typeof document === "undefined") {
-    return;
-  }
-
+export const returnFocusToPage = (
+  previous: HTMLElement | null,
+  ownerDocument: Document,
+): void => {
   // <body> is where focus rests when nothing had it, not a real target.
   if (
     previous &&
-    previous !== document.body &&
+    previous.ownerDocument === ownerDocument &&
+    previous !== ownerDocument.body &&
     previous.isConnected &&
     // The element may be far from where the user is now. Moving focus there
     // must not scroll the page away.
@@ -61,10 +63,10 @@ export const returnFocusToPage = (previous: HTMLElement | null): void => {
     return;
   }
 
-  const mainContent = document.getElementById(MAIN_CONTENT_ID);
+  const mainContent = ownerDocument.getElementById(MAIN_CONTENT_ID);
   if (mainContent && focusLandmark(mainContent)) {
     return;
   }
 
-  focusLandmark(document.body);
+  focusLandmark(ownerDocument.body);
 };

@@ -235,8 +235,11 @@ const DockSurvey = ({
   const handleDockFocusCapture = useCallback(
     (event: React.FocusEvent<HTMLElement>) => {
       const previousTarget = event.relatedTarget;
+      const elementType =
+        event.currentTarget.ownerDocument.defaultView?.HTMLElement;
       if (
-        previousTarget instanceof HTMLElement &&
+        elementType &&
+        previousTarget instanceof elementType &&
         !event.currentTarget.contains(previousTarget)
       ) {
         focusReturnTargetRef.current = previousTarget;
@@ -286,7 +289,7 @@ const DockSurvey = ({
     if (pendingDockFocusRef.current === "return" && dismissed) {
       pendingDockFocusRef.current = null;
       userInSurvey.leave();
-      returnFocusToPage(focusReturnTargetRef.current);
+      returnFocusToPage(focusReturnTargetRef.current, surveyWindow.document);
       focusReturnTargetRef.current = null;
       return;
     }
@@ -308,6 +311,7 @@ const DockSurvey = ({
     promptHeadingId,
     showIntro,
     successHeadingId,
+    surveyWindow,
     userInSurvey,
   ]);
 
