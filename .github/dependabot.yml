@@ -29,8 +29,6 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: Europe/Oslo
-    cooldown:
-      default-days: 7
     open-pull-requests-limit: 10
     # Keep version ranges that already allow the update and move only the
     # lockfile. Otherwise every Aksel release raises the widget's published
@@ -112,8 +110,6 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: Europe/Oslo
-    cooldown:
-      default-days: 7
     open-pull-requests-limit: 10
     ignore:
       # CodeQL supports Kotlin < 2.2.30; keep Kotlin pinned until support lands.
@@ -132,8 +128,6 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: Europe/Oslo
-    cooldown:
-      default-days: 7
     open-pull-requests-limit: 10
     ignore:
       # CodeQL supports Kotlin < 2.2.30; keep Kotlin pinned until support lands.
@@ -161,8 +155,6 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: Europe/Oslo
-    cooldown:
-      default-days: 7
     open-pull-requests-limit: 10
     ignore:
       # Node follows engines and Java the Gradle toolchain; move majors by hand.
@@ -183,8 +175,6 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: Europe/Oslo
-    cooldown:
-      default-days: 7
     open-pull-requests-limit: 10
     groups:
       actions:
