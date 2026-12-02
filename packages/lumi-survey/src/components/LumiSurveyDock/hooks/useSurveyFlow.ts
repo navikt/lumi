@@ -298,6 +298,7 @@ export function useSurveyFlow({
 
   const navigation =
     source === "document-v1" ? pageNavigation : legacyNavigation;
+  const { returnToQuestion } = pageNavigation;
   const {
     isStepMode: stepModeFromSurvey,
     currentQuestion: currentStepQuestion,
@@ -552,6 +553,9 @@ export function useSurveyFlow({
       markUserInteraction();
       const missing = validateAnswers(visitedQuestions, answers);
       if (missing.length > 0) {
+        if (source === "document-v1" && isStepMode) {
+          returnToQuestion(missing[0]);
+        }
         setStepValidation(missing);
         setValidationAttempt((attempt) => attempt + 1);
         events?.onValidationFailed?.(missing);
@@ -563,7 +567,10 @@ export function useSurveyFlow({
     [
       answers,
       events,
+      isStepMode,
       markUserInteraction,
+      returnToQuestion,
+      source,
       submitVisitedAnswers,
       visitedQuestions,
     ],

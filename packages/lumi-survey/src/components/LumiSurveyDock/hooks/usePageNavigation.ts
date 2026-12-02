@@ -42,6 +42,7 @@ export interface UsePageNavigationReturn {
   isLastStep: boolean;
   goToNext: () => { nextIndex: number } | null;
   goToPrevious: () => number | null;
+  returnToQuestion: (questionId: string) => void;
   resetNavigation: () => void;
   hasBranching: boolean;
   visitedSteps: number[];
@@ -189,6 +190,19 @@ export function usePageNavigation({
     setDisplayedTotal(reachablePagesRef.current);
   }, [resolveInitialStep]);
 
+  const returnToQuestion = useCallback(
+    (questionId: string) => {
+      const index = visitedSteps.findIndex((step) =>
+        pages[step]?.questions.some((question) => question.id === questionId),
+      );
+      if (index === -1 || visitedSteps[index] === currentStep) return;
+      setCurrentStep(visitedSteps[index]);
+      setVisitedSteps(visitedSteps.slice(0, index + 1));
+      setDisplayedTotal(reachablePagesRef.current);
+    },
+    [currentStep, pages, visitedSteps],
+  );
+
   useEffect(() => {
     if (!isStepMode) return;
     if (isPageVisible(visiblePages[currentStep], answers, metadata)) return;
@@ -227,6 +241,7 @@ export function usePageNavigation({
     isLastStep,
     goToNext,
     goToPrevious,
+    returnToQuestion,
     resetNavigation,
     hasBranching,
     visitedSteps,

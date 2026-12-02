@@ -10,6 +10,8 @@ This project follows SemVer.
 
 - Closing the dock restores focus to the previous element in an iframe or a
   closed shadow tree. The fallback main region belongs to the dock's document.
+- Submitting a survey returns to the first missing answer when a required
+  question has become visible on a previously visited page.
 - Console messages for the built-in transport omit the configured endpoint and
   report the validation problem or the HTTP status and failure reason.
 - Surveys rendered into an iframe through a portal report the iframe's

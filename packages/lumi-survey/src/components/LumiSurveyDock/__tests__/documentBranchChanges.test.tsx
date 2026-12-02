@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LumiSurveyInline } from "../../LumiSurveyInline/LumiSurveyInline.js";
 import type { SurveyDocumentV1 } from "../../surveyTypes.js";
 import { LumiSurveyDock } from "../LumiSurveyDock.js";
 
@@ -87,6 +88,80 @@ const survey: SurveyDocumentV1 = {
 
 describe("document branch changes", () => {
   beforeEach(() => localStorage.clear());
+
+  it.each([
+    ["dock", LumiSurveyDock],
+    ["inline", LumiSurveyInline],
+  ] as const)(
+    "%s returns to a required field that became visible on a previous page",
+    async (_name, Survey) => {
+      const user = userEvent.setup();
+      const submit = vi.fn().mockResolvedValue(undefined);
+      const onValidationFailed = vi.fn();
+      const documentSurvey: SurveyDocumentV1 = {
+        authoringSchemaVersion: 1,
+        pages: [
+          {
+            id: "besok",
+            questions: [
+              { id: "tema", type: "text", prompt: "Hva gjaldt besøket?" },
+              {
+                id: "detaljer",
+                type: "text",
+                prompt: "Hva manglet?",
+                required: true,
+                visibleIf: {
+                  field: "METADATA",
+                  key: "mode",
+                  operator: "EQ",
+                  value: "on",
+                },
+              },
+            ],
+          },
+          {
+            id: "hjelp",
+            questions: [
+              { id: "hjelp", type: "text", prompt: "Fikk du hjelp?" },
+            ],
+          },
+          {
+            id: "slutt",
+            questions: [{ id: "kommentar", type: "text", prompt: "Noe mer?" }],
+          },
+        ],
+      };
+      const surveyWithMode = (mode: string) => (
+        <Survey
+          surveyId="endrede-vilkar"
+          survey={documentSurvey}
+          context={{ tags: { mode } }}
+          transport={{ submit }}
+          events={{ onValidationFailed }}
+        />
+      );
+      const { rerender } = render(surveyWithMode("off"));
+      await user.click(await screen.findByRole("button", { name: "Neste" }));
+      await user.click(screen.getByRole("button", { name: "Neste" }));
+      await user.type(screen.getByRole("textbox"), "Alt annet var greit");
+      rerender(surveyWithMode("on"));
+      await user.click(screen.getByRole("button", { name: "Send" }));
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(onValidationFailed).toHaveBeenCalledWith(["detaljer"]);
+      const field = screen.getByRole("textbox", { name: /Hva manglet/ });
+      expect(field).toHaveFocus();
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(screen.queryByRole("button", { name: "Tilbake" })).toBeNull();
+
+      await user.type(field, "Åpningstider");
+      await user.click(screen.getByRole("button", { name: "Neste" }));
+      await user.click(screen.getByRole("button", { name: "Neste" }));
+      expect(screen.getByRole("textbox")).toHaveValue("Alt annet var greit");
+      await user.click(screen.getByRole("button", { name: "Send" }));
+      expect(submit).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("removes closed descendants from navigation, validation and submission, while restoring cached input on return", async () => {
     const user = userEvent.setup();
