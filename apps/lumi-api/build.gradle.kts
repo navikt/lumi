@@ -5,9 +5,9 @@ plugins {
     // Keep this at 2.3.0 for now; current CodeQL (linked tools v2.24.1) does not support 2.3.10 yet.
     kotlin("jvm")
     kotlin("plugin.serialization")
-    id("io.ktor.plugin") version "3.6.1"
-    id("com.gradleup.shadow") version "9.6.1"
-    id("com.github.ben-manes.versions") version "0.67.0"
+    alias(libs.plugins.ktor)
+    alias(libs.plugins.shadow)
+    alias(libs.plugins.ben.manes.versions)
     application
 }
 
@@ -25,82 +25,67 @@ repositories {
     }
 }
 
-val ktorVersion = "3.6.1"
-val logbackVersion = "1.6.8"
-val logstashVersion = "9.0"
-val postgresVersion = "42.7.15"
-val hikariVersion = "7.1.0"
-val flywayVersion = "13.13.0"
-val kotestVersion = "6.2.7"
-val mockkVersion = "1.14.12"
-val testcontainersVersion = "1.21.4"
-val tokenSupportVersion = "5.0.13"
-val exposedVersion = "1.6.1"
-val micrometerVersion = "1.18.0"
-val log4jVersion = "2.26.1"
-val nettyVersion = "4.2.21.Final"
-
 dependencies {
-    implementation(platform("io.netty:netty-bom:$nettyVersion"))
+    implementation(platform(libs.netty.bom))
 
     // Ktor Server
-    implementation("io.ktor:ktor-server-core:$ktorVersion")
-    implementation("io.ktor:ktor-server-netty:$ktorVersion")
-    implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")
-    implementation("io.ktor:ktor-server-call-logging:$ktorVersion")
-    implementation("io.ktor:ktor-server-status-pages:$ktorVersion")
-    implementation("io.ktor:ktor-server-cors:$ktorVersion")
-    implementation("io.ktor:ktor-server-auth:$ktorVersion")
-    implementation("io.ktor:ktor-server-auth-jwt:$ktorVersion")
-    implementation("io.ktor:ktor-server-double-receive:$ktorVersion")
-    implementation("io.ktor:ktor-server-rate-limit:$ktorVersion")
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.cors)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.auth.jwt)
+    implementation(libs.ktor.server.double.receive)
+    implementation(libs.ktor.server.rate.limit)
     
     // Ktor Client (for token validation)
-    implementation("io.ktor:ktor-client-core:$ktorVersion")
-    implementation("io.ktor:ktor-client-cio:$ktorVersion")
-    implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.content.negotiation)
 
     // Resources
-    implementation("io.ktor:ktor-server-resources:$ktorVersion")
+    implementation(libs.ktor.server.resources)
 
     // Explorer / Metrics
-    implementation("io.ktor:ktor-server-metrics-micrometer:$ktorVersion")
-    implementation("io.micrometer:micrometer-registry-prometheus:$micrometerVersion")
+    implementation(libs.ktor.server.metrics.micrometer)
+    implementation(libs.micrometer.registry.prometheus)
     
     // Serialization
-    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
+    implementation(libs.ktor.serialization.kotlinx.json)
     
     // Database
-    implementation("org.postgresql:postgresql:$postgresVersion")
-    implementation("com.zaxxer:HikariCP:$hikariVersion")
-    implementation("org.flywaydb:flyway-core:$flywayVersion")
-    implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
+    implementation(libs.postgresql)
+    implementation(libs.hikaricp)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.database.postgresql)
 
     // Exposed
-    implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")
-    implementation("org.jetbrains.exposed:exposed-jdbc:$exposedVersion")
-    implementation("org.jetbrains.exposed:exposed-java-time:$exposedVersion")
+    implementation(libs.exposed.core)
+    implementation(libs.exposed.jdbc)
+    implementation(libs.exposed.java.time)
     
     // Logging
-    implementation("ch.qos.logback:logback-classic:$logbackVersion")
-    implementation("net.logstash.logback:logstash-logback-encoder:$logstashVersion")
+    implementation(libs.logback.classic)
+    implementation(libs.logstash.logback.encoder)
     // Bridge libraries using Log4j API (e.g. Apache POI) into SLF4J/Logback.
-    implementation("org.apache.logging.log4j:log4j-to-slf4j:$log4jVersion")
+    implementation(libs.log4j.to.slf4j)
     
     // Excel export
-    implementation("org.apache.poi:poi-ooxml:6.0.0")
+    implementation(libs.poi.ooxml)
     
     // Valkey/Redis cache
-    implementation("redis.clients:jedis:8.0.2")
+    implementation(libs.jedis)
     
     // Testing
-    testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
-    testImplementation("io.ktor:ktor-client-mock:$ktorVersion")
-    testImplementation("io.kotest:kotest-runner-junit5:$kotestVersion")
-    testImplementation("io.kotest:kotest-assertions-core:$kotestVersion")
-    testImplementation("io.mockk:mockk:$mockkVersion")
-    testImplementation("org.testcontainers:testcontainers:$testcontainersVersion")
-    testImplementation("org.testcontainers:postgresql:$testcontainersVersion")
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.kotest.runner.junit5)
+    testImplementation(libs.kotest.assertions.core)
+    testImplementation(libs.mockk)
+    testImplementation(libs.testcontainers)
+    testImplementation(libs.testcontainers.postgresql)
     // JUnit Jupiter API is pulled in transitively by Kotest, but the Jupiter *engine* is not.
     // Without it, plain @Test classes (e.g. NaisGraphQlClientTest) compile but are never run.
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")

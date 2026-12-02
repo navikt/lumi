@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     kotlin("jvm")
     kotlin("plugin.serialization")
-    id("com.gradleup.shadow") version "9.6.1"
+    alias(libs.plugins.shadow)
     application
 }
 
@@ -18,45 +18,41 @@ repositories {
     mavenCentral()
 }
 
-val ktorVersion = "3.6.1"
-val logbackVersion = "1.6.8"
-val logstashVersion = "9.0"
-val nettyVersion = "4.2.21.Final"
-
 dependencies {
     implementationWithKtorVersionCheck(
-        dependencyNotation = "io.netty:netty-bom:$nettyVersion",
+        dependencyNotation = libs.netty.bom.get().toString(),
         expectedKtorVersion = "3.6.1",
     )
 
     // Ktor Server (minimal)
-    implementation("io.ktor:ktor-server-core:$ktorVersion")
-    implementation("io.ktor:ktor-server-netty:$ktorVersion")
-    implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")
-    implementation("io.ktor:ktor-server-call-logging:$ktorVersion")
-    implementation("io.ktor:ktor-server-status-pages:$ktorVersion")
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.status.pages)
 
     // Ktor Client (forwarding to lumi-api)
-    implementation("io.ktor:ktor-client-core:$ktorVersion")
-    implementation("io.ktor:ktor-client-cio:$ktorVersion")
-    implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.content.negotiation)
 
     // Serialization
-    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
+    implementation(libs.ktor.serialization.kotlinx.json)
 
     // Logging
-    implementation("ch.qos.logback:logback-classic:$logbackVersion")
-    implementation("net.logstash.logback:logstash-logback-encoder:$logstashVersion")
+    implementation(libs.logback.classic)
+    implementation(libs.logstash.logback.encoder)
 
     testImplementation(kotlin("test"))
-    testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
-    testImplementation("io.ktor:ktor-client-mock:$ktorVersion")
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.mock)
 }
 
 fun DependencyHandler.implementationWithKtorVersionCheck(
     dependencyNotation: String,
     expectedKtorVersion: String,
 ) {
+    val ktorVersion = libs.versions.ktor.get()
     check(ktorVersion == expectedKtorVersion) {
         "Review $dependencyNotation before changing Ktor from $expectedKtorVersion to $ktorVersion"
     }
