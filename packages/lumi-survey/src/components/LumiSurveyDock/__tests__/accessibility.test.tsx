@@ -826,14 +826,16 @@ describe("LumiSurveyDock Accessibility", () => {
       });
     });
 
-    it.each(["button", "main"] as const)(
+    it.each(["button", "adopted button", "main"] as const)(
       "returns focus to the %s in the iframe that contains the dock",
       async (target) => {
         const frame = document.createElement("iframe");
         document.body.append(frame);
         hostNodes.push(frame);
         const frameDocument = frame.contentDocument as Document;
-        const button = frameDocument.createElement("button");
+        const buttonDocument =
+          target === "adopted button" ? document : frameDocument;
+        const button = buttonDocument.createElement("button");
         const main = frameDocument.createElement("main");
         main.id = "maincontent";
         frameDocument.body.append(button, main);
@@ -841,12 +843,12 @@ describe("LumiSurveyDock Accessibility", () => {
         const user = userEvent.setup({ document: frameDocument });
         renderDockAfterHost(undefined, main);
         await scope.findByRole("radio", { name: /5\./i });
-        if (target === "button") button.focus();
+        if (target !== "main") button.focus();
 
         await answerAndCloseReceipt(user, scope);
 
         expect(frameDocument.activeElement).toBe(
-          target === "button" ? button : main,
+          target === "main" ? main : button,
         );
       },
     );

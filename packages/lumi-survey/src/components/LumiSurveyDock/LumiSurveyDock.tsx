@@ -233,13 +233,11 @@ const DockSurvey = ({
   });
 
   const handleDockFocusCapture = useCallback(
-    (event: React.FocusEvent<HTMLElement>) => {
+    (event: React.FocusEvent<HTMLElement, HTMLElement>) => {
       const previousTarget = event.relatedTarget;
-      const elementType =
-        event.currentTarget.ownerDocument.defaultView?.HTMLElement;
       if (
-        elementType &&
-        previousTarget instanceof elementType &&
+        previousTarget?.ownerDocument === event.currentTarget.ownerDocument &&
+        typeof previousTarget.focus === "function" &&
         !event.currentTarget.contains(previousTarget)
       ) {
         focusReturnTargetRef.current = previousTarget;
