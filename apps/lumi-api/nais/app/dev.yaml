@@ -57,6 +57,8 @@ spec:
           namespace: teamsykefravr
         - application: lumi-submission-proxy
         - application: oppfolgingsplan-frontend
+        - application: spinntektsmelding-frontend
+          namespace: helsearbeidsgiver
     outbound:
       external:
         - host: console.nav.cloud.nais.io
