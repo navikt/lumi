@@ -62,6 +62,8 @@ spec:
           namespace: paw
         - application: gosys-frontend-pages
           namespace: isa
+        - application: watson-sak
+          namespace: holmes
     outbound:
       external:
         - host: console.nav.cloud.nais.io

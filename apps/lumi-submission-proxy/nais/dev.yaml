@@ -49,6 +49,8 @@ spec:
           namespace: paw
         - application: gosys-frontend-pages-q2
           namespace: isa
+        - application: watson-sak
+          namespace: holmes
     outbound:
       rules:
         - application: lumi-api
