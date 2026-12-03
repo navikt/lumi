@@ -19,6 +19,24 @@ repositories {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.jackson3.core) {
+            because(
+                "GHSA-2m67-wjpj-xhg9, GHSA-6v53-7c9g-w56r, GHSA-72hv-8253-57qq, " +
+                    "GHSA-7hhh-6rmp-j9qf, GHSA-p6pp-m3f8-5c89, GHSA-r7wm-3cxj-wff9",
+            )
+        }
+        implementation(libs.jackson3.databind) {
+            because(
+                "GHSA-3pjw-73gf-8qr5, GHSA-5gvw-p9qm-jgwh, GHSA-5hh8-q8hv-fr38, " +
+                    "GHSA-9fxm-vc8v-hj55, GHSA-cxp5-3px4-pw24, GHSA-gx83-3vf8-gh7j, " +
+                    "GHSA-hgj6-7826-r7m5, GHSA-j3rv-43j4-c7qm, GHSA-q4xh-88c3-wmh7, " +
+                    "GHSA-rcqc-6cw3-h962, GHSA-rmj7-2vxq-3g9f, GHSA-vvgp-rfg2-7rr6, " +
+                    "GHSA-wjgm-6hv5-3cvf, GHSA-wv8q-qhhj-9h54",
+            )
+        }
+    }
+
     implementationWithKtorVersionCheck(
         dependencyNotation = libs.netty.bom.get().toString(),
         expectedKtorVersion = "3.6.1",
