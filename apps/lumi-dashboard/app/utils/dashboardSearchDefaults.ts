@@ -1,3 +1,4 @@
+import { redirect } from "@tanstack/react-router";
 import dayjs, { type Dayjs } from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
@@ -91,4 +92,21 @@ export function applyDashboardSearchDefaults(
   }
 
   return { search: nextSearch, changed };
+}
+
+/** Keep shared links bounded even when the filter bootstrap is unavailable. */
+export function redirectToDashboardPeriod(location: {
+  pathname: string;
+  search: Search;
+  hash: string;
+}): void {
+  const { changed, search } = applyDashboardSearchDefaults(location.search);
+  if (changed) {
+    throw redirect({
+      to: location.pathname,
+      search,
+      hash: location.hash,
+      replace: true,
+    });
+  }
 }

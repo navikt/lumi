@@ -1,4 +1,4 @@
-import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
+import { useCachedFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { ApiErrorException, ErrorType } from "~/types/errors";
 
 /** Login, team access, and a team lookup that is down. */
@@ -43,6 +43,6 @@ export function databaseUnavailableDescription(
  * FilterBar query.
  */
 export function useTeamAccessDenied(): boolean {
-  const { error } = useFilterBootstrap();
+  const { error } = useCachedFilterBootstrap();
   return getTeamAccessError(error) !== undefined;
 }

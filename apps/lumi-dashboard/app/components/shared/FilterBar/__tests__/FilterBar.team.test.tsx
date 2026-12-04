@@ -16,27 +16,27 @@ import userEvent from "@testing-library/user-event";
 import { type ComponentType, createElement, StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DashboardDataBoundary } from "~/components/shared/DashboardDataBoundary";
 import { DataFetchBoundary } from "~/components/shared/DataFetchBoundary";
+import { filterBootstrapQueryKey } from "~/hooks/useFilterBootstrap";
 import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
-import { fetchFilterBootstrapServerFn } from "~/server/actions";
+import {
+  fetchFilterBootstrapServerFn,
+  fetchStatsServerFn,
+} from "~/server/actions";
 import { ApiErrorException, ErrorType } from "~/types/errors";
+import { resolveDashboardPeriod } from "~/utils/dashboardPeriod";
+import { redirectToDashboardPeriod } from "~/utils/dashboardSearchDefaults";
 import { redirectToDashboardTeam } from "~/utils/dashboardTeam";
 import { FilterBar } from "..";
 
 const AVAILABLE_TEAMS = ["team-a", "team-b"];
 
+vi.mock("~/components/shared/Header", () => ({ Header: () => null }));
+
 vi.mock("~/server/actions", () => ({
   fetchFilterBootstrapServerFn: vi.fn(),
-}));
-
-vi.mock("~/hooks/useStats", () => ({
-  useStats: () => ({
-    data: { fieldStats: [] },
-    isPending: false,
-    isError: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
+  fetchStatsServerFn: vi.fn().mockResolvedValue({ fieldStats: [] }),
 }));
 
 vi.mock("~/hooks/useThemes", () => ({
@@ -84,10 +84,12 @@ async function renderFilterBarAt(
   url: string,
   {
     withTeamRedirect = false,
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
     strict = false,
     page,
   }: {
     withTeamRedirect?: boolean;
+    client?: QueryClient;
     strict?: boolean;
     page?: ComponentType;
   } = {},
@@ -101,13 +103,13 @@ async function renderFilterBarAt(
   const feedbackRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/feedback",
-    component: () =>
-      createElement(
-        "div",
-        null,
-        createElement(FilterBar),
-        page ? createElement(page) : null,
-      ),
+    beforeLoad: ({ location }) => redirectToDashboardPeriod(location),
+    component: () => (
+      <DashboardDataBoundary>
+        <FilterBar />
+        {page ? createElement(page) : null}
+      </DashboardDataBoundary>
+    ),
   });
   const history = createMemoryHistory({ initialEntries: ["/start", url] });
   const router = createRouter({
@@ -116,12 +118,9 @@ async function renderFilterBarAt(
   });
   await router.load();
 
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
   const tree = createElement(
     QueryClientProvider,
-    { client: queryClient },
+    { client },
     createElement(RouterProvider, { router }),
   );
   render(strict ? createElement(StrictMode, null, tree) : tree);
@@ -191,6 +190,34 @@ describe("FilterBar team in the address", () => {
     await waitFor(() =>
       expect(router.state.location.search).not.toHaveProperty("surveyId"),
     );
+  });
+
+  it("refreshes an expired selection before fetching stats and reuses the filters when navigating", async () => {
+    const client = new QueryClient();
+    const stale = await bootstrapFor({ data: { team: "team-a" } });
+    client.setQueryData(
+      filterBootstrapQueryKey("team-a"),
+      {
+        ...stale,
+        surveyMeta: { ...stale.surveyMeta, s2: { archivedAt: null } },
+      },
+      { updatedAt: 1 },
+    );
+
+    const { router } = await renderFilterBarAt(
+      "/feedback?team=team-a&surveyId=s2&task=old-task",
+      { client },
+    );
+    await waitFor(() => expect(fetchStatsServerFn).toHaveBeenCalledOnce());
+    expect(fetchStatsServerFn).toHaveBeenCalledWith({
+      data: expect.objectContaining({ surveyId: undefined, task: undefined }),
+    });
+    await router.navigate({
+      to: "/feedback",
+      search: (previous) => ({ ...previous, deviceType: "mobile" }),
+    });
+    await waitFor(() => expect(fetchStatsServerFn).toHaveBeenCalledTimes(2));
+    expect(mockFetchBootstrap).toHaveBeenCalledOnce();
   });
 
   it("explains a team without access and links to the default team", async () => {
@@ -403,7 +430,9 @@ describe("FilterBar access errors", () => {
       }),
     );
 
-    await renderFilterBarAt("/feedback?team=team-a", { page: Page });
+    await renderFilterBarAt("/feedback?team=team-a&surveyId=s1", {
+      page: Page,
+    });
 
     expect(
       await screen.findByText("Kunne ikke hente filtre"),
@@ -416,6 +445,14 @@ describe("FilterBar access errors", () => {
     // A busy database says nothing about team access, so the page's own data
     // stays visible.
     expect(await screen.findByText("Sidens data")).toBeInTheDocument();
+    const fallback = resolveDashboardPeriod();
+    expect(fetchStatsServerFn).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({
+        surveyId: "s1",
+        fromDate: fallback.fromDate,
+        toDate: fallback.toDate,
+      }),
+    });
     // A new attempt would run the same heavy query against a busy database.
     expect(mockFetchBootstrap).toHaveBeenCalledTimes(1);
     expect(

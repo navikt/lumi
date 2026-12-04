@@ -41,7 +41,7 @@ class DefaultTeamTimeoutError extends Error {
  *
  * The same redirect applies the period defaults, so the page's own
  * `beforeLoad` has nothing left to change. If the default team fails or is
- * slow, the page loads without it and FilterBar writes the team later.
+ * slow, the page loads without it and the dashboard writes the team later.
  * Navigations in the next 30 seconds then skip the lookup.
  */
 export async function redirectToDashboardTeam(

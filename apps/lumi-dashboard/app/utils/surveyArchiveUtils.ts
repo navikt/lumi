@@ -1,3 +1,5 @@
+import type { FilterBootstrapResponse } from "~/types/schemas";
+
 /**
  * Helpers for survey archive state (per-team display metadata from
  * the filter bootstrap's `surveyMeta`). Archiving only affects what the
@@ -16,6 +18,19 @@ export function isSurveyArchived(
   surveyMeta: SurveyMetaMap | undefined,
 ): boolean {
   return surveyMeta?.[surveyId]?.archivedAt != null;
+}
+
+export function getVisibleApps(
+  { apps, surveysByApp, surveyMeta }: FilterBootstrapResponse,
+  showArchived: boolean,
+): string[] {
+  return showArchived
+    ? apps
+    : apps.filter((app) =>
+        (surveysByApp[app] ?? []).some(
+          (survey) => !isSurveyArchived(survey, surveyMeta),
+        ),
+      );
 }
 
 export interface SurveyOptionGroups {
