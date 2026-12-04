@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   LumiSurveyContext,
   LumiSurveyEndpoint,
@@ -19,6 +19,7 @@ import type {
   LumiSurveyLabels,
   LumiSurveySuccessConfig,
 } from "../LumiSurveyDock/propTypes.js";
+import { INLINE_SUBMIT_LABEL } from "../shared/commonDefaults.js";
 import { SurveyWindow } from "../shared/SurveyWindow.js";
 import { SurveyFieldIdProvider } from "../shared/surveyFieldId.js";
 import {
@@ -80,7 +81,8 @@ export interface LumiSurveyInlineProps {
 
   /**
    * Labels for UI elements (submit button, error messages, etc.). An inline
-   * survey has neither a close button nor a minimized button.
+   * survey has neither a close button nor a minimized button. Its submit
+   * button says "Send tilbakemelding" unless `submit` is set.
    */
   labels?: Omit<LumiSurveyLabels, "cancel" | "minimizedButton">;
 
@@ -91,9 +93,9 @@ export interface LumiSurveyInlineProps {
   success?: Pick<LumiSurveySuccessConfig, "title" | "body">;
 
   /**
-   * Visual styling options (colors, classNames). The width follows the
-   * container the survey is placed in. As an item in a flex row the survey
-   * takes the width its content needs.
+   * Visual styling options (colors, classNames, button variant). The width
+   * follows the container the survey is placed in. As an item in a flex row
+   * the survey takes the width its content needs.
    */
   style?: LumiSurveyInlineStyle;
 
@@ -172,9 +174,13 @@ const InlineSurvey = ({
   headingLevel,
   surveyWindow,
 }: LumiSurveyInlineProps & { surveyWindow: Window }) => {
+  const inlineLabels = useMemo(
+    () => ({ ...labels, submit: labels?.submit ?? INLINE_SUBMIT_LABEL }),
+    [labels],
+  );
   const config = useSurveyConfig({
     survey,
-    labels,
+    labels: inlineLabels,
     success,
     style,
     behavior,
@@ -303,6 +309,11 @@ const InlineSurvey = ({
               panelRef={panelRef}
               elevated={false}
               formless
+              // The page the survey stands on has the primary button, unless
+              // the app says otherwise.
+              buttonVariant={
+                style?.buttonVariant === "primary" ? "primary" : "secondary"
+              }
             />
           </SurveyFieldIdProvider>
         </SurveyHeadingLevelProvider>

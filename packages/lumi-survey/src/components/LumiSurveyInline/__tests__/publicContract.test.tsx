@@ -122,6 +122,7 @@ describe("LumiSurveyInline public contract", () => {
       panelClassName: "panel",
       panelBackground: "neutral-soft",
       panelBorderColor: "neutral-subtle",
+      buttonVariant: "primary",
     } satisfies LumiSurveyInlineStyle;
     const events: LumiSurveyEvents = { onViewDock: vi.fn() };
     // A label object shared with the dock can be passed as it is.

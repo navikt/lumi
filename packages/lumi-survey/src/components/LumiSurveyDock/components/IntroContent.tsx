@@ -1,5 +1,6 @@
 import { BodyLong, Button, Heading, VStack } from "@navikt/ds-react";
 import React from "react";
+import type { SurveyButtonVariant } from "../../shared/commonDefaults.js";
 import { useSurveyHeadingLevel } from "../../shared/surveyHeadingLevel.js";
 import { builtInCopyLang, useSurveyLang } from "../../shared/surveyLanguage.js";
 import { CLASS_NAMES } from "../classNames.js";
@@ -14,6 +15,7 @@ interface IntroContentProps {
   startLabel: string;
   onStart: () => void;
   showTitle?: boolean;
+  buttonVariant?: SurveyButtonVariant;
 }
 
 export const IntroContent = React.memo(
@@ -24,6 +26,7 @@ export const IntroContent = React.memo(
     startLabel,
     onStart,
     showTitle = true,
+    buttonVariant = "primary",
   }: IntroContentProps) => {
     const surveyLang = useSurveyLang();
     const headingLevel = useSurveyHeadingLevel();
@@ -42,6 +45,7 @@ export const IntroContent = React.memo(
         {body && <BodyLong lang={surveyLang}>{body}</BodyLong>}
         <Button
           type="button"
+          variant={buttonVariant}
           className={CLASS_NAMES.introStart}
           onClick={onStart}
           // A start label from the survey is survey text.

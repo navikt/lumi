@@ -15,6 +15,8 @@ import type { CanonicalSurveyPage } from "../../shared/canonicalSurvey.js";
 import {
   DEFAULT_COPY,
   DEFAULT_PERSONAL_DATA_NOTICE,
+  isBuiltInSubmitLabel,
+  type SurveyButtonVariant,
 } from "../../shared/commonDefaults.js";
 import { SurveyFormlessProvider } from "../../shared/surveyFormOwner.js";
 import { useSurveyHeadingLevel } from "../../shared/surveyHeadingLevel.js";
@@ -51,6 +53,13 @@ interface SurveyFormContentProps {
    * form.
    */
   formless?: boolean;
+  /**
+   * Variant of the next and submit buttons. The back button is one step
+   * below it: secondary beside a primary button, tertiary beside a secondary
+   * one.
+   * @default "primary"
+   */
+  buttonVariant?: SurveyButtonVariant;
   isSubmitting: boolean;
   isSubmitBlocked: boolean;
   submitLabel: string;
@@ -115,6 +124,7 @@ export const SurveyFormContent = React.memo(
   ({
     onSubmit,
     formless = false,
+    buttonVariant = "primary",
     isSubmitting,
     isSubmitBlocked,
     submitLabel,
@@ -178,7 +188,7 @@ export const SurveyFormContent = React.memo(
     const submitLang = builtInCopyLang(
       isSubmitting
         ? submitPendingLabel === DEFAULT_COPY.submitPendingLabel
-        : submitLabel === DEFAULT_COPY.submitLabel,
+        : isBuiltInSubmitLabel(submitLabel),
     );
     const noticeLang = builtInCopyLang(
       personalDataNoticeBody === DEFAULT_PERSONAL_DATA_NOTICE,
@@ -401,7 +411,9 @@ export const SurveyFormContent = React.memo(
                 <HStack gap="space-8" wrap>
                   {canGoBack && (
                     <Button
-                      variant="secondary"
+                      variant={
+                        buttonVariant === "primary" ? "secondary" : "tertiary"
+                      }
                       type="button"
                       onClick={onBack}
                       disabled={isSubmitting}
@@ -413,6 +425,7 @@ export const SurveyFormContent = React.memo(
                   {isLastStep ? (
                     <Button
                       key="submit-btn"
+                      variant={buttonVariant}
                       {...submitButtonProps}
                       lang={submitLang}
                       loading={isSubmitting}
@@ -425,6 +438,7 @@ export const SurveyFormContent = React.memo(
                   ) : (
                     <Button
                       key="next-btn"
+                      variant={buttonVariant}
                       type="button"
                       // Next sends the survey when no later question is shown,
                       // so focus returns here after a failed send.
@@ -494,6 +508,7 @@ export const SurveyFormContent = React.memo(
 
                 <HStack gap="space-8" wrap>
                   <Button
+                    variant={buttonVariant}
                     {...submitButtonProps}
                     lang={submitLang}
                     loading={isSubmitting}

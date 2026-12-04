@@ -10,7 +10,10 @@ import type React from "react";
 import type { ComponentProps } from "react";
 import type { LumiSurveyAnswerValue, LumiSurveyQuestion } from "../../../core";
 import type { CanonicalSurveyPage } from "../../shared/canonicalSurvey.js";
-import { DEFAULT_COPY } from "../../shared/commonDefaults.js";
+import {
+  DEFAULT_COPY,
+  type SurveyButtonVariant,
+} from "../../shared/commonDefaults.js";
 import { useSurveyHeadingLevel } from "../../shared/surveyHeadingLevel.js";
 import {
   builtInCopyLang,
@@ -51,6 +54,11 @@ export interface DockPanelProps {
   elevated?: boolean;
   /** Render the questions without a `<form>` element. */
   formless?: boolean;
+  /**
+   * Variant of the start, next and submit buttons.
+   * @default "primary"
+   */
+  buttonVariant?: SurveyButtonVariant;
   promptQuestion: LumiSurveyQuestion;
   headerTitle?: string;
   headerDescription?: string;
@@ -98,6 +106,7 @@ export const DockPanel = ({
   panelBorderColor,
   elevated = true,
   formless = false,
+  buttonVariant = "primary",
   promptQuestion,
   headerTitle,
   headerDescription,
@@ -229,6 +238,7 @@ export const DockPanel = ({
               startLabel={introStartLabel}
               onStart={onIntroStart ?? noop}
               showTitle={false}
+              buttonVariant={buttonVariant}
             />
           </VStack>
         ) : (
@@ -324,6 +334,7 @@ export const DockPanel = ({
               <SurveyFormContent
                 onSubmit={onSubmit}
                 formless={formless}
+                buttonVariant={buttonVariant}
                 isSubmitting={isSubmitting}
                 isSubmitBlocked={isSubmitBlocked}
                 submitLabel={submitLabel}
