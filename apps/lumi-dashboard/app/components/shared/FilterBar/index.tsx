@@ -22,9 +22,9 @@ import {
 import { DataFetchBoundary } from "~/components/shared/DataFetchBoundary";
 import { getSurveyFeatures } from "~/config/surveyConfig";
 import { useActiveFilters } from "~/hooks/useActiveFilters";
-import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
+import { useCachedFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { useOsloToday } from "~/hooks/useOsloToday";
-import { useSearchParams } from "~/hooks/useSearchParams";
+import { type SearchParams, useSearchParams } from "~/hooks/useSearchParams";
 import { useStats } from "~/hooks/useStats";
 import {
   databaseUnavailableDescription,
@@ -37,8 +37,10 @@ import {
   isSinceFirst,
   resolveDashboardPeriod,
 } from "~/utils/dashboardPeriod";
+import { surveyFilterChanges } from "~/utils/dashboardSurveyFilters";
 import { getFilterLabels } from "~/utils/filterLabels";
 import {
+  getVisibleApps,
   isSurveyArchived,
   partitionSurveyOptions,
 } from "~/utils/surveyArchiveUtils";
@@ -60,7 +62,7 @@ export function FilterBar({
   filterResetVersion = 0,
 }: FilterBarProps) {
   const { params } = useSearchParams();
-  const bootstrapQuery = useFilterBootstrap();
+  const bootstrapQuery = useCachedFilterBootstrap();
   const statsQuery = useStats();
 
   // Login and team access errors get the API's explanation instead of the
@@ -102,7 +104,7 @@ function FilterBarContent({
   bootstrapQuery,
   statsQuery,
 }: Required<FilterBarProps> & {
-  bootstrapQuery: ReturnType<typeof useFilterBootstrap>;
+  bootstrapQuery: ReturnType<typeof useCachedFilterBootstrap>;
   statsQuery: ReturnType<typeof useStats>;
 }) {
   const { params, setParams } = useSearchParams();
@@ -154,8 +156,6 @@ function FilterBarContent({
         .filter(Boolean)
     : [];
 
-  const availableApps = bootstrap?.apps ?? [];
-
   const availableTeams = bootstrap?.availableTeams ?? [];
   const selectedTeam = params.team ?? bootstrap?.selectedTeam;
 
@@ -180,13 +180,7 @@ function FilterBarContent({
   const archivedSurveyCount = allAvailableSurveys.filter((surveyId) =>
     isSurveyArchived(surveyId, bootstrap?.surveyMeta),
   ).length;
-  const visibleApps = showArchived
-    ? availableApps
-    : availableApps.filter((app) =>
-        (surveysByApp[app] ?? []).some(
-          (surveyId) => !isSurveyArchived(surveyId, bootstrap?.surveyMeta),
-        ),
-      );
+  const visibleApps = bootstrap ? getVisibleApps(bootstrap, showArchived) : [];
   const apps = ["alle", ...visibleApps];
 
   const getAvailableSurveys = (): string[] => {
@@ -246,13 +240,22 @@ function FilterBarContent({
       </>
     );
 
+  // Keep focus on the control by including any survey correction in the same navigation.
+  const setSelection = (changes: Partial<SearchParams>) => {
+    const correction =
+      bootstrap && surveyFilterChanges({ ...params, ...changes }, bootstrap);
+    return setParams({ ...changes, ...correction });
+  };
+
   const archiveToggle =
     archivedSurveyCount > 0 ? (
       <Switch
         size="small"
         checked={showArchived}
         onChange={(event) =>
-          setParams({ showArchived: event.target.checked ? "true" : undefined })
+          setSelection({
+            showArchived: event.target.checked ? "true" : undefined,
+          })
         }
       >
         Arkiverte ({archivedSurveyCount})
@@ -267,7 +270,7 @@ function FilterBarContent({
       surveysByApp[newApp] &&
       !surveysByApp[newApp].includes(params.surveyId);
 
-    setParams({
+    setSelection({
       app: newApp,
       page: "1",
       // phrase, choice and rating are field-bound (belong to a specific survey
@@ -314,9 +317,6 @@ function FilterBarContent({
     });
   };
 
-  const selectedSurveyIsArchived =
-    !!params.surveyId &&
-    isSurveyArchived(params.surveyId, bootstrap?.surveyMeta);
   const selectedSurveyMeta = params.surveyId
     ? getSurveyPeriodMetadata(bootstrap, params.surveyId, params.app)
     : undefined;
@@ -326,98 +326,6 @@ function FilterBarContent({
     toDate: params.toDate,
     surveyMeta: selectedSurveyMeta,
   });
-  // Guarded on loaded bootstrap: while data is pending visibleApps is empty,
-  // and an unguarded check would wipe the app filter from bookmarked URLs.
-  const selectedAppIsHidden =
-    !!bootstrap &&
-    !!params.app &&
-    !showArchived &&
-    !visibleApps.includes(params.app);
-
-  useEffect(() => {
-    if (selectedAppIsHidden) {
-      setParams({
-        app: undefined,
-        surveyId: undefined,
-        task: undefined,
-        choice: undefined,
-        rating: undefined,
-        phrase: undefined,
-        ...(currentPeriod.dateMode === "auto" && {
-          dateMode: "auto" as const,
-          fromDate: rollingAutomaticPeriod.fromDate,
-          toDate: rollingAutomaticPeriod.toDate,
-        }),
-        page: "1",
-      });
-    } else if (!showArchived && selectedSurveyIsArchived) {
-      setParams({
-        surveyId: undefined,
-        task: undefined,
-        choice: undefined,
-        rating: undefined,
-        phrase: undefined,
-        ...(currentPeriod.dateMode === "auto" && {
-          dateMode: "auto" as const,
-          fromDate: rollingAutomaticPeriod.fromDate,
-          toDate: rollingAutomaticPeriod.toDate,
-        }),
-        page: "1",
-      });
-    }
-  }, [
-    currentPeriod.dateMode,
-    rollingAutomaticPeriod.fromDate,
-    rollingAutomaticPeriod.toDate,
-    selectedAppIsHidden,
-    selectedSurveyIsArchived,
-    setParams,
-    showArchived,
-  ]);
-
-  useEffect(() => {
-    if (
-      !bootstrap ||
-      !params.surveyId ||
-      selectedAppIsHidden ||
-      (!showArchived && selectedSurveyIsArchived) ||
-      selectedSurveyPeriod.dateMode !== "auto" ||
-      (params.dateMode === "auto" &&
-        params.fromDate === selectedSurveyPeriod.fromDate &&
-        params.toDate === selectedSurveyPeriod.toDate)
-    ) {
-      return;
-    }
-
-    setParams({
-      dateMode: "auto",
-      fromDate: selectedSurveyPeriod.fromDate,
-      toDate: selectedSurveyPeriod.toDate,
-      page: "1",
-    });
-  }, [
-    bootstrap,
-    params.dateMode,
-    params.fromDate,
-    params.surveyId,
-    params.toDate,
-    selectedAppIsHidden,
-    selectedSurveyIsArchived,
-    selectedSurveyPeriod.dateMode,
-    selectedSurveyPeriod.fromDate,
-    selectedSurveyPeriod.toDate,
-    setParams,
-    showArchived,
-  ]);
-
-  // The root route normally writes the team before the page loads. This
-  // covers a page that loaded while the default team could not be fetched.
-  const defaultTeam = bootstrap?.selectedTeam;
-  useEffect(() => {
-    if (params.team || !defaultTeam) return;
-    setParams({ team: defaultTeam });
-  }, [defaultTeam, params.team, setParams]);
-
   const handleTeamChange = (newTeam: string) => {
     clearQueryDraft();
     setParams({

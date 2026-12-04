@@ -24,7 +24,7 @@ import { useActiveFilters } from "~/hooks/useActiveFilters";
 import { useArchiveSurvey } from "~/hooks/useArchiveSurvey";
 import { useDeleteFeedback } from "~/hooks/useDeleteFeedback";
 import { useFeedback } from "~/hooks/useFeedback";
-import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
+import { useCachedFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { useSearchParams } from "~/hooks/useSearchParams";
 import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
 import type { Answer, FeedbackDto } from "~/types/api";
@@ -153,7 +153,7 @@ function FeedbackTableContent({
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [feedbackToDelete, setFeedbackToDelete] = useState<string | null>(null);
   const deleteFeedbackMutation = useDeleteFeedback();
-  const { data: bootstrap } = useFilterBootstrap();
+  const { data: bootstrap } = useCachedFilterBootstrap();
   const { restoreMutation } = useArchiveSurvey(params.surveyId);
   const { hasActiveNonPeriodFilters, resetFilters } = useActiveFilters();
   const feedbackList = data?.content || [];

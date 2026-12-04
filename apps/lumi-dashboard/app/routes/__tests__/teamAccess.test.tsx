@@ -38,7 +38,10 @@ vi.mock("~/hooks/useStats", () => ({
 }));
 
 vi.mock("~/hooks/useSearchParams", () => ({
-  useSearchParams: () => ({ params: {}, setParams: vi.fn() }),
+  useSearchParams: () => ({
+    params: { team: "team-esyfo" },
+    setParams: vi.fn(),
+  }),
 }));
 
 // FilterBar shows the access alert and has its own suite. These stubs keep

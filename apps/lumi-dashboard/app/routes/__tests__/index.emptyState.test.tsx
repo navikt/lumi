@@ -32,7 +32,10 @@ vi.mock("~/hooks/useStats", () => ({
 }));
 
 vi.mock("~/hooks/useSearchParams", () => ({
-  useSearchParams: () => ({ params: {}, setParams: vi.fn() }),
+  useSearchParams: () => ({
+    params: { team: "team-esyfo" },
+    setParams: vi.fn(),
+  }),
 }));
 
 // The page chrome and dashboards have their own suites. These stubs keep this

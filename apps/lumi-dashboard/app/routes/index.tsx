@@ -1,6 +1,6 @@
 import type { TagProps } from "@navikt/ds-react";
 import { Box, Heading, HStack, Tag, Tooltip, VStack } from "@navikt/ds-react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { ComparisonPeriodControl } from "~/components/dashboard/sections/FieldStats/PeriodComparison/ComparisonPeriodControl";
 import { QuestionTrendSection } from "~/components/dashboard/sections/QuestionTrend";
@@ -10,18 +10,18 @@ import { RatingDashboard } from "~/components/dashboard/views/Rating/Dashboard";
 import { TaskPriorityDashboard } from "~/components/dashboard/views/TaskPriority/Dashboard";
 import { TopTasksOverview } from "~/components/dashboard/views/TopTasks/Overview";
 import { ActiveFiltersChips } from "~/components/shared/ActiveFiltersChips";
+import { DashboardDataBoundary } from "~/components/shared/DashboardDataBoundary";
 import { DataFetchBoundary } from "~/components/shared/DataFetchBoundary";
 import { FilterBar } from "~/components/shared/FilterBar";
 import { GetStartedEmptyState } from "~/components/shared/GetStartedEmptyState";
-import { Header } from "~/components/shared/Header";
 import { PrivacyMaskedNotice } from "~/components/shared/PrivacyMaskedNotice";
-import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
+import { useCachedFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { useSearchParams } from "~/hooks/useSearchParams";
 import { useStats } from "~/hooks/useStats";
 import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
 import { searchSchema } from "~/schemas/searchSchema";
 import type { SurveyType } from "~/types/api";
-import { applyDashboardSearchDefaults } from "~/utils/dashboardSearchDefaults";
+import { redirectToDashboardPeriod } from "~/utils/dashboardSearchDefaults";
 import styles from "./index.module.css";
 
 /**
@@ -90,23 +90,12 @@ const SURVEY_CONFIG: Record<
 
 export const Route = createFileRoute("/")({
   validateSearch: searchSchema,
-  beforeLoad: async ({ location }) => {
-    // Ensure broad default filters are present before route components render.
-    // This prevents initial unbounded stats queries followed by narrower refetches.
-    const currentSearch = location.search as
-      | Record<string, unknown>
-      | undefined;
-    const defaults = applyDashboardSearchDefaults(currentSearch);
-
-    if (defaults.changed) {
-      throw redirect({
-        to: "/",
-        search: defaults.search,
-        replace: true,
-      });
-    }
-  },
-  component: DashboardPage,
+  beforeLoad: ({ location }) => redirectToDashboardPeriod(location),
+  component: () => (
+    <DashboardDataBoundary>
+      <DashboardPage />
+    </DashboardDataBoundary>
+  ),
 });
 
 function DashboardPage() {
@@ -116,7 +105,7 @@ function DashboardPage() {
   const statsQuery = useStats();
   const { data: stats, isPending } = statsQuery;
   // Shares the FilterBar query.
-  const bootstrapQuery = useFilterBootstrap();
+  const bootstrapQuery = useCachedFilterBootstrap();
   const bootstrap = bootstrapQuery.data;
   const hasSurveyFilter = !!params.surveyId;
   const surveyType = stats?.surveyType;
@@ -173,69 +162,65 @@ function DashboardPage() {
   };
 
   return (
-    <>
-      <Header />
-
-      <Box
-        paddingBlock={{ xs: "space-16", md: "space-24" }}
-        paddingInline={{ xs: "space-12", sm: "space-16" }}
-        className="main-container"
-        as="main"
-      >
-        <VStack gap={{ xs: "space-16", md: "space-24" }}>
-          {/* Page header */}
-          <HStack justify="space-between" align="center" wrap gap="space-8">
-            <HStack align="center" gap={{ xs: "space-8", md: "space-16" }}>
-              <Heading size="large" level="1">
-                Dashboard
-              </Heading>
-              {hasSurveyFilter && config && surveyType && (
-                <Tooltip content={SURVEY_DESCRIPTIONS[surveyType]}>
-                  <Tag
-                    variant={config.variant}
-                    size="small"
-                    className={styles.surveyTypeTag}
-                  >
-                    {config.label}
-                  </Tag>
-                </Tooltip>
-              )}
-            </HStack>
+    <Box
+      paddingBlock={{ xs: "space-16", md: "space-24" }}
+      paddingInline={{ xs: "space-12", sm: "space-16" }}
+      className="main-container"
+      as="main"
+    >
+      <VStack gap={{ xs: "space-16", md: "space-24" }}>
+        {/* Page header */}
+        <HStack justify="space-between" align="center" wrap gap="space-8">
+          <HStack align="center" gap={{ xs: "space-8", md: "space-16" }}>
+            <Heading size="large" level="1">
+              Dashboard
+            </Heading>
+            {hasSurveyFilter && config && surveyType && (
+              <Tooltip content={SURVEY_DESCRIPTIONS[surveyType]}>
+                <Tag
+                  variant={config.variant}
+                  size="small"
+                  className={styles.surveyTypeTag}
+                >
+                  {config.label}
+                </Tag>
+              </Tooltip>
+            )}
           </HStack>
+        </HStack>
 
-          <FilterBar
-            periodControl={
-              supportsComparison ? <ComparisonPeriodControl /> : undefined
-            }
+        <FilterBar
+          periodControl={
+            supportsComparison ? <ComparisonPeriodControl /> : undefined
+          }
+        />
+
+        {/* Keep recovery controls available when a broad query exceeds the analysis budget. */}
+        <ActiveFiltersChips />
+
+        {teamAccessDenied ? null : teamHasNoAnswers ? (
+          <GetStartedEmptyState
+            heading="Ingen svar ennå"
+            description="Når appene deres sender inn svar via survey-widgeten, vises grafene her."
+            team={bootstrap?.selectedTeam}
           />
-
-          {/* Keep recovery controls available when a broad query exceeds the analysis budget. */}
-          <ActiveFiltersChips />
-
-          {teamAccessDenied ? null : teamHasNoAnswers ? (
-            <GetStartedEmptyState
-              heading="Ingen svar ennå"
-              description="Når appene deres sender inn svar via survey-widgeten, vises grafene her."
-              team={bootstrap?.selectedTeam}
-            />
-          ) : (
-            <DataFetchBoundary
-              title="Kunne ikke hente dashboarddata"
-              queries={[statsQuery]}
-            >
-              {/* Type-specific dashboard view */}
-              {renderDashboardContent()}
-              {hasSurveyFilter &&
-              !isPrivacyMasked &&
-              !showInitialSkeleton &&
-              !awaitingTeamApps &&
-              !supportsComparison ? (
-                <QuestionTrendSection />
-              ) : null}
-            </DataFetchBoundary>
-          )}
-        </VStack>
-      </Box>
-    </>
+        ) : (
+          <DataFetchBoundary
+            title="Kunne ikke hente dashboarddata"
+            queries={[statsQuery]}
+          >
+            {/* Type-specific dashboard view */}
+            {renderDashboardContent()}
+            {hasSurveyFilter &&
+            !isPrivacyMasked &&
+            !showInitialSkeleton &&
+            !awaitingTeamApps &&
+            !supportsComparison ? (
+              <QuestionTrendSection />
+            ) : null}
+          </DataFetchBoundary>
+        )}
+      </VStack>
+    </Box>
   );
 }

@@ -33,11 +33,7 @@ export function getFilterBootstrapRefetchInterval(
   );
 }
 
-/**
- * The filter bootstrap FilterBar keeps up to date, read from the cache.
- * `useFilterBootstrap` asks for a new copy on every mount. A part of the page
- * that comes and goes, like an alert, should not.
- */
+/** Reads the filters the dashboard page keeps up to date. */
 export function useCachedFilterBootstrap() {
   const { params } = useSearchParams();
 
@@ -46,35 +42,11 @@ export function useCachedFilterBootstrap() {
     queryFn: () =>
       fetchFilterBootstrapServerFn({ data: { team: params.team } }),
     enabled: false,
+    retry: shouldRetryQuery,
   });
 }
 
-/**
- * Hook to fetch filter bootstrap data.
- *
- * Provides all data needed for FilterBar dropdowns in a single request:
- * - apps: List of available apps for the team
- * - surveysByApp: Surveys grouped by app
- * - tags: All available tags
- * - deviceTypes: Available device types
- *
- * This data is cached with a long staleTime (5 minutes) since it changes rarely.
- *
- * @example
- * ```tsx
- * function FilterBar() {
- *   const { data: bootstrap } = useFilterBootstrap();
- *
- *   return (
- *     <Select>
- *       {bootstrap?.apps.map(app => (
- *         <option key={app}>{app}</option>
- *       ))}
- *     </Select>
- *   );
- * }
- * ```
- */
+/** One active observer per dashboard page shares the filters with all its data views. */
 export function useFilterBootstrap() {
   const { params } = useSearchParams();
 
@@ -82,7 +54,7 @@ export function useFilterBootstrap() {
     queryKey: filterBootstrapQueryKey(params.team),
     queryFn: () =>
       fetchFilterBootstrapServerFn({ data: { team: params.team } }),
-    // FilterBar writes the default team into the URL, which changes the key.
+    // Writing the default team into the URL changes the key.
     // The previous response already belongs to that team, so keep showing it
     // instead of the filter skeleton while the new key loads.
     placeholderData: (previousData) =>
