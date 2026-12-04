@@ -348,8 +348,12 @@ export function slugifyOptionValue(
  */
 export const MIN_WIDGET_VERSION_FOR_ENDPOINT_TRANSPORT = "2.5.0";
 
-/** The first `@navikt/lumi-survey` release with `LumiSurveyInline`. */
-export const MIN_WIDGET_VERSION_FOR_INLINE = "2.6.0";
+/**
+ * The first `@navikt/lumi-survey` release where `LumiSurveyInline` looks like
+ * the preview: a secondary button that says «Send tilbakemelding», and
+ * `style.buttonVariant` to change it. The component itself came in 2.6.0.
+ */
+export const MIN_WIDGET_VERSION_FOR_INLINE = "2.7.0";
 
 export function createQuestion(
   type: QuestionTypeId,

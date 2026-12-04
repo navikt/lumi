@@ -211,6 +211,36 @@ describe("SurveyFormContent", () => {
       ).toBeInTheDocument();
     });
 
+    it.each([
+      ["by default", undefined, "primary", "secondary"],
+      ["beside a secondary button", "secondary", "secondary", "tertiary"],
+    ] as const)(
+      "puts Tilbake one step below the button forward %s",
+      (_description, buttonVariant, forward, back) => {
+        render(
+          <SurveyFormContent
+            {...defaultProps({
+              buttonVariant,
+              stepNavigation: {
+                isStepMode: true,
+                currentStepQuestion: textQuestion,
+                canGoBack: true,
+              },
+            })}
+          />,
+        );
+
+        expect(screen.getByRole("button", { name: "Neste" })).toHaveAttribute(
+          "data-variant",
+          forward,
+        );
+        expect(screen.getByRole("button", { name: "Tilbake" })).toHaveAttribute(
+          "data-variant",
+          back,
+        );
+      },
+    );
+
     it("does NOT show Tilbake button when canGoBack is false", () => {
       render(
         <SurveyFormContent

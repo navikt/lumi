@@ -90,11 +90,11 @@ describe("document branch changes", () => {
   beforeEach(() => localStorage.clear());
 
   it.each([
-    ["dock", LumiSurveyDock],
-    ["inline", LumiSurveyInline],
+    ["dock", LumiSurveyDock, "Send"],
+    ["inline", LumiSurveyInline, "Send tilbakemelding"],
   ] as const)(
     "%s returns to a required field that became visible on a previous page",
-    async (_name, Survey) => {
+    async (_name, Survey, submitLabel) => {
       const user = userEvent.setup();
       const submit = vi.fn().mockResolvedValue(undefined);
       const onValidationFailed = vi.fn();
@@ -145,7 +145,7 @@ describe("document branch changes", () => {
       await user.click(screen.getByRole("button", { name: "Neste" }));
       await user.type(screen.getByRole("textbox"), "Alt annet var greit");
       rerender(surveyWithMode("on"));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(screen.getByRole("button", { name: submitLabel }));
 
       expect(submit).not.toHaveBeenCalled();
       expect(onValidationFailed).toHaveBeenCalledWith(["detaljer"]);
@@ -158,7 +158,7 @@ describe("document branch changes", () => {
       await user.click(screen.getByRole("button", { name: "Neste" }));
       await user.click(screen.getByRole("button", { name: "Neste" }));
       expect(screen.getByRole("textbox")).toHaveValue("Alt annet var greit");
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(screen.getByRole("button", { name: submitLabel }));
       expect(submit).toHaveBeenCalledTimes(1);
     },
   );

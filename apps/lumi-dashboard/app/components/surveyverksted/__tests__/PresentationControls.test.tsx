@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { SurveyPresentation } from "~/types/surveyAuthoring";
+import type {
+  InlineButtonVariant,
+  SurveyPresentation,
+} from "~/types/surveyAuthoring";
 import {
   type InlinePreviewWidth,
   PresentationControls,
@@ -120,6 +123,62 @@ describe("PresentationControls", () => {
         /Visningsvalget kunne ikke hentes, så forhåndsvisningen viser flytende panel\. Last siden på nytt/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("offers no button choice where nothing keeps it", () => {
+    renderControls({ mode: "inline" });
+
+    expect(
+      screen.queryByRole("radiogroup", { name: "Knapp i surveyen" }),
+    ).toBeNull();
+  });
+
+  it("lets a shared version choose the button of a survey at the content", async () => {
+    const user = userEvent.setup();
+    const onButtonVariantChange =
+      vi.fn<(variant: InlineButtonVariant) => void>();
+    // biome-ignore lint/correctness/noComponentHookFactories: Created once per test, outside React rendering, to isolate its state.
+    function Controlled() {
+      const [variant, setVariant] = useState<InlineButtonVariant>("secondary");
+      return (
+        <PresentationControls
+          presentation={{ mode: "inline" }}
+          inlineWidth="full"
+          onInlineWidthChange={() => {}}
+          buttonVariant={variant}
+          onButtonVariantChange={(next) => {
+            onButtonVariantChange(next);
+            setVariant(next);
+          }}
+        />
+      );
+    }
+    render(<Controlled />);
+
+    expect(
+      screen.getByRole("radiogroup", { name: "Knapp i surveyen" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Sekundær" })).toBeChecked();
+    expect(
+      screen.getByText(/Velg sekundær når siden har en primærknapp fra før\./),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Primær" }));
+    expect(onButtonVariantChange).toHaveBeenLastCalledWith("primary");
+    expect(screen.getByRole("radio", { name: "Primær" })).toBeChecked();
+  });
+
+  it("offers no button choice for the floating panel", () => {
+    const { container } = render(
+      <PresentationControls
+        presentation={{ mode: "dock" }}
+        inlineWidth="full"
+        onInlineWidthChange={() => {}}
+        onButtonVariantChange={() => {}}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("shows nothing for a frozen floating panel", () => {

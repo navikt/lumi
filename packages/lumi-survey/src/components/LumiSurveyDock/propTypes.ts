@@ -6,7 +6,10 @@ import type { ReactNode } from "react";
  * All have sensible Norwegian defaults.
  */
 export interface LumiSurveyLabels {
-  /** Label for the submit button. @default "Send" */
+  /**
+   * Label for the submit button.
+   * @default "Send" in `LumiSurveyDock`, "Send tilbakemelding" in `LumiSurveyInline`
+   */
   submit?: string;
   /** Label for submit button while submitting. @default "Sender…" */
   submitPending?: string;

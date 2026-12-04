@@ -31,12 +31,28 @@ const survey: SurveyDocumentV1 = {
   ],
 };
 
-const renderDock = () => {
+const pagedSurvey: SurveyDocumentV1 = {
+  authoringSchemaVersion: 1,
+  type: "custom",
+  intro: { title: "Har du to minutter?" },
+  pages: [
+    survey.pages[0],
+    {
+      id: "mer",
+      title: "Fortell mer",
+      questions: [
+        { id: "kommentar", type: "text", prompt: "Hva kan vi forbedre?" },
+      ],
+    },
+  ],
+};
+
+const renderDock = (document: SurveyDocumentV1 = survey) => {
   const submit = vi.fn<LumiSurveyTransport["submit"]>(async () => undefined);
   render(
     <LumiSurveyDock
       surveyId={SURVEY_ID}
-      survey={survey}
+      survey={document}
       transport={{ submit }}
       behavior={{ storageStrategy: "none" }}
     />,
@@ -106,6 +122,24 @@ describe("LumiSurveyDock frame", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+
+  it("has primary buttons forward and a secondary Tilbake", async () => {
+    const user = userEvent.setup();
+    renderDock(pagedSurvey);
+    const variantOf = (name: string) =>
+      screen.getByRole("button", { name }).getAttribute("data-variant");
+
+    await screen.findByRole("button", { name: "Start" });
+    expect(variantOf("Start")).toBe("primary");
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    await user.click(await screen.findByRole("radio", { name: "Ja" }));
+    expect(variantOf("Neste")).toBe("primary");
+    await user.click(screen.getByRole("button", { name: "Neste" }));
+
+    await screen.findByRole("button", { name: "Send" });
+    expect(variantOf("Send")).toBe("primary");
+    expect(variantOf("Tilbake")).toBe("secondary");
   });
 
   it("closes from the button on the receipt", async () => {

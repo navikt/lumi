@@ -222,19 +222,37 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(inlineSurvey(page)).toBeVisible();
   await expect(dock(page)).toHaveCount(0);
   await expect(
-    page.getByText("pnpm add @navikt/lumi-survey@^2.6.0", { exact: true }),
+    page.getByText("pnpm add @navikt/lumi-survey@^2.7.0", { exact: true }),
   ).toBeVisible();
   const example = page
     .locator("pre")
     .filter({ hasText: "export function Tilbakemelding" });
   await expect(example).toContainText(
-    "// Krever @navikt/lumi-survey 2.6.0 eller nyere.",
+    "// Krever @navikt/lumi-survey 2.7.0 eller nyere.",
   );
   await expect(example).toContainText("<LumiSurveyInline");
   await expect(example).not.toContainText("context=");
   await expect(
     page.getByRole("button", { name: "Kopier eksempelet" }),
   ).toBeVisible();
+
+  // The survey leaves the primary button to the page. The shared version can
+  // ask for it, and the choice follows the link and the example.
+  const send = inlineSurvey(page).getByRole("button", {
+    name: "Send tilbakemelding",
+  });
+  await expect(send).toHaveAttribute("data-variant", "secondary");
+  await expect(example).not.toContainText("buttonVariant");
+  await page.getByRole("radio", { name: "Primær" }).click();
+  await expect(send).toHaveAttribute("data-variant", "primary");
+  await expect(example).toContainText('style={{ buttonVariant: "primary" }}');
+  await expect(page).toHaveURL(/[?&]button=primary/);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Primær" })).toBeChecked();
+  await expect(send).toHaveAttribute("data-variant", "primary");
+  await page.getByRole("radio", { name: "Sekundær" }).click();
+  await expect(send).toHaveAttribute("data-variant", "secondary");
+  await expect(page).not.toHaveURL(/button=/);
   // The exported document is still a plain SurveyDocumentV1.
   await page.getByText("Se TypeScript-koden").click();
   const document = page
@@ -1050,6 +1068,21 @@ test("links the summary to the version it shows, also after moving between versi
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(new URL(secondUrl).pathname);
   expect(copied).not.toContain(new URL(firstUrl).pathname);
+  expect(copied).not.toContain("button=");
+
+  // The choice of button follows the copied link and the links to the other
+  // versions.
+  await page.getByRole("radio", { name: "Primær" }).click();
+  await expect(page).toHaveURL(/[?&]button=primary/);
+  await expect(
+    page.getByRole("link", { name: "Versjon 1", exact: true }),
+  ).toHaveAttribute("href", /[?&]button=primary/);
+  await page
+    .getByRole("button", { name: "Kopier lenke og sammendrag" })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("button=primary");
 });
 
 test("offers the display choice in the detailed editor too", async ({

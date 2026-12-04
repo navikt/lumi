@@ -182,23 +182,25 @@ test("creates, edits, previews and shares a survey draft", async ({ page }) => {
     )
     .toBe(true);
 
-  // The embedded dock must stay inside the stage even on narrow windows.
+  // The embedded dock must stay inside the stage even on narrow windows. The
+  // stage rescales a moment after the window has changed size.
   const dock = page.locator('aside[aria-label="Tilbakemeldingspanel"]');
   await expect(dock).toBeVisible();
-  const boxes = await dock.evaluate((element) => {
-    const stage = element.closest('[class*="stageViewport"]');
-    if (!stage) return null;
-    return {
-      dock: element.getBoundingClientRect().toJSON(),
-      stage: stage.getBoundingClientRect().toJSON(),
-    };
-  });
-  expect(boxes).not.toBeNull();
-  if (boxes) {
-    expect(boxes.dock.left).toBeGreaterThanOrEqual(boxes.stage.left - 1);
-    expect(boxes.dock.right).toBeLessThanOrEqual(boxes.stage.right + 1);
-    expect(boxes.dock.bottom).toBeLessThanOrEqual(boxes.stage.bottom + 1);
-  }
+  await expect
+    .poll(() =>
+      dock.evaluate((element) => {
+        const stage = element.closest('[class*="stageViewport"]');
+        if (!stage) return null;
+        const box = element.getBoundingClientRect();
+        const frame = stage.getBoundingClientRect();
+        return {
+          left: box.left >= frame.left - 1,
+          right: box.right <= frame.right + 1,
+          bottom: box.bottom <= frame.bottom + 1,
+        };
+      }),
+    )
+    .toEqual({ left: true, right: true, bottom: true });
   await expectNoAxeViolations(page);
 });
 

@@ -55,7 +55,7 @@ onAnswer?: (questionId: string, value: unknown) => void;
 
 ### `onSubmitStart`
 
-Kalles når brukeren trykker **Send** og innsendingen starter. Prøver widgeten
+Kalles når brukeren trykker **Send**, eller **Send tilbakemelding** i `LumiSurveyInline`, og innsendingen starter. Prøver widgeten
 én gang til etter 429 eller 503, kalles den ikke på nytt.
 
 ```ts

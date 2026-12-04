@@ -14,6 +14,14 @@ export interface LumiSurveyInlineStyle {
   panelBackground?: LumiSurveyStyle["panelBackground"];
   /** Panel border color (Aksel token). @default "neutral-subtle" */
   panelBorderColor?: LumiSurveyStyle["panelBorderColor"];
+  /**
+   * Variant of the button that takes the survey forward: start, next and
+   * submit. The default leaves the primary button to the page around the
+   * survey. Choose "primary" when the page has no primary button of its
+   * own. With "secondary" the back button is tertiary.
+   * @default "secondary"
+   */
+  buttonVariant?: "primary" | "secondary";
 }
 
 /**

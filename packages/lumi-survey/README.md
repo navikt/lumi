@@ -60,7 +60,7 @@ Fra versjon 2.6.0 kan dere plassere surveyen ved innholdet den gjelder. Importer
 />
 ```
 
-Kvitteringen vises på samme sted som spørsmålene. [Vis surveyen ved innholdet](https://navikt.github.io/lumi/guider/inline-survey).
+Kvitteringen vises på samme sted som spørsmålene. Fra versjon 2.7.0 er knappene i surveyen sekundærknapper, og `style={{ buttonVariant: "primary" }}` gir primærknapper. [Vis surveyen ved innholdet](https://navikt.github.io/lumi/guider/inline-survey).
 
 ## 4. Koble til Lumi og se svarene
 

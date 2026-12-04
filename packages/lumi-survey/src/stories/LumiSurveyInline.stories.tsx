@@ -59,6 +59,14 @@ const PAGES_SOURCE = `<LumiSurveyInline
   behavior={{ showProgress: true }}
 />`;
 
+const PRIMARY_BUTTON_SOURCE = `<LumiSurveyInline
+  surveyId="kalkulator-tilbakemelding"
+  survey={survey}
+  transport={{ endpoint: "/api/lumi/feedback" }}
+  headingLevel="3"
+  style={{ buttonVariant: "primary" }}
+/>`;
+
 const meta: Meta<typeof LumiSurveyInline> = {
   title: "Plassering/Ved innholdet",
   component: LumiSurveyInline,
@@ -104,6 +112,25 @@ export const UnderContent: Story = {
       description: {
         story:
           "Surveyen står rett under kalkulatoren den spør om. Rammen følger bredden på beholderen, og kvitteringen blir stående der surveyen var.",
+      },
+    },
+  },
+};
+
+export const PrimaryButton: Story = {
+  name: "Med primærknapp",
+  render: (args) => (
+    <InlineExamplePage {...args} sourceCode={PRIMARY_BUTTON_SOURCE} />
+  ),
+  args: {
+    surveyId: "storybook-inline-primary",
+    style: { buttonVariant: "primary" },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Knappen i surveyen er sekundær som standard, fordi siden rundt ofte har en primærknapp fra før. Denne siden har ingen, så surveyen får primærknappen med style.buttonVariant.",
       },
     },
   },

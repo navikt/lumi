@@ -44,11 +44,53 @@ Surveyens overskrift er en `<h2>` som standard. Står den under en `<h2>` på si
 
 ## Bredde og utseende
 
-Surveyen følger bredden på elementet rundt den. Tekst og svarfelt er opptil 32rem brede. I en flex-rad bør dere tillate linjebryting med `flex-wrap: wrap` hvis surveyen får mindre enn 16rem ved siden av innholdet. Bruk `style` for å velge farger eller legge til en CSS-klasse. [Stilvalg for `LumiSurveyInline`](/referanse/props-referanse#inline-style).
+Surveyen følger bredden på elementet rundt den. Tekst og svarfelt er opptil 32rem brede. I en flex-rad bør dere tillate linjebryting med `flex-wrap: wrap` hvis surveyen får mindre enn 16rem ved siden av innholdet. Bruk `style` for å velge farger og knappevariant eller legge til en CSS-klasse. [Stilvalg for `LumiSurveyInline`](/referanse/props-referanse#inline-style).
+
+## Skill surveyen fra innholdet rundt {#bakgrunn}
+
+Surveyen har hvit bakgrunn og en tynn grå kant. Mellom andre Aksel-komponenter på en hvit side kan den se ut som en del av innholdet rundt. Gi den en annen bakgrunn med `panelBackground` i `style`.
+
+```tsx
+<LumiSurveyInline
+  surveyId="kalkulator-tilbakemelding"
+  survey={survey}
+  transport={{ endpoint: "/api/lumi/feedback" }}
+  style={{ panelBackground: "neutral-soft" }}
+/>
+```
+
+På en hvit side passer `"neutral-soft"`, som er lys grå, eller `"accent-soft"`, som er lys blå. På en grå side skiller standarden `"default"` seg ut, fordi den er hvit. Tekstfeltene i surveyen er hvite på disse bakgrunnene.
+
+Kanten kan få samme fargetone som bakgrunnen med `panelBorderColor`, for eksempel `"accent-subtle"` sammen med `"accent-soft"`.
+
+Dere kan bruke alle [bakgrunnsfargene i Aksel](https://aksel.nav.no/grunnleggende/styling/design-tokens#backgroundColor) som komponenten `Box` godtar. Aksel bruker fargene `info`, `success`, `warning` og `danger` til varsler, så velg en bakgrunn i en annen farge.
+
+Forhåndsvisningen i Surveyverksted viser surveyen med standardfargene. Bakgrunnen setter dere i koden.
+
+## Knappene {#knapper}
+
+**Start**, **Neste** og **Send tilbakemelding** er sekundærknapper, og **Tilbake** er en tertiærknapp. Primærknappen er dermed ledig for hovedhandlingen på siden, for eksempel knappen som går videre i et skjema.
+
+Har siden ingen primærknapp, kan surveyen få primærknappen. Sett `buttonVariant` i `style` til `"primary"`. Da blir **Tilbake** en sekundærknapp.
+
+```tsx
+<LumiSurveyInline
+  surveyId="kalkulator-tilbakemelding"
+  survey={survey}
+  transport={{ endpoint: "/api/lumi/feedback" }}
+  style={{ buttonVariant: "primary" }}
+/>
+```
+
+Teksten på knappen som sender inn, endrer dere med `submit` i `labels`, for eksempel `submit: "Send svaret"`. [Alle tekstene i `labels`](/referanse/props-referanse#labels-lumisurveylabels).
+
+`buttonVariant` og teksten **Send tilbakemelding** kom i versjon 2.7.0. I versjon 2.6 er knappene primærknapper, og knappen som sender inn, heter **Send**.
+
+På versjonssiden i Surveyverksted kan dere velge **Primær** under **Knapp i surveyen**. Forhåndsvisningen og eksempelet for appen viser da primærknappen, og valget følger med i lenken til versjonen.
 
 ## Skjemaer i appen {#skjema}
 
-Dere kan plassere surveyen inne i et skjema. Verken **Send** eller Enter i et svarfelt sender inn skjemaet rundt surveyen. Surveyfeltene holdes utenfor skjemaets `FormData` og beholder svarene når appen kaller `form.reset()`.
+Dere kan plassere surveyen inne i et skjema. Verken **Send tilbakemelding** eller Enter i et svarfelt sender inn skjemaet rundt surveyen. Surveyfeltene holdes utenfor skjemaets `FormData` og beholder svarene når appen kaller `form.reset()`.
 
 ## Flere surveyer på samme side
 

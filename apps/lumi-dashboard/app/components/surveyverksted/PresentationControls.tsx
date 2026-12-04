@@ -1,5 +1,11 @@
-import { InlineMessage, ToggleGroup } from "@navikt/ds-react";
+import {
+  BodyShort,
+  InlineMessage,
+  ToggleGroup,
+  VStack,
+} from "@navikt/ds-react";
 import type {
+  InlineButtonVariant,
   SurveyDisplayMode,
   SurveyPresentation,
 } from "~/types/surveyAuthoring";
@@ -30,6 +36,14 @@ export interface PresentationControlsProps {
   unknown?: boolean;
   inlineWidth: InlinePreviewWidth;
   onInlineWidthChange: (width: InlinePreviewWidth) => void;
+  /** The button of a survey at the content. The secondary one when left out. */
+  buttonVariant?: InlineButtonVariant;
+  /**
+   * Changes the button the preview and the example for the app use. Leave it
+   * out where nothing keeps the choice: the button is not stored with the
+   * draft, so the editor shows the secondary one.
+   */
+  onButtonVariantChange?: (variant: InlineButtonVariant) => void;
 }
 
 /**
@@ -43,6 +57,8 @@ export function PresentationControls({
   unknown = false,
   inlineWidth,
   onInlineWidthChange,
+  buttonVariant = "secondary",
+  onButtonVariantChange,
 }: PresentationControlsProps) {
   const isInline = presentation.mode === "inline";
   if (onChange && unknown) {
@@ -81,6 +97,25 @@ export function PresentationControls({
           <ToggleGroup.Item value="full" label="Full bredde" />
           <ToggleGroup.Item value="mobile" label="Mobil" />
         </ToggleGroup>
+      ) : null}
+      {isInline && onButtonVariantChange ? (
+        <VStack gap="space-4">
+          <ToggleGroup
+            label="Knapp i surveyen"
+            size="small"
+            value={buttonVariant}
+            onChange={(variant) =>
+              onButtonVariantChange(variant as InlineButtonVariant)
+            }
+          >
+            <ToggleGroup.Item value="secondary" label="Sekundær" />
+            <ToggleGroup.Item value="primary" label="Primær" />
+          </ToggleGroup>
+          <BodyShort size="small" textColor="subtle">
+            Velg sekundær når siden har en primærknapp fra før. Valget følger
+            med i lenken til versjonen og i eksempelet for appen.
+          </BodyShort>
+        </VStack>
       ) : null}
     </div>
   );

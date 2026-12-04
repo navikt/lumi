@@ -73,7 +73,7 @@ for (const story of ["in-page", "in-shadow-tree"]) {
       await page.goto(storyUrl(story));
       await page.getByRole("radio", { name: /5\./ }).check();
       await page.getByRole("button", { name: "Knapp på siden" }).focus();
-      await page.getByRole("button", { name: "Send" }).focus();
+      await page.getByRole("button", { name: "Send tilbakemelding" }).focus();
       await page.keyboard.press("Enter");
 
       await expect(page.getByRole("heading", { name: RECEIPT })).toBeFocused();
@@ -84,7 +84,7 @@ for (const story of ["in-page", "in-shadow-tree"]) {
     }) => {
       await page.goto(storyUrl(story));
       await page.getByRole("radio", { name: /5\./ }).check();
-      await page.getByRole("button", { name: "Send" }).focus();
+      await page.getByRole("button", { name: "Send tilbakemelding" }).focus();
       await page.keyboard.press("Enter");
       const onPage = page.getByRole("button", { name: "Knapp på siden" });
       await onPage.focus();
@@ -150,10 +150,10 @@ for (const [outer, inner] of [
     await page.getByRole("button", { name: "Knapp på siden" }).focus();
     await tree.evaluate((root) =>
       [...root.querySelectorAll("button")]
-        .find((button) => button.textContent === "Send")
+        .find((button) => button.textContent === "Send tilbakemelding")
         ?.focus(),
     );
-    await expect.poll(focused).toBe("Send");
+    await expect.poll(focused).toBe("Send tilbakemelding");
     await page.keyboard.press("Enter");
 
     await expect.poll(focused).toBe(RECEIPT);
@@ -167,7 +167,7 @@ test.describe("in an iframe", () => {
     await page.goto(storyUrl("in-frame"));
     const frame = page.frameLocator("iframe");
     await frame.getByRole("radio", { name: /5\./ }).check();
-    await frame.getByRole("button", { name: "Send" }).focus();
+    await frame.getByRole("button", { name: "Send tilbakemelding" }).focus();
     await page.keyboard.press("Enter");
 
     await expect(frame.getByRole("heading", { name: RECEIPT })).toBeFocused();
@@ -179,7 +179,7 @@ test.describe("in an iframe", () => {
     await page.goto(storyUrl("in-frame"));
     const frame = page.frameLocator("iframe");
     await frame.getByRole("radio", { name: /5\./ }).check();
-    await frame.getByRole("button", { name: "Send" }).focus();
+    await frame.getByRole("button", { name: "Send tilbakemelding" }).focus();
     await page.keyboard.press("Enter");
     const onPage = page.getByRole("button", { name: "Knapp på siden" });
     await onPage.focus();
@@ -197,7 +197,7 @@ for (const story of ["in-scroll-area", "in-scroll-area-in-shadow-tree"]) {
     await page.goto(storyUrl(story));
     await alignSurvey(page, "[data-scroll-area]", "top");
     await page.getByRole("radio", { name: /5\./ }).check();
-    await page.getByRole("button", { name: "Send" }).focus();
+    await page.getByRole("button", { name: "Send tilbakemelding" }).focus();
     await page.keyboard.press("Enter");
 
     /** Scrolls the area until `visible` pixels of the survey show at its bottom. */
@@ -244,7 +244,7 @@ test.describe("a survey taller than the viewport", () => {
       await page
         .getByRole("textbox", { name: /Spørsmål 1:/ })
         .fill("Den var grei");
-      const send = page.getByRole("button", { name: "Send" });
+      const send = page.getByRole("button", { name: "Send tilbakemelding" });
       await send.focus();
       const before = await page
         .locator(".lumi-survey-dock__panel")
@@ -269,7 +269,7 @@ test.describe("a survey taller than the viewport", () => {
     await page
       .getByRole("textbox", { name: /Spørsmål 1:/ })
       .fill("Den var grei");
-    await page.getByRole("button", { name: "Send" }).focus();
+    await page.getByRole("button", { name: "Send tilbakemelding" }).focus();
     await page.keyboard.press("Enter");
 
     /** Scrolls the page until the survey's lower edge is at `bottom`. */
@@ -307,7 +307,7 @@ test.describe("a survey taller than the viewport", () => {
     // click on a button leaves focus where it was in Safari, and in Firefox
     // on macOS.
     await page.getByRole("button", { name: "Knapp på siden" }).click();
-    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Send tilbakemelding" }).click();
 
     await expect(page.getByRole("heading", { name: RECEIPT })).toBeFocused();
   });

@@ -152,7 +152,9 @@ describe("LumiSurveyInline accessibility", () => {
     await screen.findByRole("heading", { name: "Fortell mer" });
     await expectNoViolations();
 
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send tilbakemelding" }),
+    );
     await screen.findByRole("heading", { name: "Takk for tilbakemeldingen!" });
     await expectNoViolations();
   });
@@ -281,7 +283,9 @@ describe("LumiSurveyInline accessibility", () => {
     );
 
     await user.click(screen.getByRole("radio", { name: /5\./ }));
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send tilbakemelding" }),
+    );
 
     const receipt = await screen.findByRole("heading", {
       name: "Takk for svaret",
@@ -309,7 +313,9 @@ describe("LumiSurveyInline accessibility", () => {
     );
 
     await user.click(screen.getByRole("radio", { name: /5\./ }));
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send tilbakemelding" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Kunne ikke sende tilbakemeldingen.",

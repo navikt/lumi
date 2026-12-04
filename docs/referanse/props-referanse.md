@@ -180,7 +180,7 @@ Velkomstsiden og takkesiden er ikke med i framdriften.
 
 | Felt | Type | Standard | Beskrivelse |
 | :--- | :--- | :--- | :--- |
-| `submit` | `string` | `"Send"` | Knapp for innsending |
+| `submit` | `string` | `"Send"` | Knapp for innsending. I `LumiSurveyInline` er standarden `"Send tilbakemelding"` fra 2.7.0 |
 | `submitPending` | `string` | `"Sender…"` | Knapp mens innsending pågår |
 | `cancel` | `string` | `"Lukk"` | Knapp for å lukke |
 | `validationError` | `string` | `"Du må svare på spørsmålet."` | Feil ved manglende svar |
@@ -297,10 +297,10 @@ Se [Context og tags](/guider/context-og-tags) for personvernråd og eksempler.
 | `context` | `LumiSurveyContext` | Nei | Tilleggsopplysninger om svaret. Se [Context og tags](/guider/context-og-tags) |
 | `behavior` | `LumiSurveyInlineBehavior` | Nei | Styrer sidevisning, framdrift og informasjon om personopplysninger |
 | `events` | `LumiSurveyEvents` | Nei | Funksjoner som kalles ved hendelser. Se [Visning og svartid](/guider/inline-survey#visning-og-svartid) |
-| `labels` | `LumiSurveyLabels` uten `cancel` og `minimizedButton` | Nei | Tekster for knapper og feilmeldinger |
+| `labels` | `LumiSurveyLabels` uten `cancel` og `minimizedButton` | Nei | Tekster for knapper og feilmeldinger. Uten `submit` heter knappen som sender inn, **Send tilbakemelding** |
 | `intro` | `LumiSurveyIntroConfig` | Nei | Overstyrer innhold på velkomstsiden per felt |
 | `success` | `{ title?: string; body?: ReactNode }` | Nei | Overstyrer tittel og innhold på kvitteringen per felt |
-| `style` | `LumiSurveyInlineStyle` | Nei | Egne CSS-klasser og farger på rammen |
+| `style` | `LumiSurveyInlineStyle` | Nei | Egne CSS-klasser, farger på rammen og knappevariant |
 | `lang` | `string` | Nei | Språket i teksten fra surveyen, som på `LumiSurveyDock` |
 
 ### `behavior`: `LumiSurveyInlineBehavior` {#inline-behavior}
@@ -321,7 +321,8 @@ Se [Context og tags](/guider/context-og-tags) for personvernråd og eksempler.
 | :--- | :--- | :--- | :--- |
 | `containerClassName` | `string` | – | Ekstra CSS-klasse for elementet rundt surveyen, som har klassen `lumi-survey-inline` |
 | `panelClassName` | `string` | – | Ekstra CSS-klasse for rammen |
-| `panelBackground` | Aksel `Box`-token | `"default"` | Bakgrunnsfarge |
+| `panelBackground` | Aksel `Box`-token | `"default"` | Bakgrunnsfarge. Se [Skill surveyen fra innholdet rundt](/guider/inline-survey#bakgrunn) |
 | `panelBorderColor` | Aksel `Box`-token | `"neutral-subtle"` | Kantfarge |
+| `buttonVariant` | `"primary" \| "secondary"` | `"secondary"` | Varianten på **Start**, **Neste** og knappen som sender inn. Se [Knappene](/guider/inline-survey#knapper). Fra 2.7.0 |
 
 Bredden setter dere på elementet surveyen står i, se [Bredde og utseende](/guider/inline-survey#bredde-og-utseende).

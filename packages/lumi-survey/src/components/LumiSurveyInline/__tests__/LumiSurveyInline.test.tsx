@@ -374,7 +374,9 @@ describe("LumiSurveyInline", () => {
       const { submit } = renderInline({ events: { onDismissalPersistFailed } });
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
@@ -405,7 +407,9 @@ describe("LumiSurveyInline", () => {
         screen.getByRole("textbox", { name: /Hva kunne vært bedre\?/ }),
         "Forklar tallene",
       );
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       const submission = submit.mock.calls[0][0];
@@ -421,11 +425,11 @@ describe("LumiSurveyInline", () => {
     });
 
     it.each([
-      ["dock", LumiSurveyDock],
-      ["inline", LumiSurveyInline],
+      ["dock", LumiSurveyDock, "Send"],
+      ["inline", LumiSurveyInline, "Send tilbakemelding"],
     ] as const)(
       "%s asks for one answer when every page is optional",
-      async (_placement, Survey) => {
+      async (_placement, Survey, submitLabel) => {
         const user = userEvent.setup();
         const { transport, submit } = createTransport();
         render(
@@ -461,7 +465,7 @@ describe("LumiSurveyInline", () => {
         );
 
         await user.click(await screen.findByRole("button", { name: "Neste" }));
-        await user.click(screen.getByRole("button", { name: "Send" }));
+        await user.click(screen.getByRole("button", { name: submitLabel }));
         expect(submit).not.toHaveBeenCalled();
         expect(screen.getByRole("alert")).toHaveTextContent(
           "Svar på minst ett spørsmål før du sender inn.",
@@ -471,7 +475,7 @@ describe("LumiSurveyInline", () => {
         await user.type(screen.getByRole("textbox"), "For å søke");
         await user.click(screen.getByRole("button", { name: "Neste" }));
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Send" }));
+        await user.click(screen.getByRole("button", { name: submitLabel }));
         expect(submit).toHaveBeenCalledTimes(1);
         expect(submit.mock.calls[0][0].transportPayload.answers).toMatchObject([
           { fieldId: "oppgave", value: { type: "text", text: "For å søke" } },
@@ -500,10 +504,15 @@ describe("LumiSurveyInline", () => {
       );
 
       const dockElement = await screen.findByRole("complementary");
-      for (const scope of [inlineRoot(), dockElement]) {
+      for (const [scope, submitLabel] of [
+        [inlineRoot(), "Send tilbakemelding"],
+        [dockElement, "Send"],
+      ] as const) {
         await user.click(within(scope).getByRole("radio", { name: /2\./ }));
         await user.type(within(scope).getByRole("textbox"), "For mange felt");
-        await user.click(within(scope).getByRole("button", { name: "Send" }));
+        await user.click(
+          within(scope).getByRole("button", { name: submitLabel }),
+        );
       }
 
       await waitFor(() => expect(dock.submit).toHaveBeenCalledTimes(1));
@@ -537,7 +546,9 @@ describe("LumiSurveyInline", () => {
       const root = inlineRoot();
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       const receipt = await screen.findByRole("heading", {
         name: "Takk for svaret",
@@ -566,7 +577,9 @@ describe("LumiSurveyInline", () => {
       renderInline();
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       const receipt = await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
@@ -592,7 +605,9 @@ describe("LumiSurveyInline", () => {
       ).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Start" }));
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       expect(
         await screen.findByRole("heading", { name: "Svaret er sendt" }),
@@ -615,14 +630,18 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /3\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Kunne ikke sende tilbakemeldingen. Prøv igjen senere.",
       );
       expect(onSubmitError).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("radio", { name: /3\./ })).toBeChecked();
-      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toBeEnabled();
     });
 
     it("renders nothing and logs an error without a usable transport", () => {
@@ -740,7 +759,9 @@ describe("LumiSurveyInline", () => {
       ).toHaveFocus();
       await user.keyboard("Litt tregt");
       await user.tab();
-      expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toHaveFocus();
       await user.keyboard("{Enter}");
 
       const receipt = await screen.findByRole("heading", {
@@ -770,7 +791,9 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       const appButton = screen.getByRole("button", { name: "Appens knapp" });
       await user.click(appButton);
       finish();
@@ -797,7 +820,7 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       // The browser drops focus from the disabled send button to <body>
       // without telling the survey where focus goes next.
@@ -828,7 +851,7 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       // Chromium and WebKit move focus to <body> when the focused button is
       // disabled. jsdom keeps it, so the test drops it by hand.
@@ -866,7 +889,9 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await first.succeed();
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
@@ -885,7 +910,7 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
       placeObservedBelowTheFold();
@@ -909,14 +934,16 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /3\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
       expect(document.body).toHaveFocus();
       await pending.fail();
 
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toHaveFocus();
     });
 
     it("returns focus to the send button on the last page too", async () => {
@@ -932,13 +959,15 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.type(screen.getByRole("textbox"), "Mer informasjon");
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
       await pending.fail();
 
       await screen.findByRole("alert");
-      expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toHaveFocus();
     });
 
     it("does not take focus back when sending fails after the user has moved on", async () => {
@@ -956,7 +985,9 @@ describe("LumiSurveyInline", () => {
       );
 
       await user.click(screen.getByRole("radio", { name: /3\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       const appButton = screen.getByRole("button", { name: "Appens knapp" });
       await user.click(appButton);
       await pending.fail();
@@ -1035,7 +1066,9 @@ describe("LumiSurveyInline", () => {
         });
         expect(frameDocument.activeElement).toBe(nextHeading);
 
-        await user.click(inFrame.getByRole("button", { name: "Send" }));
+        await user.click(
+          inFrame.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         const receipt = await inFrame.findByRole("heading", {
           name: "Takk for tilbakemeldingen!",
         });
@@ -1048,7 +1081,7 @@ describe("LumiSurveyInline", () => {
 
     it.each([
       ["succeeds", "Takk for tilbakemeldingen!"],
-      ["fails", "Send"],
+      ["fails", "Send tilbakemelding"],
     ] as const)(
       "leaves focus on the page around an iframe when the user went there while the answer was sent and sending %s",
       async (outcome, inSurvey) => {
@@ -1073,7 +1106,9 @@ describe("LumiSurveyInline", () => {
             ),
           );
           await user.click(inFrame.getByRole("radio", { name: /5\./ }));
-          await user.click(inFrame.getByRole("button", { name: "Send" }));
+          await user.click(
+            inFrame.getByRole("button", { name: "Send tilbakemelding" }),
+          );
           // The iframe's document hears nothing when focus goes to the page.
           outside.focus();
           expect(frameDocument.hasFocus()).toBe(false);
@@ -1125,7 +1160,9 @@ describe("LumiSurveyInline", () => {
           ),
         );
         await user.click(inShadow.getByRole("radio", { name: /5\./ }));
-        await user.click(inShadow.getByRole("button", { name: "Send" }));
+        await user.click(
+          inShadow.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         act(() => inShadow.getByRole("radio", { name: /5\./ }).focus());
         act(() => beside.focus());
         expect(shadow.activeElement).toBe(beside);
@@ -1161,7 +1198,9 @@ describe("LumiSurveyInline", () => {
           />,
         );
         await user.click(screen.getByRole("radio", { name: /5\./ }));
-        const send = screen.getByRole("button", { name: "Send" });
+        const send = screen.getByRole("button", {
+          name: "Send tilbakemelding",
+        });
         await user.click(send);
         // The browser drops focus from the disabled button.
         act(() => send.blur());
@@ -1213,7 +1252,9 @@ describe("LumiSurveyInline", () => {
         });
         expect(shadow.activeElement).toBe(nextHeading);
 
-        const send = inShadow.getByRole("button", { name: "Send" });
+        const send = inShadow.getByRole("button", {
+          name: "Send tilbakemelding",
+        });
         send.focus();
         fireEvent.click(send);
         const receipt = await inShadow.findByRole("heading", {
@@ -1272,7 +1313,9 @@ describe("LumiSurveyInline", () => {
           fireEvent.click(option);
 
           focusAsBrowser(outside);
-          const send = inShadow.getByRole("button", { name: "Send" });
+          const send = inShadow.getByRole("button", {
+            name: "Send tilbakemelding",
+          });
           focusAsBrowser(send);
           fireEvent.click(send);
 
@@ -1309,7 +1352,9 @@ describe("LumiSurveyInline", () => {
           { container: mount },
         );
         fireEvent.click(inShadow.getByRole("radio", { name: /5\./ }));
-        const send = inShadow.getByRole("button", { name: "Send" });
+        const send = inShadow.getByRole("button", {
+          name: "Send tilbakemelding",
+        });
         send.focus();
         send.dispatchEvent(
           new FocusEvent("focusin", { bubbles: true, composed: true }),
@@ -1377,7 +1422,9 @@ describe("LumiSurveyInline", () => {
           focusAsBrowser(first);
           // A screen reader presses the option and Send without moving focus.
           fireEvent.click(inShadow.getByRole("radio", { name: /5\./ }));
-          fireEvent.click(inShadow.getByRole("button", { name: "Send" }));
+          fireEvent.click(
+            inShadow.getByRole("button", { name: "Send tilbakemelding" }),
+          );
           await waitFor(() =>
             expect(pending.transport.submit).toHaveBeenCalled(),
           );
@@ -1413,7 +1460,7 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
 
@@ -1459,7 +1506,7 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
 
@@ -1516,7 +1563,7 @@ describe("LumiSurveyInline", () => {
       const place = vi
         .spyOn(panelOf(), "getBoundingClientRect")
         .mockReturnValue(boxAt(-700, 700));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
       // The receipt is short, so the survey now ends above the viewport.
@@ -1561,7 +1608,9 @@ describe("LumiSurveyInline", () => {
       ) => {
         const user = userEvent.setup();
         await user.click(screen.getByRole("radio", { name: /5\./ }));
-        const send = screen.getByRole("button", { name: "Send" });
+        const send = screen.getByRole("button", {
+          name: "Send tilbakemelding",
+        });
         await user.click(send);
         act(() => send.blur());
         vi.spyOn(panelOf(), "getBoundingClientRect").mockReturnValue(
@@ -1624,7 +1673,9 @@ describe("LumiSurveyInline", () => {
         placeObserved();
         await user.click(inFrame.getByRole("radio", { name: /5\./ }));
         // Focus stays on Send, as jsdom keeps it on a disabled button.
-        await user.click(inFrame.getByRole("button", { name: "Send" }));
+        await user.click(
+          inFrame.getByRole("button", { name: "Send tilbakemelding" }),
+        );
 
         vi.spyOn(area, "getBoundingClientRect").mockReturnValue(
           boxAt(100, 400),
@@ -1665,7 +1716,7 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
 
@@ -1714,7 +1765,9 @@ describe("LumiSurveyInline", () => {
         );
         placeObserved();
         fireEvent.click(inShadow.getByRole("radio", { name: /5\./ }));
-        fireEvent.click(inShadow.getByRole("button", { name: "Send" }));
+        fireEvent.click(
+          inShadow.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         await waitFor(() =>
           expect(pending.transport.submit).toHaveBeenCalled(),
         );
@@ -1781,7 +1834,9 @@ describe("LumiSurveyInline", () => {
           vi.spyOn(panelOf(), "getBoundingClientRect").mockReturnValue(
             boxAt(-700, 700),
           );
-          const send = screen.getByRole("button", { name: "Send" });
+          const send = screen.getByRole("button", {
+            name: "Send tilbakemelding",
+          });
           await user.click(send);
           act(() => send.blur());
           await pending.succeed();
@@ -1811,7 +1866,7 @@ describe("LumiSurveyInline", () => {
       );
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
 
@@ -1860,7 +1915,9 @@ describe("LumiSurveyInline", () => {
         );
         placeObserved();
         fireEvent.click(screen.getByRole("radio", { name: /5\./ }));
-        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+        fireEvent.click(
+          screen.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         await waitFor(() =>
           expect(pending.transport.submit).toHaveBeenCalled(),
         );
@@ -1908,7 +1965,9 @@ describe("LumiSurveyInline", () => {
       placeObserved();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
       // Focus stays on Send, as jsdom keeps it on a disabled button.
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       // The page around the iframe scrolls it out of the viewport, and the
       // browser reports it. Then the page in the iframe scrolls a little, and
@@ -1955,7 +2014,9 @@ describe("LumiSurveyInline", () => {
         );
         await user.click(inFrame.getByRole("radio", { name: /5\./ }));
         // Focus stays on Send, as jsdom keeps it on a disabled button.
-        await user.click(inFrame.getByRole("button", { name: "Send" }));
+        await user.click(
+          inFrame.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         await waitFor(() =>
           expect(pending.transport.submit).toHaveBeenCalled(),
         );
@@ -1996,7 +2057,9 @@ describe("LumiSurveyInline", () => {
         );
         placeObserved();
         await user.click(screen.getByRole("radio", { name: /5\./ }));
-        const send = screen.getByRole("button", { name: "Send" });
+        const send = screen.getByRole("button", {
+          name: "Send tilbakemelding",
+        });
         await user.click(send);
         act(() => send.blur());
 
@@ -2071,7 +2134,7 @@ describe("LumiSurveyInline", () => {
       );
       expect(onSearch).toHaveBeenCalledTimes(1);
 
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       act(() => send.blur());
       await user.click(screen.getByRole("button", { name: "Lukk" }));
@@ -2119,7 +2182,7 @@ describe("LumiSurveyInline", () => {
         const appButton = screen.getByRole("button", { name: "Appens knapp" });
         await user.click(appButton);
         act(() => appButton.blur());
-        pressSend(screen.getByRole("button", { name: "Send" }));
+        pressSend(screen.getByRole("button", { name: "Send tilbakemelding" }));
         await waitFor(() =>
           expect(pending.transport.submit).toHaveBeenCalled(),
         );
@@ -2155,7 +2218,9 @@ describe("LumiSurveyInline", () => {
         await user.click(screen.getByRole("radio", { name: /5\./ }));
         const appButton = screen.getByRole("button", { name: "Appens knapp" });
         await user.click(appButton);
-        pressWithScreenReader(screen.getByRole("button", { name: "Send" }));
+        pressWithScreenReader(
+          screen.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         await waitFor(() =>
           expect(pending.transport.submit).toHaveBeenCalled(),
         );
@@ -2171,7 +2236,9 @@ describe("LumiSurveyInline", () => {
         } else {
           await pending.fail();
           await screen.findByRole("alert");
-          expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+          expect(
+            screen.getByRole("button", { name: "Send tilbakemelding" }),
+          ).toHaveFocus();
         }
       },
     );
@@ -2187,7 +2254,7 @@ describe("LumiSurveyInline", () => {
         />,
       );
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      press(screen.getByRole("button", { name: "Send" }));
+      press(screen.getByRole("button", { name: "Send tilbakemelding" }));
       await waitFor(() => expect(pending.transport.submit).toHaveBeenCalled());
       act(() => (document.activeElement as HTMLElement | null)?.blur());
       press(document.body);
@@ -2212,7 +2279,7 @@ describe("LumiSurveyInline", () => {
         />,
       );
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      const send = screen.getByRole("button", { name: "Send" });
+      const send = screen.getByRole("button", { name: "Send tilbakemelding" });
       await user.click(send);
       await waitFor(() => expect(pending.transport.submit).toHaveBeenCalled());
       // The user goes on to the page, and scrolls back past the survey. The
@@ -2283,7 +2350,9 @@ describe("LumiSurveyInline", () => {
             />,
           );
           await user.click(screen.getByRole("radio", { name: /5\./ }));
-          const send = screen.getByRole("button", { name: "Send" });
+          const send = screen.getByRole("button", {
+            name: "Send tilbakemelding",
+          });
           await user.click(send);
           await waitFor(() =>
             expect(pending.transport.submit).toHaveBeenCalled(),
@@ -2325,7 +2394,9 @@ describe("LumiSurveyInline", () => {
       );
       const { rerender } = render(app("visible"));
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await waitFor(() => expect(pending.transport.submit).toHaveBeenCalled());
 
       // The app hides the survey while the answer is sent. The user goes on to
@@ -2481,7 +2552,9 @@ describe("LumiSurveyInline", () => {
       await screen.findByRole("heading", { name: "Fortell mer" });
       await user.click(screen.getByRole("button", { name: "Tilbake" }));
       await user.click(screen.getByRole("button", { name: "Neste" }));
-      await user.click(await screen.findByRole("button", { name: "Send" }));
+      await user.click(
+        await screen.findByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
@@ -2526,7 +2599,9 @@ describe("LumiSurveyInline", () => {
       await user.keyboard("{Enter}");
       expect(onAppSubmit).not.toHaveBeenCalled();
 
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       expect(submit.mock.calls[0][0].answers).toEqual({
         sokbart: ["status"],
@@ -2619,7 +2694,9 @@ describe("LumiSurveyInline", () => {
         );
         expect(screen.getByRole("radio", { name: "Bravo" })).toBeChecked();
         expect(screen.getByRole("checkbox", { name: "Xray" })).toBeChecked();
-        await user.click(screen.getByRole("button", { name: "Send" }));
+        await user.click(
+          screen.getByRole("button", { name: "Send tilbakemelding" }),
+        );
         await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
         expect(submit.mock.calls[0][0].answers).toMatchObject({
           fritekst: "Hei",
@@ -2827,7 +2904,9 @@ describe("LumiSurveyInline", () => {
 
       await user.keyboard("Dagpenger");
       await user.click(screen.getByText("Annet"));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       expect(submit.mock.calls[0][0].answers).toEqual({
         valg: "annet",
@@ -2974,7 +3053,7 @@ describe("LumiSurveyInline", () => {
       ).toHaveValue("");
 
       await user.click(
-        within(secondRoot).getByRole("button", { name: "Send" }),
+        within(secondRoot).getByRole("button", { name: "Send tilbakemelding" }),
       );
 
       const receipt = await within(secondRoot).findByRole("heading", {
@@ -3074,7 +3153,9 @@ describe("LumiSurveyInline", () => {
         screen.getByRole("textbox", { name: /Hva gjaldt det\?/ }),
         "x",
       );
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       expect(screen.getByText("Du må svare på spørsmålet.")).toBeVisible();
       expect(
         screen.queryByRole("heading", { level: 2 }),
@@ -3093,7 +3174,9 @@ describe("LumiSurveyInline", () => {
       ).toBe("H4");
       await user.click(screen.getByRole("button", { name: "Start" }));
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       expect(
         (
@@ -3148,6 +3231,80 @@ describe("LumiSurveyInline", () => {
     });
   });
 
+  describe("buttons", () => {
+    const variantOf = (name: string) =>
+      screen.getByRole("button", { name }).getAttribute("data-variant");
+
+    /** Starts `pagedSurvey` and answers its first page. */
+    const answerFirstPage = async (
+      user: ReturnType<typeof userEvent.setup>,
+    ) => {
+      await user.click(screen.getByRole("button", { name: "Start" }));
+      await user.type(
+        screen.getByRole("textbox", { name: /Hva kom du for å gjøre\?/ }),
+        "Søke",
+      );
+      await user.click(screen.getByRole("radio", { name: "Ja" }));
+    };
+
+    it("leaves the primary button to the page the survey stands on", async () => {
+      const user = userEvent.setup();
+      renderInline({
+        survey: pagedSurvey,
+        intro: { title: "Før du begynner" },
+      });
+
+      expect(variantOf("Start")).toBe("secondary");
+      await answerFirstPage(user);
+      expect(variantOf("Neste")).toBe("secondary");
+      await user.click(screen.getByRole("button", { name: "Neste" }));
+
+      expect(variantOf("Send tilbakemelding")).toBe("secondary");
+      // The way back is one step below the way forward.
+      expect(variantOf("Tilbake")).toBe("tertiary");
+    });
+
+    it("has primary buttons when the app asks for them", async () => {
+      const user = userEvent.setup();
+      renderInline({
+        survey: pagedSurvey,
+        intro: { title: "Før du begynner" },
+        style: { buttonVariant: "primary" },
+      });
+
+      expect(variantOf("Start")).toBe("primary");
+      await answerFirstPage(user);
+      expect(variantOf("Neste")).toBe("primary");
+      await user.click(screen.getByRole("button", { name: "Neste" }));
+
+      expect(variantOf("Send tilbakemelding")).toBe("primary");
+      expect(variantOf("Tilbake")).toBe("secondary");
+    });
+
+    it.each([
+      ["no variant", "secondary", undefined],
+      ["the primary variant", "primary", "primary"],
+      ["a variant it does not have", "secondary", "tertiary"],
+    ])(
+      "with %s, a survey on one page has a %s button",
+      (_description, expected, buttonVariant) => {
+        renderInline({
+          style: { buttonVariant } as LumiSurveyInlineProps["style"],
+        });
+
+        expect(variantOf("Send tilbakemelding")).toBe(expected);
+      },
+    );
+
+    it("says what is sent, also when other labels are replaced", () => {
+      renderInline({ labels: { validationError: "Dette må du svare på." } });
+
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toBeVisible();
+    });
+  });
+
   describe("language", () => {
     it("marks survey text with lang and built-in copy as Bokmål", () => {
       renderInline({ lang: "en" });
@@ -3157,10 +3314,9 @@ describe("LumiSurveyInline", () => {
           "Hvor lett var det å bruke kalkulatoren?",
         ),
       ).toHaveAttribute("lang", "en");
-      expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
-        "lang",
-        "nb",
-      );
+      expect(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      ).toHaveAttribute("lang", "nb");
       expect(inlineRoot()).not.toHaveAttribute("lang");
     });
 
@@ -3413,7 +3569,9 @@ describe("LumiSurveyInline", () => {
       placeObserved();
       vi.setSystemTime(new Date("2026-11-23T10:10:20.000Z"));
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       const { startedAt, transportPayload } = submit.mock.calls[0][0];
@@ -3498,7 +3656,9 @@ describe("LumiSurveyInline", () => {
 
       vi.setSystemTime(new Date("2026-11-23T10:20:30.000Z"));
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       const submission = submit.mock.calls[0][0];
@@ -3512,7 +3672,9 @@ describe("LumiSurveyInline", () => {
       const user = userEvent.setup();
       const { rerender, submit } = renderInline();
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
       });
@@ -3553,7 +3715,9 @@ describe("LumiSurveyInline", () => {
       vi.setSystemTime(new Date("2026-11-23T10:02:40.000Z"));
       await user.click(face);
       expect(onViewDock).toHaveBeenCalledTimes(1);
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       expect(submit.mock.calls[0][0].startedAt).toBe(
@@ -3597,7 +3761,9 @@ describe("LumiSurveyInline", () => {
       await user.click(screen.getByRole("radio", { name: /5\./ }));
       vi.setSystemTime(new Date("2026-11-23T10:05:30.000Z"));
       placeObserved();
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
 
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       expect(submit.mock.calls[0][0].startedAt).toBe(
@@ -3620,7 +3786,9 @@ describe("LumiSurveyInline", () => {
       const { unmount } = renderInline({ events });
 
       await user.click(screen.getByRole("radio", { name: /4\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
       });
@@ -3703,7 +3871,9 @@ describe("LumiSurveyInline", () => {
         />,
       );
       await user.click(screen.getByRole("radio", { name: /5\./ }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
+      await user.click(
+        screen.getByRole("button", { name: "Send tilbakemelding" }),
+      );
       await screen.findByRole("heading", {
         name: "Takk for tilbakemeldingen!",
       });

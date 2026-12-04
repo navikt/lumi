@@ -4,7 +4,22 @@ All notable changes to `@navikt/lumi-survey` will be documented in this file.
 
 This project follows SemVer.
 
-## [2.6.1] - Unreleased
+## [2.7.0] - Unreleased
+
+### Added
+
+- `style.buttonVariant` on `LumiSurveyInline` chooses between `"primary"` and
+  `"secondary"` for the start, next and submit buttons.
+
+### Changed
+
+- The buttons of `LumiSurveyInline` are secondary by default, and the back
+  button is tertiary. This leaves the primary button to the page around the
+  survey. Previously they were primary, with a secondary back button. Set
+  `style.buttonVariant` to `"primary"` to get the buttons from 2.6.
+- The submit button of `LumiSurveyInline` says "Send tilbakemelding" unless
+  `labels.submit` is set. Tests that find the button by the name "Send" must
+  use the new name. `LumiSurveyDock` is unchanged.
 
 ### Fixed
 

@@ -340,15 +340,44 @@ describe("serializeSurveyEmbedExample", () => {
       },
     });
 
+    // The first version with the buttons the preview shows.
     expect(example).toContain(
-      "// Krever @navikt/lumi-survey 2.6.0 eller nyere.",
+      "// Krever @navikt/lumi-survey 2.7.0 eller nyere.",
     );
     expect(example).toContain(
       'import { LumiSurveyInline } from "@navikt/lumi-survey/client";',
     );
     expect(example).not.toContain("context=");
+    // The secondary button is the default of the component.
+    expect(example).not.toContain("style=");
 
     expect(example).not.toContain("LumiSurveyDock");
+  });
+
+  it("asks for the primary button when it is chosen for a survey at the content", () => {
+    const example = serializeSurveyEmbedExample({
+      surveyId: "kalkulator-v1",
+      presentation: { mode: "inline" },
+      buttonVariant: "primary",
+    });
+
+    expect(example).toContain(
+      [
+        '      transport={{ endpoint: "/api/lumi/feedback" }}',
+        '      style={{ buttonVariant: "primary" }}',
+        "    />",
+      ].join("\n"),
+    );
+  });
+
+  it("leaves the button of the floating panel alone", () => {
+    const example = serializeSurveyEmbedExample({
+      surveyId: "kvittering-v1",
+      presentation: FLOATING_PANEL,
+      buttonVariant: "primary",
+    });
+
+    expect(example).not.toContain("style=");
   });
 
   it("writes a survey id with quotes or braces as an expression", () => {

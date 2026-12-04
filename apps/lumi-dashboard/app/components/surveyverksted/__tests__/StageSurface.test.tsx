@@ -266,6 +266,35 @@ describe("StageSurface at the content", () => {
     ).toBeTruthy();
   });
 
+  it("shows the button the widget has, and the primary one when it is chosen", async () => {
+    const oneQuestion: SurveyDocumentV1 = {
+      authoringSchemaVersion: 1,
+      pages: [survey.pages[0]],
+    };
+    const stage = (inlineButtonVariant?: "secondary" | "primary") => (
+      <StageSurface
+        {...props}
+        document={oneQuestion}
+        presentation={atContent}
+        inlineButtonVariant={inlineButtonVariant}
+      />
+    );
+    const { rerender } = render(stage());
+    const send = () =>
+      screen.getByRole("button", { name: "Send tilbakemelding" });
+    expect(send()).toHaveAttribute("data-variant", "secondary");
+
+    // The choice changes the button and keeps the respondent.
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: /Hva fungerte/ }), "Søket");
+    rerender(stage("primary"));
+    expect(send()).toHaveAttribute("data-variant", "primary");
+    expect(screen.getByRole("textbox", { name: /Hva fungerte/ })).toHaveValue(
+      "Søket",
+    );
+  });
+
   it("lays the page out for the width the author chooses", () => {
     const { container, rerender } = render(
       <StageSurface {...props} presentation={atContent} inlineWidth="full" />,

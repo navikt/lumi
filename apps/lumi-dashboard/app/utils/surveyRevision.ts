@@ -4,6 +4,7 @@ import type {
   SurveyQuestionV1,
 } from "@navikt/lumi-survey";
 import type {
+  InlineButtonVariant,
   SurveyAuthoringRevision,
   SurveyDisplayMode,
   SurveyPresentation,
@@ -77,17 +78,24 @@ function jsxString(value: string): string {
  * The component the developer puts in the app, for the display mode the
  * author chose. It is an example to start from: the document is imported from
  * the exported file, and the developer still decides where the survey stands
- * and where the answers are sent.
+ * and where the answers are sent. A survey at the content has a secondary
+ * button unless the example asks for the primary one.
  */
 export function serializeSurveyEmbedExample({
   surveyId,
   presentation,
+  buttonVariant = "secondary",
 }: {
   surveyId: string;
   presentation: SurveyPresentation;
+  buttonVariant?: InlineButtonVariant;
 }): string {
   const { component, minWidgetVersion } =
     DISPLAY_MODE_COMPONENTS[presentation.mode];
+  const style =
+    presentation.mode === "inline" && buttonVariant === "primary"
+      ? ['      style={{ buttonVariant: "primary" }}']
+      : [];
 
   // The client entry also works in a server component in the Next.js App
   // Router. TypeScript finds its types with "bundler" and "node16", not with
@@ -103,6 +111,7 @@ export function serializeSurveyEmbedExample({
     `      surveyId=${jsxString(surveyId)}`,
     "      survey={survey}",
     '      transport={{ endpoint: "/api/lumi/feedback" }}',
+    ...style,
     "    />",
     "  );",
     "}",

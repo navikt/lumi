@@ -143,7 +143,7 @@ const answerRating = async (page: Page) => {
   await page.locator('.lumi-survey-inline [role="radio"]').first().click();
   await page
     .locator(".lumi-survey-inline")
-    .getByRole("button", { name: "Send" })
+    .getByRole("button", { name: "Send tilbakemelding" })
     .waitFor();
 };
 
@@ -162,7 +162,7 @@ test.describe("inline survey in a column", () => {
         await answerRating(page);
         expectNothingOutside((await measure(page))[0]);
 
-        await page.getByRole("button", { name: "Send" }).click();
+        await page.getByRole("button", { name: "Send tilbakemelding" }).click();
         await page
           .getByRole("heading", { name: "Takk for tilbakemeldingen!" })
           .waitFor();
