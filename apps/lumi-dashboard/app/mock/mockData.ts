@@ -435,13 +435,12 @@ function applyFilters(
   }
   if (query) {
     const search = query.toLowerCase();
-    filtered = filtered.filter((item) =>
-      item.answers.some((a) => {
-        if (a.value.type === "text") {
-          return a.value.text.toLowerCase().includes(search);
-        }
-        return false;
-      }),
+    filtered = filtered.filter(
+      (item) =>
+        item.answers.some(
+          ({ value }) =>
+            value.type === "text" && value.text.toLowerCase().includes(search),
+        ) || item.tags?.some((tag) => tag.toLowerCase().includes(search)),
     );
   }
   if (surveyId) {

@@ -1,4 +1,4 @@
-import type { SurveyType } from "~/types/api";
+import type { FeedbackStats, SurveyType } from "~/types/api";
 
 export interface SurveyFeatureConfig {
   /** Show free-text search filter */
@@ -57,15 +57,28 @@ export const SURVEY_CONFIG: Record<
   },
 };
 
-/**
- * Get the feature configuration for a given survey type.
- * Falls back to default config if type is unknown.
- */
-export function getSurveyFeatures(
-  type?: SurveyType | string,
-): SurveyFeatureConfig {
-  if (type && type in SURVEY_CONFIG) {
-    return SURVEY_CONFIG[type as SurveyType];
+export function getSurveyFeatures({
+  surveyId,
+  stats,
+  hasTags,
+  query,
+  lowRating,
+}: {
+  surveyId?: string;
+  stats?: Pick<FeedbackStats, "surveyType" | "countWithText" | "averageRating">;
+  hasTags: boolean;
+  query?: string;
+  lowRating?: string;
+}): SurveyFeatureConfig {
+  if (surveyId || !stats) {
+    return (
+      SURVEY_CONFIG[stats?.surveyType ?? "default"] ?? SURVEY_CONFIG.default
+    );
   }
-  return SURVEY_CONFIG.default;
+  // With all surveys selected, surveyType only describes the newest response.
+  return {
+    ...SURVEY_CONFIG.default,
+    showTextFilter: Boolean(query) || hasTags || stats.countWithText > 0,
+    showRatingFilter: lowRating === "true" || stats.averageRating != null,
+  };
 }

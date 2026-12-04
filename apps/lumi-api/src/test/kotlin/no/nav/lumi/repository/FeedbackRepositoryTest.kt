@@ -557,6 +557,33 @@ class FeedbackRepositoryTest : FunSpec({
             content.map { it.id }.toSet() shouldBe setOf("upper", "lower", "tagged")
         }
 
+        test("query only matches free-text answers and feedback tags") {
+            insertTestFeedbackWithJson(
+                id = "survey-with-metadata",
+                team = "team-test",
+                feedbackJson = """
+                    {
+                      "surveyId":"survey-id",
+                      "context":{"userAgent":"TestBrowser", "tags":{"variant":"segment-value"}},
+                      "answers":[
+                        {"fieldId":"q1","fieldType":"TEXT","question":{"label":"Question-only"},"value":{"type":"text","text":"First answer"}},
+                        {"fieldId":"q2","fieldType":"TEXT","question":{"label":"Optional"},"value":{"type":"text","text":"Another answer"}},
+                        {"fieldId":"q3","fieldType":"SINGLE_CHOICE","question":{"label":"Choose","options":[{"id":"option-id","label":"Option-only"}]},"value":{"type":"singleChoice","selectedOptionId":"option-id"}}
+                      ]
+                    }
+                """.trimIndent(),
+                tags = "needs-followup"
+            )
+            for (term in listOf("first answer", "ANOTHER ANSWER", "FOLLOWUP")) {
+                val (rows, total) = repository.findPaginated(FeedbackQuery(team = "team-test", query = term))
+                rows.map { it.id } shouldBe listOf("survey-with-metadata")
+                total shouldBe 1
+            }
+            for (term in listOf("question-only", "testbrowser", "segment-value", "option-id", "option-only", "survey-id")) {
+                repository.findPaginated(FeedbackQuery(team = "team-test", query = term)).second shouldBe 0L
+            }
+        }
+
         test("query search folds Norwegian letters and matches % and _ literally") {
             insertTestFeedback(id = "blabaer", team = "team-test", text = "Jeg liker blåbær")
             insertTestFeedback(id = "percent", team = "team-test", text = "Rabatt på 50% i dag")

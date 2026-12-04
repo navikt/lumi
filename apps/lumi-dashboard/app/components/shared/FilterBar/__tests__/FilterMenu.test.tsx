@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
+import { getSurveyFeatures } from "~/config/surveyConfig";
 import { useChoiceFilter } from "~/hooks/useChoiceFilter";
 import { useRatingFilter } from "~/hooks/useRatingFilter";
 import type { SearchParams } from "~/hooks/useSearchParams";
@@ -225,7 +225,7 @@ const toggleRating = vi.fn();
 const removeRating = vi.fn();
 const setParams = vi.fn();
 
-const features = {
+const defaultFeatures = {
   showDeviceFilter: false,
   showTextFilter: false,
   showRatingFilter: false,
@@ -269,7 +269,10 @@ const stats = {
   ],
 };
 
-function renderFilterMenu(params: Partial<SearchParams> = {}) {
+function renderFilterMenu(
+  params: Partial<SearchParams> = {},
+  features = defaultFeatures,
+) {
   return render(
     <FilterMenu
       params={params as SearchParams}
@@ -320,6 +323,44 @@ describe("FilterMenu", () => {
     renderFilterMenu();
 
     expect(screen.queryByText("Svar-filtre")).not.toBeInTheDocument();
+  });
+
+  it("offers text search and low ratings across survey types", () => {
+    const features = getSurveyFeatures({
+      stats: {
+        surveyType: "taskPriority",
+        countWithText: 3,
+        averageRating: 0,
+      },
+      hasTags: false,
+    });
+    expect(features.showTextFilter).toBe(true);
+    renderFilterMenu({}, features);
+    expect(screen.getByText("Lav score")).toBeInTheDocument();
+    expect(screen.queryByText("Svar-filtre")).not.toBeInTheDocument();
+  });
+
+  it("offers tag search and keeps active filters when the selection has no text or ratings", () => {
+    const stats = {
+      surveyType: "rating",
+      countWithText: 0,
+      averageRating: null,
+    } as const;
+    const selection = { stats, hasTags: false };
+    expect(getSurveyFeatures(selection)).toMatchObject({
+      showTextFilter: false,
+      showRatingFilter: false,
+    });
+    expect(
+      getSurveyFeatures({ ...selection, hasTags: true }).showTextFilter,
+    ).toBe(true);
+    expect(
+      getSurveyFeatures({
+        ...selection,
+        query: "min tekst",
+        lowRating: "true",
+      }),
+    ).toMatchObject({ showTextFilter: true, showRatingFilter: true });
   });
 
   it("renders answer filters and active chart filters with the correct options", () => {
