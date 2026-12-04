@@ -344,8 +344,7 @@ internal fun applyCommonFilters(query: Query, criteria: FeedbackQuery, log: Logg
     criteria.query?.let { searchQuery ->
         val escaped = searchQuery.escapeLikePattern()
         val pattern = "%$escaped%"
-        val jsonText = Cast(FeedbackTable.feedbackJson, TextColumnType())
-        query.andWhere { ILikeOp(jsonText, pattern) or HasTagLikeOp(FeedbackTable.id, pattern) }
+        query.andWhere { AnswerTextLikeOp(FeedbackTable.feedbackJson, pattern) or HasTagLikeOp(FeedbackTable.id, pattern) }
     }
 
     // Segment filter (context.tags)
@@ -507,14 +506,17 @@ internal class HasTagLikeOp(
     }
 }
 
-/** PostgreSQL `expression ILIKE pattern`. The pattern must already be escaped for LIKE. */
-internal class ILikeOp(
-    private val expression: Expression<*>,
+/** Match each free-text answer separately. #>> '{}' extracts its unquoted text. */
+private class AnswerTextLikeOp(
+    private val feedbackJson: Column<*>,
     private val pattern: String
 ) : Op<Boolean>() {
     override fun toQueryBuilder(queryBuilder: QueryBuilder) {
-        queryBuilder.append(expression)
-        queryBuilder.append(" ILIKE ")
+        queryBuilder.append("EXISTS (SELECT 1 FROM jsonb_path_query(")
+        queryBuilder.append(feedbackJson)
+        queryBuilder.append("""::jsonb, '$.answers[*].value ? (@.type == "text").text') AS answer(value) """)
+        queryBuilder.append("WHERE (answer.value #>> '{}') ILIKE ")
         queryBuilder.registerArgument(VarCharColumnType(), pattern)
+        queryBuilder.append(")")
     }
 }
