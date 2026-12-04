@@ -135,7 +135,7 @@ async function failedAnswer(page: Page, status: number, message: string) {
   await page.goto(
     "/surveyverksted/00000000-0000-4000-8000-000000000000?team=team-esyfo",
   );
-  await expect(page.getByText("Utkastet kunne ikke åpnes.")).toBeVisible();
+  await expect(page.getByText("Utkastet finnes ikke lenger.")).toBeVisible();
   await page.unroute("**/_serverFn/**");
   if (!captured?.body.includes("Survey project not found")) {
     throw new Error("No failure to copy");
@@ -317,7 +317,7 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(inlineSurvey(page)).toBeVisible();
 });
 
-test("holds the preview in its own tab back after a conflict, also when the choice is undone", async ({
+test("blocks editing and preview after conflicting display choices", async ({
   page,
   context,
 }) => {
@@ -339,15 +339,11 @@ test("holds the preview in its own tab back after a conflict, also when the choi
   await other.close();
 
   // This tab's save meets the newer draft.
-  const conflict = page.getByText(/endret i en annen fane/);
+  const conflict = page.getByText(/Utkastet har blitt endret et annet sted/);
   await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
   await expect(conflict).toBeVisible();
-  // With the choice undone the editor shows what it last saved, but the
-  // server holds the other tab's draft, which the own tab would show.
-  await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-  await expect(inlineSurvey(preview(page))).toBeVisible();
-  await expect(conflict).toBeVisible();
-  await expectOwnTabHeldBack(page);
+  await expect(preview(page)).toHaveCount(0);
+  await expect(tryButton(page)).toHaveCount(0);
 });
 
 test("says so in its own tab, and holds sharing back, when another tab has saved the draft", async ({
@@ -386,22 +382,15 @@ test("says so in its own tab, and holds sharing back, when another tab has saved
     .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
   await expect(
-    page
-      .getByRole("dialog")
-      .getByText(
-        "Utkastet er endret et annet sted, for eksempel i en annen fane. Last siden på nytt før du deler.",
-      ),
-  ).toBeVisible();
+    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
+  ).toBeFocused();
   await expect(
-    page.getByRole("dialog").getByRole("button", { name: "Del versjon 1" }),
-  ).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByText(
-      "Utkastet er endret et annet sted, for eksempel i en annen fane. Last siden på nytt før du fortsetter.",
-    ),
+    page.getByText(/Utkastet har blitt endret et annet sted/),
   ).toBeVisible();
-  await expectOwnTabHeldBack(page);
+  await expect(page.getByRole("button", { name: "Del versjon 1" })).toHaveCount(
+    0,
+  );
+  await expect(tryButton(page)).toHaveCount(0);
 });
 
 test("does not say a draft is saved when the answer to a save was lost on the way", async ({
@@ -431,10 +420,10 @@ test("does not say a draft is saved when the answer to a save was lost on the wa
 
   // The editor sends the draft again, and the server says it has a newer one.
   await expect(
-    page.getByText(/Det kan ha blitt endret i en annen fane/),
+    page.getByText(/Utkastet har blitt endret et annet sted/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
-  await expectOwnTabHeldBack(page);
+  await expect(tryButton(page)).toHaveCount(0);
 });
 
 test("sends the draft again when the connection broke after the server saved it", async ({
@@ -470,10 +459,10 @@ test("sends the draft again when the connection broke after the server saved it"
 
   // The editor sends the draft again, and the server says it has a newer one.
   await expect(
-    page.getByText(/Det kan ha blitt endret i en annen fane/),
+    page.getByText(/Utkastet har blitt endret et annet sted/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
-  await expectOwnTabHeldBack(page);
+  await expect(tryButton(page)).toHaveCount(0);
 });
 
 test("does not send a draft again that the server refused to save", async ({
@@ -932,26 +921,18 @@ test("sends nothing after sharing met a newer draft, and opens what the server h
     .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
   await expect(
-    page.getByRole("dialog").getByText(/Utkastet er endret et annet sted/),
+    page.getByText(/Utkastet har blitt endret et annet sted/),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(preview(page)).toHaveCount(0);
 
-  // A change here is not sent: it would meet the same conflict.
   let saves = 0;
-  await page.route("**/_serverFn/**", async (route) => {
-    if (serverFunction(route.request().url()).startsWith(SAVE_DRAFT)) {
-      saves += 1;
-    }
-    await route.continue();
+  page.on("request", (request) => {
+    if (serverFunction(request.url()).startsWith(SAVE_DRAFT)) saves++;
   });
-  await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
-  await page.waitForTimeout(2000);
+  await page
+    .getByRole("link", { name: "Til Surveyverksted", exact: true })
+    .click();
   expect(saves).toBe(0);
-
-  // Back at what this tab holds, the author leaves and opens the draft
-  // again. The editor shows the draft from the other tab.
-  await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
-  await page.getByRole("button", { name: "Til Surveyverksted" }).click();
   await expect(page).toHaveURL(/\/surveyverksted\?team=/);
   await page
     .getByRole("link", { name: /Delt mot et nyere utkast/ })

@@ -46,6 +46,7 @@ import {
   type SurveyAuthoringRevisionDetail,
 } from "~/types/surveyAuthoring";
 import { isPublicDemoReadOnlyError } from "~/utils/publicDemo";
+import { draftBlockReason } from "~/utils/surveyAuthoringErrors";
 import {
   SURVEY_TEMPLATE_PLACEHOLDER_LABELS,
   SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE,
@@ -327,10 +328,7 @@ function SurveyWorkshopIndex() {
       } catch (error) {
         // A concurrent delete already reached the desired end state —
         // converge instead of offering an impossible retry.
-        const alreadyGone =
-          error instanceof Error &&
-          error.message.includes("Survey project not found");
-        if (!alreadyGone) throw error;
+        if (draftBlockReason(error) !== "deleted") throw error;
       }
     },
     onSuccess: async (_result, projectId) => {
