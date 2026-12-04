@@ -1,4 +1,4 @@
-import { Alert, Box, Button, HStack, Loader } from "@navikt/ds-react";
+import { Alert, Box, Button, HStack, Loader, VStack } from "@navikt/ds-react";
 import type {
   LumiSurveyAnswerValue,
   SurveyDocumentV1,
@@ -7,9 +7,10 @@ import type {
 } from "@navikt/lumi-survey";
 import { validateSurveyDocumentV1 } from "@navikt/lumi-survey";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
+import { DraftRecovery } from "~/components/surveyverksted/DraftRecovery";
 import {
   EditorTopbar,
   type SaveState,
@@ -38,6 +39,7 @@ import {
   saveSurveyAuthoringDraftServerFn,
 } from "~/server/actions";
 import {
+  type EditableDraft,
   isDraftAnswer,
   isRevisionAnswer,
   type SurveyAuthoringProject,
@@ -57,7 +59,7 @@ import {
   type PreviewViewport,
 } from "~/utils/liveVisibility";
 import {
-  isDraftConflictError,
+  draftBlockReason,
   isRetryable,
   PresentationNotSavedError,
   saveFailureOf,
@@ -106,13 +108,6 @@ import styles from "./surveyverksted-editor.module.css";
 const searchSchema = z.object({ team: z.string().min(1) });
 const UNCERTAIN_SAVE_NAVIGATION_PROMPT =
   "Lagringen kan ha blitt fullført. Endringer som ikke er lagret, kan gå tapt. Vil du forlate siden?";
-
-interface EditableDraft {
-  name: string;
-  surveyId: string;
-  document: SurveyDocumentV1;
-  presentation: SurveyPresentation;
-}
 
 /**
  * What the server holds when a save failed on the way: the request may have
@@ -178,7 +173,12 @@ function SurveyWorkshopEditorRoute() {
     refetchOnReconnect: false,
   });
 
-  if (projectQuery.isPending) {
+  // When opening an older cached draft, wait for the mount refetch before
+  // accepting edits. A late 404 must not replace a draft someone is typing in.
+  if (
+    projectQuery.isPending ||
+    (projectQuery.isFetching && !projectQuery.isFetchedAfterMount)
+  ) {
     return (
       <Box as="main" padding="space-32" className={styles.loading}>
         <Loader size="large" title="Åpner utkast" />
@@ -189,7 +189,16 @@ function SurveyWorkshopEditorRoute() {
   if (projectQuery.isError) {
     return (
       <Box as="main" padding="space-32" className="main-container">
-        <Alert variant="error">Utkastet kunne ikke åpnes.</Alert>
+        {draftBlockReason(projectQuery.error) === "deleted" ? (
+          <VStack gap="space-16" align="start">
+            <Alert variant="error">Utkastet finnes ikke lenger.</Alert>
+            <Link to="/surveyverksted" search={{ team }}>
+              Til Surveyverksted
+            </Link>
+          </VStack>
+        ) : (
+          <Alert variant="error">Utkastet kunne ikke åpnes.</Alert>
+        )}
       </Box>
     );
   }
@@ -269,7 +278,7 @@ function SurveyWorkshopEditor({
   );
 
   const saveAttemptsRef = useRef(0);
-  const uncertainSaveRef = useRef<Error | null>(null);
+  const stoppedSaveRef = useRef<Error | null>(null);
   const editorMountedRef = useRef(true);
   // The cached draft can differ from what the server holds: after a
   // conflict, or after a save the server may have stored without this editor
@@ -393,10 +402,9 @@ function SurveyWorkshopEditor({
           noteCacheMayBeStale();
           break;
         case "uncertain":
-          uncertainSaveRef.current = error as Error;
-          noteCacheMayBeStale();
-          break;
         case "conflict":
+        case "deleted":
+          stoppedSaveRef.current = error;
           noteCacheMayBeStale();
           break;
       }
@@ -406,16 +414,13 @@ function SurveyWorkshopEditor({
   const saveFailure = saveMutation.isError
     ? saveFailureOf(saveMutation.error)
     : null;
-  const saveConflict = saveFailure === "conflict";
   const saveUncertain = saveFailure === "uncertain";
   const saveStuck =
     saveFailure !== null &&
-    !saveConflict &&
     (!isRetryable(saveFailure) || saveAttemptsRef.current >= 3);
 
   const isDirtyRef = useRef(false);
   const savePendingRef = useRef(false);
-  const saveConflictRef = useRef(false);
   const draftVersionRef = useRef(draftVersion);
   const savedFingerprintRef = useRef(savedFingerprint);
 
@@ -433,7 +438,7 @@ function SurveyWorkshopEditor({
       // requests start only after a success or via the explicit retry.
       await activeSaveRef.current;
     }
-    if (uncertainSaveRef.current) throw uncertainSaveRef.current;
+    if (stoppedSaveRef.current) throw stoppedSaveRef.current;
     const draft = draftRef.current;
     const fingerprint = fingerprintOf(draft);
     if (fingerprint === savedFingerprintRef.current) return;
@@ -501,32 +506,30 @@ function SurveyWorkshopEditor({
 
   useBlocker({
     shouldBlockFn: async () => {
-      if (uncertainSaveRef.current) {
+      if (saveFailureOf(stoppedSaveRef.current) === "uncertain") {
         return !window.confirm(UNCERTAIN_SAVE_NAVIGATION_PROMPT);
       }
       if (!isDirtyRef.current && !savePendingRef.current) return false;
-      if (saveConflictRef.current) {
-        return !window.confirm(
-          "Endringene kan ikke lagres på grunn av en konflikt. Forlate uten å lagre?",
-        );
-      }
       try {
         await flushPendingSave();
         return false;
       } catch (error) {
-        return !window.confirm(
-          isDraftConflictError(error)
+        const failure = saveFailureOf(error);
+        const message =
+          failure === "conflict"
             ? "Endringene kan ikke lagres på grunn av en konflikt. Forlate uten å lagre?"
-            : saveFailureOf(error) === "uncertain"
-              ? UNCERTAIN_SAVE_NAVIGATION_PROMPT
-              : "Fikk ikke lagret endringene. Forlate likevel?",
-        );
+            : failure === "deleted"
+              ? "Utkastet er slettet. Vil du forlate siden uten å lagre endringene?"
+              : failure === "uncertain"
+                ? UNCERTAIN_SAVE_NAVIGATION_PROMPT
+                : "Fikk ikke lagret endringene. Forlate likevel?";
+        return !window.confirm(message);
       }
     },
     enableBeforeUnload: () =>
       isDirtyRef.current ||
       savePendingRef.current ||
-      Boolean(uncertainSaveRef.current),
+      saveFailureOf(stoppedSaveRef.current) === "uncertain",
   });
 
   useEffect(() => {
@@ -534,13 +537,11 @@ function SurveyWorkshopEditor({
       ? saveFailureOf(saveMutation.error)
       : null;
     // Back at what the server holds, nothing is left to save, and a change
-    // that could not be saved is gone. A conflict and an uncertain save stay
-    // until the page is loaded again.
+    // that could not be saved is gone. Terminal failures stay until reload.
     if (
       fingerprint === savedFingerprint &&
       failure &&
-      failure !== "conflict" &&
-      failure !== "uncertain"
+      !stoppedSaveRef.current
     ) {
       saveAttemptsRef.current = 0;
       saveMutation.reset();
@@ -551,8 +552,7 @@ function SurveyWorkshopEditor({
       fingerprint === savedFingerprint ||
       !hasRequiredMetadata ||
       saveMutation.isPending ||
-      uncertainSaveRef.current ||
-      saveConflictRef.current
+      stoppedSaveRef.current
     ) {
       return;
     }
@@ -725,7 +725,10 @@ function SurveyWorkshopEditor({
       return revision;
     },
     onError: (error) => {
-      if (isDraftConflictError(error)) noteCacheMayBeStale();
+      if (draftBlockReason(error)) {
+        stoppedSaveRef.current = error;
+        noteCacheMayBeStale();
+      }
       // The version may have been shared before the answer failed.
       void queryClient.invalidateQueries({
         queryKey: ["survey-authoring-revisions", project.team, project.id],
@@ -767,13 +770,6 @@ function SurveyWorkshopEditor({
       });
     },
   });
-
-  // Sharing meets a conflict too when the draft was saved somewhere else,
-  // for example in another tab. The draft here is then not the one the
-  // server holds, also when nothing here is unsaved.
-  const shareConflict =
-    revisionMutation.isError && isDraftConflictError(revisionMutation.error);
-  const draftConflict = saveConflict || shareConflict;
 
   const handleStageAnswers = useCallback(
     (answers: Record<string, LumiSurveyAnswerValue>) =>
@@ -1175,13 +1171,12 @@ function SurveyWorkshopEditor({
   selectedPageRef.current = selectedPage.id;
   isDirtyRef.current = isDirty;
   savePendingRef.current = saveMutation.isPending;
-  saveConflictRef.current = draftConflict;
   draftVersionRef.current = draftVersion;
   savedFingerprintRef.current = savedFingerprint;
 
   const saveState: SaveState = saveUncertain
     ? "uncertain"
-    : draftConflict || saveStuck
+    : saveStuck
       ? "error"
       : !hasRequiredMetadata
         ? "missing"
@@ -1189,10 +1184,7 @@ function SurveyWorkshopEditor({
           ? "saving"
           : "saved";
 
-  // After a conflict the server holds another draft than the one shown here,
-  // also when the author has undone the change that met the conflict.
-  const previewReady =
-    !isDirty && !saveMutation.isPending && !saveUncertain && !draftConflict;
+  const previewReady = !isDirty && !saveMutation.isPending && !saveUncertain;
   const previewHref = previewReady
     ? `/survey-preview?team=${encodeURIComponent(project.team)}&projectId=${encodeURIComponent(project.id)}&version=${draftVersion}`
     : null;
@@ -1219,19 +1211,17 @@ function SurveyWorkshopEditor({
     return { byQuestion, surveyLevel };
   }, [handoffIssues]);
 
-  const shareStatus: ShareStatus = draftConflict
-    ? "conflict"
-    : saveUncertain
-      ? "save-uncertain"
-      : saveStuck
-        ? "save-error"
-        : !hasRequiredMetadata
-          ? "missing"
-          : validationError || handoffIssues.length > 0
-            ? "invalid"
-            : isDirty || saveMutation.isPending
-              ? "saving"
-              : "ready";
+  const shareStatus: ShareStatus = saveUncertain
+    ? "save-uncertain"
+    : saveStuck
+      ? "save-error"
+      : !hasRequiredMetadata
+        ? "missing"
+        : validationError || handoffIssues.length > 0
+          ? "invalid"
+          : isDirty || saveMutation.isPending
+            ? "saving"
+            : "ready";
 
   const shareIssue = useMemo(() => {
     if (validationError) {
@@ -1285,6 +1275,20 @@ function SurveyWorkshopEditor({
     [pages.length, totalQuestions],
   );
 
+  const blocked =
+    draftBlockReason(saveMutation.error) ??
+    draftBlockReason(revisionMutation.error);
+  if (blocked) {
+    return (
+      <DraftRecovery
+        reason={blocked}
+        team={project.team}
+        draft={draft}
+        presentationKnown={presentationKnown}
+      />
+    );
+  }
+
   return (
     <main className={styles.editorShell}>
       <EditorTopbar
@@ -1301,17 +1305,7 @@ function SurveyWorkshopEditor({
         onOpenShare={() => setShareOpen(true)}
       />
 
-      {saveConflict ? (
-        <Alert variant="error" className={styles.saveAlert}>
-          Utkastet ble ikke lagret. Det kan ha blitt endret i en annen fane.
-          Last siden på nytt før du fortsetter.
-        </Alert>
-      ) : shareConflict ? (
-        <Alert variant="error" className={styles.saveAlert}>
-          Utkastet er endret et annet sted, for eksempel i en annen fane. Last
-          siden på nytt før du fortsetter.
-        </Alert>
-      ) : saveStuck ? (
+      {saveStuck ? (
         <Alert variant="warning" className={styles.saveAlert}>
           {saveUncertain ? (
             saveMutation.error instanceof Error ? (
@@ -1500,8 +1494,7 @@ function SurveyWorkshopEditor({
         team={project.team}
         freezing={revisionMutation.isPending}
         freezeError={
-          // A conflict is told by the status above.
-          revisionMutation.isError && !shareConflict
+          revisionMutation.isError
             ? revisionMutation.error instanceof Error
               ? revisionMutation.error.message
               : "Versjonen kunne ikke deles."

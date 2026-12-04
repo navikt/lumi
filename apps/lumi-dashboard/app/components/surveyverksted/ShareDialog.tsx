@@ -19,7 +19,6 @@ export type ShareStatus =
   | "ready"
   | "saving"
   | "invalid"
-  | "conflict"
   | "missing"
   | "save-uncertain"
   | "save-error";
@@ -86,12 +85,7 @@ export function ShareDialog({
     >
       <Modal.Body>
         <VStack gap="space-20">
-          {status === "conflict" ? (
-            <Alert variant="error">
-              Utkastet er endret et annet sted, for eksempel i en annen fane.
-              Last siden på nytt før du deler.
-            </Alert>
-          ) : status === "save-uncertain" ? (
+          {status === "save-uncertain" ? (
             <Alert variant="warning">
               {saveErrorMessage ?? LUMI_API_WRITE_TIMEOUT_MESSAGE}
             </Alert>

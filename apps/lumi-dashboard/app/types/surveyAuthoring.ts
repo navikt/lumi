@@ -81,6 +81,11 @@ export interface SurveyAuthoringProject {
   updatedAt: string;
 }
 
+export type EditableDraft = Pick<
+  SurveyAuthoringProject,
+  "name" | "surveyId" | "document" | "presentation"
+>;
+
 /**
  * The newest frozen revision of a project, carried on the list so the
  * overview can open a shared survey on its stable version and tell whether
