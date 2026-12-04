@@ -35,6 +35,7 @@ import {
   fetchSurveyAuthoringRevisionsServerFn,
 } from "~/server/actions";
 import {
+  type InlineButtonVariant,
   type SurveyAuthoringRevisionDetail,
   withPresentation,
 } from "~/types/surveyAuthoring";
@@ -48,7 +49,12 @@ import {
 } from "~/utils/surveyRevision";
 import styles from "./surveyverksted-revision.module.css";
 
-const searchSchema = z.object({ team: z.string().min(1) });
+const searchSchema = z.object({
+  team: z.string().min(1),
+  // The button of a survey at the content, when it is not the secondary one.
+  // It is in the address, so a copied link shows the same preview and example.
+  button: z.enum(["primary"]).optional().catch(undefined),
+});
 
 export const Route = createFileRoute("/surveyverksted/revisions/$revisionId")({
   validateSearch: searchSchema,
@@ -57,7 +63,7 @@ export const Route = createFileRoute("/surveyverksted/revisions/$revisionId")({
 
 function SurveyRevisionRoute() {
   const { revisionId } = Route.useParams();
-  const { team } = Route.useSearch();
+  const { team, button } = Route.useSearch();
   const revisionQuery = useQuery({
     queryKey: ["survey-authoring-revision", team, revisionId],
     // A server from before the display choice existed can answer while a
@@ -91,15 +97,23 @@ function SurveyRevisionRoute() {
     );
   }
 
-  return <SurveyRevision detail={revisionQuery.data} team={team} />;
+  return (
+    <SurveyRevision
+      detail={revisionQuery.data}
+      team={team}
+      buttonVariant={button ?? "secondary"}
+    />
+  );
 }
 
 function SurveyRevision({
   detail,
   team,
+  buttonVariant,
 }: {
   detail: SurveyAuthoringRevisionDetail;
   team: string;
+  buttonVariant: InlineButtonVariant;
 }) {
   const { revision, previousRevision } = detail;
   const navigate = Route.useNavigate();
@@ -111,6 +125,23 @@ function SurveyRevision({
   }).href;
   const [restartNonce, setRestartNonce] = useState(0);
   const [revisionUrl, setRevisionUrl] = useState("");
+  // Only a survey at the content has the choice, and only the primary button
+  // is written in the address.
+  const button =
+    revision.presentation.mode === "inline" && buttonVariant === "primary"
+      ? "primary"
+      : undefined;
+  const changeButtonVariant = (variant: InlineButtonVariant) => {
+    navigate({
+      to: ".",
+      search: (previous) => ({
+        ...previous,
+        button: variant === "primary" ? "primary" : undefined,
+      }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
   // Every shared version of this survey, for moving between them here
   // instead of via the editor's share dialog.
   const revisionsQuery = useQuery({
@@ -127,10 +158,10 @@ function SurveyRevision({
     const path = router.buildLocation({
       to: "/surveyverksted/revisions/$revisionId",
       params: { revisionId: revision.id },
-      search: { team },
+      search: { team, button },
     }).href;
     setRevisionUrl(new URL(path, window.location.origin).href);
-  }, [revision.id, router, team]);
+  }, [revision.id, router, team, button]);
 
   const validation = useMemo(() => {
     try {
@@ -158,8 +189,9 @@ function SurveyRevision({
       serializeSurveyEmbedExample({
         surveyId: revision.surveyId,
         presentation: revision.presentation,
+        buttonVariant: button,
       }),
-    [revision.presentation, revision.surveyId],
+    [revision.presentation, revision.surveyId, button],
   );
   const diff = useMemo(
     () => describeRevisionChanges(revision, previousRevision),
@@ -304,6 +336,8 @@ function SurveyRevision({
                   presentation={revision.presentation}
                   inlineWidth={inlineWidth}
                   onInlineWidthChange={setInlineWidth}
+                  buttonVariant={button ?? "secondary"}
+                  onButtonVariantChange={changeButtonVariant}
                 />
                 <StageSurface
                   document={validation.document}
@@ -313,6 +347,7 @@ function SurveyRevision({
                   nonce={restartNonce}
                   presentation={revision.presentation}
                   inlineWidth={inlineWidth}
+                  inlineButtonVariant={button}
                   successTitle="Du har fullført forhåndsvisningen"
                   successBody="Dette var bare en forhåndsvisning. Ingen svar ble sendt inn."
                 />
@@ -448,8 +483,9 @@ function SurveyRevision({
                     </Heading>
                     <BodyShort size="small" textColor="subtle">
                       Et eksempel med <code>{embedComponent.component}</code>,
-                      som passer visningen som er valgt. Utvikleren bestemmer
-                      selv hvor komponenten står, og hvor svarene sendes.
+                      som passer visningen{isInline ? " og knappen" : ""} som er
+                      valgt. Utvikleren bestemmer selv hvor komponenten står, og
+                      hvor svarene sendes.
                     </BodyShort>
                   </div>
                   <CopyButton
@@ -565,7 +601,7 @@ function SurveyRevision({
                       <Link
                         to="/surveyverksted/revisions/$revisionId"
                         params={{ revisionId: candidate.id }}
-                        search={{ team }}
+                        search={{ team, button }}
                       >
                         Versjon {candidate.revisionNumber}
                       </Link>{" "}

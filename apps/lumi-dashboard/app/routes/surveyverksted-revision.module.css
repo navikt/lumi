@@ -124,8 +124,10 @@
   font-size: 1.75rem;
 }
 
+/* A minimum, so the preview keeps its height when the choices above it take
+   more room. */
 .stageWrap {
-  height: clamp(32rem, 72vh, 44rem);
+  min-height: clamp(32rem, 72vh, 44rem);
   display: flex;
   flex-direction: column;
   gap: var(--ax-space-12);
@@ -372,7 +374,7 @@
   }
 
   .stageWrap {
-    height: 28rem;
+    min-height: 28rem;
   }
 }
 

@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FLOATING_PANEL_PRESENTATION,
+  type InlineButtonVariant,
   type SurveyPresentation,
 } from "~/types/surveyAuthoring";
 import type { PreviewViewport } from "~/utils/liveVisibility";
@@ -75,6 +76,11 @@ export interface StageSurfaceProps {
   /** The width of the page when the survey stands at the content. */
   inlineWidth?: InlinePreviewWidth;
   /**
+   * The button of a survey at the content. The secondary one, as in the
+   * widget, when left out.
+   */
+  inlineButtonVariant?: InlineButtonVariant;
+  /**
    * Reports the stage's current answer state on every answer, and an empty
    * map whenever the dock remounts (document edit, page switch, restart).
    */
@@ -114,6 +120,7 @@ export const StageSurface = memo(function StageSurface({
   successBody,
   presentation = FLOATING_PANEL_PRESENTATION,
   inlineWidth = "full",
+  inlineButtonVariant,
   onAnswersChange,
   onStepChange,
   onViewportChange,
@@ -236,6 +243,10 @@ export const StageSurface = memo(function StageSurface({
   const success = document.success?.title.trim()
     ? undefined
     : { title: successTitle, body: successBody };
+  const inlineStyle = useMemo(
+    () => ({ buttonVariant: inlineButtonVariant }),
+    [inlineButtonVariant],
+  );
 
   if (presentation.mode === "inline") {
     return (
@@ -287,6 +298,7 @@ export const StageSurface = memo(function StageSurface({
                   }}
                   events={dockEvents}
                   success={success}
+                  style={inlineStyle}
                 />
               </div>
             </div>

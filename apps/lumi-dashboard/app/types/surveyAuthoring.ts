@@ -15,6 +15,13 @@ export interface SurveyPresentation {
   mode: SurveyDisplayMode;
 }
 
+/**
+ * The button that takes a survey at the content forward. The secondary one
+ * leaves the primary button to the page around the survey. The choice is
+ * made in the app's code and is not stored with the draft or a version.
+ */
+export type InlineButtonVariant = "secondary" | "primary";
+
 /** What every survey was before the choice existed. */
 export const FLOATING_PANEL_PRESENTATION: SurveyPresentation = {
   mode: "dock",
