@@ -35,7 +35,7 @@ Velg **Visning** i forhåndsvisningen. Nye utkast starter med **Flytende panel**
 | **Flytende panel** | Et panel nederst i vinduet. Med standardinnstillingene starter det minimert som **Gi tilbakemelding** når widgeten mangler [samtykke til lagring](/guider/lagring#uten-samtykke). |
 | **Ved innholdet** | Surveyen står på siden der utvikleren setter den inn, for eksempel under en resultatliste. Kvitteringen vises på samme sted. |
 
-Med **Ved innholdet** kan dere prøve surveyen i full bredde og mobilbredde.
+Med **Ved innholdet** kan dere prøve surveyen i full bredde og mobilbredde. Knappene i surveyen er sekundærknapper. Hvis siden i appen ikke har en primærknapp fra før, kan dere velge **Primær** under **Knapp i surveyen** på versjonssiden.
 
 ## Sjekk surveyen før dere deler
 
@@ -57,7 +57,7 @@ Den delte versjonen beholder innholdet sitt når dere fortsetter å redigere utk
 Fra versjonssiden kan dere:
 
 - velge **Kopier TypeScript** for å hente surveyen til appen
-- velge **Kopier eksempelet** under **Slik viser appen surveyen** for å hente koden for valgt visning
+- velge **Kopier eksempelet** under **Slik viser appen surveyen** for å hente koden for valgt visning og knapp
 - velge **Kopier lenke og sammendrag** for å lime inn lenken i en oppgave eller pull request
 - se under **Hva er endret?** hva som er endret fra forrige delte versjon, også visningen
 - prøve surveyen i den ekte widgeten uten å sende inn data

@@ -115,6 +115,12 @@ En egen kolonne er valgt framfor et metadataobjekt i `draft`-kolonnen fordi
 `draft` er selve `SurveyDocumentV1`, og fordi databasen da kan avvise ukjente
 verdier.
 
+Knappevarianten for en survey ved innholdet lagres ikke (lagt til 2026-12-04).
+`LumiSurveyInline` har sekundærknapp som standard. Den som vil ha primærknapp,
+velger det på versjonssiden. Valget ligger i adressen, så lenken til versjonen
+og eksempelet for appen viser det samme. Utkastet og revisjonen er uendret, og
+editoren viser alltid standarden.
+
 ## Konsekvenser
 
 ### Positivt

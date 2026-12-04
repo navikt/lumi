@@ -55,6 +55,10 @@ Alle feltene står i [`style` i props-referansen](/referanse/props-referanse#sty
 
 Sett bredden på elementet rundt surveyen. Med [`style` på `LumiSurveyInline`](/referanse/props-referanse#inline-style) kan dere velge bakgrunnsfarge, kantfarge og egne CSS-klasser.
 
+Står surveyen mellom andre Aksel-komponenter, kan en annen bakgrunn vise hvor den begynner og slutter. Se [Skill surveyen fra innholdet rundt](/guider/inline-survey#bakgrunn).
+
+Knappene i surveyen er sekundærknapper. Med `buttonVariant: "primary"` får surveyen primærknappen, se [Knappene](/guider/inline-survey#knapper).
+
 ## Aksel-kompatibilitet
 
 Widgeten bruker Aksel-komponenter og -tokens og følger derfor Aksel automatisk: Fonter og tekststørrelser kommer fra `@navikt/ds-css`, avstander fra `space-*`-tokenene og farger fra tokens som `neutral-soft` og `neutral-subtle`.
