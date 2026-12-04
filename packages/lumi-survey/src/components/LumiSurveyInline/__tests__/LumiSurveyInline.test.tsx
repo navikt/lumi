@@ -420,49 +420,64 @@ describe("LumiSurveyInline", () => {
       });
     });
 
-    it("asks for one answer when every page is optional", async () => {
-      const user = userEvent.setup();
-      const { submit } = renderInline({
-        survey: {
-          authoringSchemaVersion: 1,
-          pages: [
-            {
-              id: "besok",
-              questions: [
-                { id: "oppgave", type: "text", prompt: "Hvorfor kom du hit?" },
-              ],
-            },
-            {
-              id: "mer",
-              questions: [
+    it.each([
+      ["dock", LumiSurveyDock],
+      ["inline", LumiSurveyInline],
+    ] as const)(
+      "%s asks for one answer when every page is optional",
+      async (_placement, Survey) => {
+        const user = userEvent.setup();
+        const { transport, submit } = createTransport();
+        render(
+          <Survey
+            surveyId={SURVEY_ID}
+            transport={transport}
+            survey={{
+              authoringSchemaVersion: 1,
+              pages: [
                 {
-                  id: "kommentar",
-                  type: "text",
-                  prompt: "Har du en kommentar?",
+                  id: "besok",
+                  questions: [
+                    {
+                      id: "oppgave",
+                      type: "text",
+                      prompt: "Hvorfor kom du hit?",
+                    },
+                  ],
+                },
+                {
+                  id: "mer",
+                  questions: [
+                    {
+                      id: "kommentar",
+                      type: "text",
+                      prompt: "Har du en kommentar?",
+                    },
+                  ],
                 },
               ],
-            },
-          ],
-        },
-      });
+            }}
+          />,
+        );
 
-      await user.click(screen.getByRole("button", { name: "Neste" }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
-      expect(submit).not.toHaveBeenCalled();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Svar på minst ett spørsmål før du sender inn.",
-      );
+        await user.click(await screen.findByRole("button", { name: "Neste" }));
+        await user.click(screen.getByRole("button", { name: "Send" }));
+        expect(submit).not.toHaveBeenCalled();
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "Svar på minst ett spørsmål før du sender inn.",
+        );
 
-      await user.click(screen.getByRole("button", { name: "Tilbake" }));
-      await user.type(screen.getByRole("textbox"), "For å søke");
-      await user.click(screen.getByRole("button", { name: "Neste" }));
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Send" }));
-      expect(submit).toHaveBeenCalledTimes(1);
-      expect(submit.mock.calls[0][0].answers).toEqual({
-        oppgave: "For å søke",
-      });
-    });
+        await user.click(screen.getByRole("button", { name: "Tilbake" }));
+        await user.type(screen.getByRole("textbox"), "For å søke");
+        await user.click(screen.getByRole("button", { name: "Neste" }));
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Send" }));
+        expect(submit).toHaveBeenCalledTimes(1);
+        expect(submit.mock.calls[0][0].transportPayload.answers).toMatchObject([
+          { fieldId: "oppgave", value: { type: "text", text: "For å søke" } },
+        ]);
+      },
+    );
 
     it("sends the same payload as the dock for the same answers", async () => {
       const user = userEvent.setup();
