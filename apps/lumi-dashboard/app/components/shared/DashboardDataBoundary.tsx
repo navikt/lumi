@@ -1,5 +1,5 @@
 import { Loader } from "@navikt/ds-react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Header } from "~/components/shared/Header";
 import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { useSearchParams } from "~/hooks/useSearchParams";
@@ -11,7 +11,6 @@ export function DashboardDataBoundary({ children }: { children: ReactNode }) {
   const { data, isPending, isStale, isFetching, isFetchedAfterMount } =
     useFilterBootstrap();
   // An old cached selection may have been archived while the page was closed.
-  // Once mounted, ordinary polling keeps the current view on screen.
   const waitingForSelection =
     Boolean(params.app || params.surveyId) &&
     (isPending || (isStale && isFetching && !isFetchedAfterMount));
@@ -27,12 +26,21 @@ export function DashboardDataBoundary({ children }: { children: ReactNode }) {
     if (correction) void setParams(correction, { keepHash: true });
   }, [correction, setParams]);
 
+  // The loader stands in for the page until the page has been shown for this
+  // address. When polling or a retry changes the filters after that, the
+  // correction is written while the page stays mounted. An open dialog, the
+  // expanded rows and a running export are kept.
+  const address = JSON.stringify(params);
+  const settled = !waitingForSelection && !correction;
+  const [shownAddress, setShownAddress] = useState<string>();
+  if (settled && shownAddress !== address) setShownAddress(address);
+
   // For a link without an app or survey, the route already chose the period.
   // If bootstrap fails, the same route defaults bound the automatic period.
   return (
     <>
       <Header />
-      {waitingForSelection || correction ? (
+      {!settled && shownAddress !== address ? (
         <main className="main-container">
           <Loader title="Henter filtre" />
         </main>

@@ -13,7 +13,12 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ComponentType, createElement, StrictMode } from "react";
+import {
+  type ComponentType,
+  createElement,
+  StrictMode,
+  useEffect,
+} from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardDataBoundary } from "~/components/shared/DashboardDataBoundary";
@@ -218,6 +223,59 @@ describe("FilterBar team in the address", () => {
     });
     await waitFor(() => expect(fetchStatsServerFn).toHaveBeenCalledTimes(2));
     expect(mockFetchBootstrap).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the page mounted when a new answer moves the survey period", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const mounted = vi.fn();
+    // biome-ignore lint/correctness/noComponentHookFactories: Created once per test, outside React rendering, to isolate its state.
+    function Page() {
+      useEffect(() => {
+        mounted();
+      }, []);
+      return createElement("p", null, "Sidens data");
+    }
+
+    const { router } = await renderFilterBarAt(
+      "/feedback?team=team-a&surveyId=s1",
+      { client, page: Page },
+    );
+    expect(await screen.findByText("Sidens data")).toBeInTheDocument();
+    expect(router.state.location.search).toMatchObject({
+      toDate: "2024-02-18",
+    });
+
+    // What the next poll returns: the survey got an answer a day later.
+    mockFetchBootstrap.mockImplementation((async (input: {
+      data: { team?: string };
+    }) => {
+      const bootstrap = await bootstrapFor(input);
+      return {
+        ...bootstrap,
+        surveyMeta: {
+          ...bootstrap.surveyMeta,
+          s1: {
+            ...bootstrap.surveyMeta.s1,
+            lastSubmissionAt: "2024-02-19T12:00:00Z",
+          },
+        },
+      };
+    }) as never);
+    await client.invalidateQueries({
+      queryKey: filterBootstrapQueryKey("team-a"),
+    });
+
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        toDate: "2024-02-19",
+      }),
+    );
+    // An open dialog or a running export on the page would be lost in a
+    // remount.
+    expect(screen.getByText("Sidens data")).toBeInTheDocument();
+    expect(mounted).toHaveBeenCalledOnce();
   });
 
   it("explains a team without access and links to the default team", async () => {
@@ -458,6 +516,47 @@ describe("FilterBar access errors", () => {
     expect(
       screen.getByRole("button", { name: "Prøv igjen" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the page mounted while the viewer fetches the filters again", async () => {
+    const user = userEvent.setup();
+    const mounted = vi.fn();
+    // biome-ignore lint/correctness/noComponentHookFactories: Created once per test, outside React rendering, to isolate its state.
+    function Page() {
+      useEffect(() => {
+        mounted();
+      }, []);
+      return createElement("p", null, "Sidens data");
+    }
+    mockFetchBootstrap.mockRejectedValue(
+      new ApiErrorException({
+        status: 503,
+        type: ErrorType.DATABASE_UNAVAILABLE,
+        message: "Databasen svarer ikke akkurat nå",
+        timestamp: "2026-10-20T08:00:00Z",
+      }),
+    );
+
+    const { router } = await renderFilterBarAt(
+      "/feedback?team=team-a&surveyId=s1",
+      { page: Page },
+    );
+    expect(
+      await screen.findByText("Kunne ikke hente filtre"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sidens data")).toBeInTheDocument();
+
+    mockFetchBootstrap.mockImplementation(bootstrapFor as never);
+    await user.click(screen.getByRole("button", { name: "Prøv igjen" }));
+
+    // The filters arrive and move the period to the survey's answers.
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        toDate: "2024-02-18",
+      }),
+    );
+    expect(screen.getByText("Sidens data")).toBeInTheDocument();
+    expect(mounted).toHaveBeenCalledOnce();
   });
 
   it("retries the page's own failed queries in the same click after a 503", async () => {
