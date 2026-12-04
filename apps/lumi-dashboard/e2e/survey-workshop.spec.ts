@@ -905,12 +905,17 @@ test("a flush inherits a failed save instead of repeating it", async ({
   expect(dialogs[0]).toContain("konflikt");
   expect(saveCount).toBe(1);
   await expect(page).toHaveURL(/\/surveyverksted\/[0-9a-f-]+/);
-  await expect(
-    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
-  ).toBeFocused();
+  const stopped = page.getByRole("heading", {
+    name: "Redigeringen er stoppet",
+  });
+  await expect(stopped).toBeFocused();
+  // A screen reader reads the reason together with the focused heading.
+  await expect(stopped).toHaveAccessibleDescription(
+    /En nyere versjon av utkastet er lagret/,
+  );
   await expect(draftField(page)).toHaveCount(0);
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "Last ned mitt utkast" }).click();
@@ -1135,7 +1140,7 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   });
   await draftField(page).fill("Utdatert versjon");
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   expect(serializedConflict).toContain(conflictMessage);
   await page.unroute("**/*");

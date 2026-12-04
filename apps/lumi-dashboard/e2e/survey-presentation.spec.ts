@@ -296,7 +296,7 @@ test("blocks editing and preview after conflicting display choices", async ({
   await other.close();
 
   // This tab's save meets the newer draft.
-  const conflict = page.getByText(/Utkastet har blitt endret et annet sted/);
+  const conflict = page.getByText(/En nyere versjon av utkastet er lagret/);
   await preview(page).getByRole("radio", { name: "Flytende panel" }).click();
   await expect(conflict).toBeVisible();
   await expect(preview(page)).toHaveCount(0);
@@ -346,7 +346,7 @@ test("says so in its own tab, and holds sharing back, when another tab has saved
     page.getByRole("heading", { name: "Redigeringen er stoppet" }),
   ).toBeFocused();
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Del versjon 1" })).toHaveCount(
     0,
@@ -383,7 +383,7 @@ test("does not say a draft is saved when the answer to a save was lost on the wa
 
   // The editor sends the draft again, and the server says it has a newer one.
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
   await expect(
@@ -424,7 +424,7 @@ test("sends the draft again when the connection broke after the server saved it"
 
   // The editor sends the draft again, and the server says it has a newer one.
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
   await expect(
@@ -892,7 +892,7 @@ test("sends nothing after sharing met a newer draft, and opens what the server h
     .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
   await expect(
-    page.getByText(/Utkastet har blitt endret et annet sted/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   await expect(preview(page)).toHaveCount(0);
 
@@ -912,7 +912,9 @@ test("sends nothing after sharing met a newer draft, and opens what the server h
   await expect(
     preview(page).getByRole("radio", { name: "Ved innholdet" }),
   ).toBeChecked();
-  await expect(page.getByText(/endret et annet sted/)).toHaveCount(0);
+  await expect(
+    page.getByText(/En nyere versjon av utkastet er lagret/),
+  ).toHaveCount(0);
   await saved(page);
 });
 
