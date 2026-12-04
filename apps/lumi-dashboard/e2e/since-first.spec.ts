@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { serverFunction } from "./serverFunction";
 
 const SINCE_FIRST = "dateMode=relative&periodPreset=sinceFirst";
 // The mock's rating survey with answers from 10 to 18 February 2024.
@@ -40,16 +41,6 @@ function daysInPeriod(from: string, to: string) {
 function daysPattern(days: number) {
   const formatted = days.toLocaleString("no-NO").replace(/\s/g, "\\s");
   return new RegExp(`^${formatted}d$`);
-}
-
-/** The server function a request calls, read from its id. */
-function serverFunction(url: string) {
-  const id = new URL(url).pathname.split("/_serverFn/")[1] ?? "";
-  try {
-    return String(JSON.parse(Buffer.from(id, "base64url").toString()).export);
-  } catch {
-    return "";
-  }
 }
 
 async function expectSearchParams(
