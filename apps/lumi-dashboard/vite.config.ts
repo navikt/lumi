@@ -12,7 +12,7 @@ const serverOnlyModules = [
   "@navikt/pino-logger",
   "pino",
   "@prometheus-io/client",
-  "exceljs",
+  "write-excel-file",
 ];
 export default defineConfig(({ command, mode }) => {
   const isProductionBuild = command === "build" && mode === "production";
