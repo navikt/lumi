@@ -5,18 +5,23 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { DashboardEnvironment } from "~/config/environments";
 import { Header } from "..";
 
 vi.mock("~/components/shared/ThemeToggle", () => ({
   ThemeToggle: () => null,
 }));
 
-async function renderHeaderAt(url: string) {
-  const rootRoute = createRootRoute({ component: Header });
+async function renderHeaderAt(url: string, environment?: DashboardEnvironment) {
+  const rootRoute = createRootRoute({
+    component: Header,
+    ...(environment ? { loader: () => ({ environment }) } : {}),
+  });
   const childRoutes = [
     "/",
     "/feedback",
@@ -104,5 +109,39 @@ describe("Header", () => {
       pathname: "/surveyverksted",
       search: {},
     });
+  });
+
+  it("names the environment the root loader fetched", async () => {
+    await renderHeaderAt("/feedback?team=team-b", "dev");
+
+    const header = screen.getByRole("banner");
+    const switcher = within(header).getByRole("navigation", { name: "Miljø" });
+    await userEvent.click(
+      within(switcher).getByRole("button", { name: "Dev" }),
+    );
+
+    expect(screen.getByRole("menuitem", { name: "Prod" })).toHaveAttribute(
+      "href",
+      "https://lumi-dashboard.ansatt.nav.no/",
+    );
+    expect(header.querySelector("[data-environment-stripe]")).not.toBeNull();
+  });
+
+  it("keeps prod free of the stripe", async () => {
+    await renderHeaderAt("/", "prod");
+
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("button", { name: "Prod" }),
+    ).toBeInTheDocument();
+    expect(header.querySelector("[data-environment-stripe]")).toBeNull();
+  });
+
+  it("shows no environment when the root has none", async () => {
+    await renderHeaderAt("/");
+
+    expect(
+      screen.queryByRole("navigation", { name: "Miljø" }),
+    ).not.toBeInTheDocument();
   });
 });

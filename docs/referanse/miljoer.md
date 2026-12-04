@@ -16,6 +16,8 @@ Demo-miljøet er åpent for alle og viser testdata. Det lagrer ingen endringer. 
 
 Dev og prod har hver sin Lumi API og database. Svar og surveydefinisjoner fra dev vises ikke i prod, og omvendt.
 
+Knappen ved logoen i dashboardet viser hvilket miljø dere er i. Menyen under knappen har lenker til forsiden i de to andre miljøene. Dev og demo har i tillegg en fargestripe øverst på siden. Er vinduet smalere enn 1024 piksler, vises bare fargestripen.
+
 ## Widget
 
 | Ressurs | URL |

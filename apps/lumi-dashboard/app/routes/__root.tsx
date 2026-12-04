@@ -18,6 +18,7 @@ import { THEME_INIT_SCRIPT } from "~/config/themeInit";
 import { ThemeProvider } from "~/context/ThemeContext";
 import { BrowserRouteTracker } from "~/observability/BrowserRouteTracker";
 import { fetchBrowserObservabilityMetaServerFn } from "~/server/browserObservabilityConfig";
+import { fetchDashboardEnvironmentServerFn } from "~/server/dashboardEnvironment";
 import "~/styles/global.css";
 import { redirectToDashboardTeam } from "~/utils/dashboardTeam";
 import { createDashboardQueryClient } from "~/utils/queryClient";
@@ -26,7 +27,13 @@ export const Route = createRootRoute({
   // Runs before the dashboard routes' own beforeLoad, so their data queries
   // start with the team already in the address.
   beforeLoad: ({ location }) => redirectToDashboardTeam(location),
-  loader: () => fetchBrowserObservabilityMetaServerFn(),
+  loader: async () => {
+    const [observabilityMeta, environment] = await Promise.all([
+      fetchBrowserObservabilityMetaServerFn(),
+      fetchDashboardEnvironmentServerFn(),
+    ]);
+    return { observabilityMeta, environment };
+  },
   staleTime: Number.POSITIVE_INFINITY,
   head: ({ loaderData }) => ({
     meta: [
@@ -38,7 +45,7 @@ export const Route = createRootRoute({
         name: "description",
         content: "Analytics dashboard for Lumi feedback and surveys.",
       },
-      ...(loaderData ?? []),
+      ...(loaderData?.observabilityMeta ?? []),
     ],
     links: [
       {
