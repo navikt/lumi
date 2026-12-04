@@ -39,6 +39,7 @@ import {
   type SurveyAuthoringRevisionDetail,
   withPresentation,
 } from "~/types/surveyAuthoring";
+import { downloadSurveyJson } from "~/utils/downloadSurveyJson";
 import {
   createRevisionMarkdown,
   DISPLAY_MODE_COMPONENTS,
@@ -211,16 +212,6 @@ function SurveyRevision({
     (sum, page) => sum + page.questions.length,
     0,
   );
-
-  const downloadJson = () => {
-    const blob = new Blob([jsonExport], { type: "application/json" });
-    const href = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = `${safeFilename(revision.surveyId)}-revision-${revision.revisionNumber}.json`;
-    link.click();
-    URL.revokeObjectURL(href);
-  };
 
   return (
     <main className={styles.revisionSurface}>
@@ -446,7 +437,13 @@ function SurveyRevision({
                   variant="secondary"
                   size="small"
                   icon={<DownloadIcon aria-hidden />}
-                  onClick={downloadJson}
+                  onClick={() =>
+                    downloadSurveyJson(
+                      jsonExport,
+                      revision.surveyId,
+                      `revision-${revision.revisionNumber}`,
+                    )
+                  }
                 >
                   Last ned JSON
                 </Button>
@@ -637,10 +634,6 @@ function SurveyRevision({
       </div>
     </main>
   );
-}
-
-function safeFilename(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "survey";
 }
 
 function formatTimestamp(value: string): string {

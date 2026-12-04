@@ -21,13 +21,13 @@ describe("ShareDialog save-error state", () => {
         freezeError={null}
         onFreeze={() => {}}
         onOpenSettings={() => {}}
-        saveErrorMessage="Survey project not found"
+        saveErrorMessage="Too many requests"
         onRetrySave={onRetrySave}
       />,
     );
 
     expect(
-      screen.getByText(/Utkastet får ikke lagret: Survey project not found/),
+      screen.getByText(/Utkastet får ikke lagret: Too many requests/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Delingen fortsetter/)).not.toBeInTheDocument();
     await userEvent.click(

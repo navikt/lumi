@@ -8,7 +8,7 @@ import {
 } from "~/utils/apiErrorMessages";
 import { ServerFnHttpError } from "~/utils/serverFnFetch";
 import {
-  isDraftConflictError,
+  draftBlockReason,
   isRetryable,
   isTransientFetchError,
   PresentationNotSavedError,
@@ -16,28 +16,19 @@ import {
   saveFailureOf,
 } from "~/utils/surveyAuthoringErrors";
 
-describe("isDraftConflictError", () => {
-  it("recognizes the mock conflict message", () => {
-    expect(
-      isDraftConflictError(new Error("Draft changed since it was loaded")),
-    ).toBe(true);
-  });
-
-  it("recognizes the API conflict message", () => {
-    expect(
-      isDraftConflictError(
-        new Error("Draft changed since it was loaded. Reload before saving."),
-      ),
-    ).toBe(true);
-  });
-
-  it("treats other errors as non-conflicts", () => {
-    expect(isDraftConflictError(new Error("fetch failed"))).toBe(false);
-    expect(isDraftConflictError(new Error("Internal Server Error"))).toBe(
-      false,
-    );
-    expect(isDraftConflictError("not an error")).toBe(false);
-    expect(isDraftConflictError(undefined)).toBe(false);
+describe("draftBlockReason", () => {
+  it.each([
+    [404, "deleted"],
+    [409, "conflict"],
+    [403, null],
+  ] as const)("reads the API status %i", (status, reason) => {
+    const error = new ApiErrorException({
+      status,
+      type: ErrorType.INTERNAL_SERVER_ERROR,
+      message: "Feil",
+      timestamp: "2026-11-24T10:00:00Z",
+    });
+    expect(draftBlockReason(error)).toBe(reason);
   });
 });
 
@@ -114,7 +105,7 @@ describe("saveFailureOf", () => {
       new Error("Question 'x' needs a prompt"),
       "rejected",
     ],
-    ["a missing draft", new Error("Survey project not found"), "rejected"],
+    ["a missing draft", new Error("Survey project not found"), "deleted"],
     [
       "a limit with a number like a status",
       new Error("Too big: expected string to have <=500 characters"),
@@ -135,6 +126,7 @@ describe("saveFailureOf", () => {
       (
         [
           "conflict",
+          "deleted",
           "uncertain",
           "partial",
           "unknown",

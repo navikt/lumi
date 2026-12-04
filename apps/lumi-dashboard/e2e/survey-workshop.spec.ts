@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LUMI_API_WRITE_TIMEOUT_MESSAGE } from "../app/utils/apiErrorMessages";
@@ -613,7 +614,7 @@ test("deletes a draft from the index after confirmation", async ({ page }) => {
   // render the deleted draft or revision from memory. Two steps back: the
   // draft editor visited above, then the revision.
   await page.goBack();
-  await expect(page.getByText("Utkastet kunne ikke åpnes.")).toBeVisible({
+  await expect(page.getByText("Utkastet finnes ikke lenger.")).toBeVisible({
     timeout: 10000,
   });
   await page.goBack();
@@ -737,7 +738,9 @@ test("undo restores the deletion without losing later edits, and sharing surface
   await expect(draftField(page)).toHaveValue("Skrevet rett før tilbake");
   await draftField(page).fill("Redigert etter gjenåpning");
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
-  await expect(page.getByText(/endret i en annen fane/)).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
+  ).not.toBeVisible();
 
   // An edit made WHILE the leave-flush request is on the wire must get its
   // own follow-up save, not be silently dropped.
@@ -837,7 +840,9 @@ test("the navigation flush is single-flight and never races the autosave", async
   await expect(draftField(page)).toHaveValue("Treg autosave A");
   await draftField(page).fill("Etterpå");
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
-  await expect(page.getByText(/endret i en annen fane/)).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
+  ).not.toBeVisible();
 });
 
 test("a flush inherits a failed save instead of repeating it", async ({
@@ -846,8 +851,12 @@ test("a flush inherits a failed save instead of repeating it", async ({
 }) => {
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => {
-    dialogs.push(dialog.message());
-    void dialog.dismiss();
+    if (dialog.type() === "beforeunload") {
+      void dialog.accept();
+    } else {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    }
   });
 
   await page.goto("/surveyverksted");
@@ -867,6 +876,10 @@ test("a flush inherits a failed save instead of repeating it", async ({
   await other.close();
 
   // Slow tab A's doomed save so the back-navigation waits on it.
+  let releaseSave!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
   let saveCount = 0;
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -875,14 +888,17 @@ test("a flush inherits a failed save instead of repeating it", async ({
       (request.postData() ?? "").includes('"expectedVersion"')
     ) {
       saveCount += 1;
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await gate;
     }
     await route.continue();
   });
 
   await draftField(page).fill("Fra fane A");
-  await page.waitForTimeout(900);
+  await expect.poll(() => saveCount).toBe(1);
+  await draftField(page).fill("Siste tastetrykk fra fane A");
   await page.getByRole("button", { name: "Til Surveyverksted" }).click();
+
+  releaseSave();
 
   // The flush inherits the 409: one confirm, no second PUT, editor stays.
   await expect
@@ -891,8 +907,125 @@ test("a flush inherits a failed save instead of repeating it", async ({
   expect(dialogs[0]).toContain("konflikt");
   expect(saveCount).toBe(1);
   await expect(page).toHaveURL(/\/surveyverksted\/[0-9a-f-]+/);
-  await expect(page.getByText(/endret i en annen fane/)).toBeVisible();
+  const stopped = page.getByRole("heading", {
+    name: "Redigeringen er stoppet",
+  });
+  await expect(stopped).toBeFocused();
+  // A screen reader reads the reason together with the focused heading.
+  await expect(stopped).toHaveAccessibleDescription(
+    /En nyere versjon av utkastet er lagret/,
+  );
+  await expect(draftField(page)).toHaveCount(0);
+  await expect(
+    page.getByText(/En nyere versjon av utkastet er lagret/),
+  ).toBeVisible();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Last ned mitt utkast" }).click();
+  const download = await downloaded;
+  const path = await download.path();
+  if (!path) throw new Error("Utkastet ble ikke lastet ned");
+  const copy = JSON.parse(await readFile(path, "utf8"));
+  expect(copy.name).toBe("Konflikt-test");
+  expect(copy.surveyId).toBeTruthy();
+  expect(copy.presentation).toEqual({ mode: "dock" });
+  expect(copy.document.pages[0].questions[0].prompt).toBe(
+    "Siste tastetrykk fra fane A",
+  );
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: "Åpne lagret versjon" }).click();
+  await openAdvancedEditor(page);
+  await expect(draftField(page)).toHaveValue("Endret i fane B");
   await page.unroute("**/*");
+});
+
+test("opens a new draft in its own team after switching team during creation", async ({
+  page,
+}) => {
+  const name = `Lagret for opprinnelig team ${Date.now()}`;
+  await page.goto("/surveyverksted?team=team-ny");
+  await page.getByLabel("Navn på utkastet").fill(name);
+
+  const creating = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && (request.postData() ?? "").includes(name),
+  );
+  let continueCreate!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    continueCreate = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if ((route.request().postData() ?? "").includes(name)) await gate;
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Opprett utkast" }).click();
+  await creating;
+  await page.getByLabel("Team", { exact: true }).selectOption("team-esyfo");
+  await expect(page).toHaveURL(/\/surveyverksted\?team=team-esyfo$/);
+  continueCreate();
+  await expect(page).toHaveURL(/\/surveyverksted\/[0-9a-f-]+\?team=team-ny$/);
+  await expect(
+    page.getByRole("heading", { name: new RegExp(name) }),
+  ).toBeVisible();
+});
+
+test("keeps local changes when another tab deletes the draft", async ({
+  page,
+  context,
+}) => {
+  const draftName = `Utkast slettet under redigering ${Date.now()}`;
+  const listUrl = "/surveyverksted?team=team-ny";
+  await page.goto(listUrl);
+  await page.getByLabel("Navn på utkastet").fill(draftName);
+  await page.getByRole("button", { name: "Opprett utkast" }).click();
+  await openAdvancedEditor(page);
+
+  const other = await context.newPage();
+  await other.goto(listUrl);
+  await other
+    .getByRole("button", { name: `Handlinger for ${draftName}` })
+    .click();
+  await other.getByRole("menuitem", { name: "Slett survey" }).click();
+  await other
+    .getByRole("dialog")
+    .getByRole("button", { name: "Slett surveyen" })
+    .click();
+  await expect(other.getByText(draftName)).toHaveCount(0);
+  await other.close();
+
+  let saves = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.postData()?.includes('"expectedVersion"')
+    )
+      saves++;
+  });
+  await draftField(page).fill("Endring i slettet utkast");
+  await expect(page.getByText(/Utkastet er slettet/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Last ned mitt utkast" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Prøv å lagre igjen" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Åpne lagret versjon" }),
+  ).toHaveCount(0);
+
+  const back = page.getByRole("link", {
+    name: "Til Surveyverksted",
+    exact: true,
+  });
+  await expect(back).toHaveAttribute("href", listUrl);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await back.click();
+  await expect(page.getByText(/Utkastet er slettet/)).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await back.click();
+  await expect(page).toHaveURL(/\/surveyverksted\?team=team-ny$/);
+  await expect(page.getByText(draftName)).toHaveCount(0);
+  expect(saves).toBe(1);
 });
 
 test("navigation saves a reverted edit after an in-flight save completes", async ({
@@ -1009,7 +1142,7 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   });
   await draftField(page).fill("Utdatert versjon");
   await expect(
-    page.getByText(/Utkastet ble ikke lagret\. Det kan/),
+    page.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   expect(serializedConflict).toContain(conflictMessage);
   await page.unroute("**/*");
@@ -1137,7 +1270,9 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   await expect(draftField(page)).toHaveValue("Lagret før navigering");
   await draftField(page).fill("Lagret etter gjenåpning");
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
-  await expect(page.getByText(/endret i en annen fane/)).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
+  ).not.toBeVisible();
 
   // The timeout can also arrive after the navigation flush gives up.
   let releaseLateResponse = () => {};
@@ -1185,7 +1320,9 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   await expect(draftField(page)).toHaveValue("Lagret før sent svar");
   await draftField(page).fill("Lagret etter sent svar");
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
-  await expect(page.getByText(/endret i en annen fane/)).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Redigeringen er stoppet" }),
+  ).not.toBeVisible();
 
   // Reverting locally must not make a pending, uncertain save disappear.
   let releasePendingResponse = () => {};
