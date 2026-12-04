@@ -47,6 +47,12 @@ export type SurveyType =
 
 export type JsonPrimitive = string | number | boolean | null;
 
+export type ScreenResolutionBucket =
+  | "under-1280"
+  | "1280-1919"
+  | "1920-2559"
+  | "2560-plus";
+
 export interface Viewport {
   width: number;
   height: number;
@@ -71,6 +77,7 @@ export interface SubmissionContextV1 {
   deviceType?: DeviceType | null;
   viewport?: Viewport | null;
   screenResolution?: Viewport | null;
+  screenResolutionBucket?: ScreenResolutionBucket | null;
   userAgent?: string | null;
   tags?: Record<string, JsonPrimitive> | null;
   debug?: Record<string, unknown> | null;

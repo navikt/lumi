@@ -532,12 +532,20 @@ const ViewportSchema = z.object({
   height: z.number().int(),
 });
 
+export const ScreenResolutionBucketSchema = z.enum([
+  "under-1280",
+  "1280-1919",
+  "1920-2559",
+  "2560-plus",
+]);
+
 export const SubmissionContextV1Schema = z.object({
   url: z.string().nullable().optional(),
   pathname: z.string().nullable().optional(),
   deviceType: DeviceTypeSchema.nullable().optional(),
   viewport: ViewportSchema.nullable().optional(),
   screenResolution: ViewportSchema.nullable().optional(),
+  screenResolutionBucket: ScreenResolutionBucketSchema.nullable().optional(),
   userAgent: z.string().nullable().optional(),
   tags: z.record(z.string(), JsonPrimitiveSchema).nullable().optional(),
   debug: z.record(z.string(), z.unknown()).nullable().optional(),

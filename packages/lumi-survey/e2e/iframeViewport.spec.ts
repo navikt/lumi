@@ -27,8 +27,9 @@ for (const kind of ["dock", "inline"]) {
     await frame.getByRole("button", { name: "Send", exact: true }).click();
     const context = page.getByTestId("innsendt-kontekst");
     await expect(context).toContainText('"deviceType":"tablet"');
-    await expect(context).toContainText(
-      '"viewport":{"width":900,"height":380}',
-    );
+    expect(JSON.parse((await context.textContent()) ?? "null")).toEqual({
+      deviceType: "tablet",
+      screenResolutionBucket: "1280-1919",
+    });
   });
 }

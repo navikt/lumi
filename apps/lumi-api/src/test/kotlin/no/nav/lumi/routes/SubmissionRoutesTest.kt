@@ -17,8 +17,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import no.nav.lumi.CapturedLogs
 import no.nav.lumi.TestDatabase
 import no.nav.lumi.config.DatabaseHolder
@@ -941,6 +944,25 @@ class SubmissionRoutesTest : FunSpec({
             response.status shouldBe HttpStatusCode.BadRequest
             val message = Json.parseToJsonElement(response.bodyAsText()).jsonObject["message"]?.jsonPrimitive?.content
             (message?.contains("context.pathname max length", ignoreCase = true) == true) shouldBe true
+        }
+    }
+
+    test("accepts screen size groups and rejects arbitrary screen metadata") {
+        testApplication {
+            application { testModule() }
+            val client = createTestClient()
+            for ((bucket, expected) in listOf("under-1280" to HttpStatusCode.Created, "1179x2556" to HttpStatusCode.BadRequest)) {
+                val payload = Json.parseToJsonElement(submissionPayloadWithDedup("screen-$bucket")).jsonObject
+                val body = buildJsonObject {
+                    payload.forEach { (key, value) -> put(key, value) }
+                    putJsonObject("context") { put("screenResolutionBucket", bucket) }
+                }
+                val response = client.post("/api/tokenx/v1/feedback") {
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+                response.status shouldBe expected
+            }
         }
     }
 

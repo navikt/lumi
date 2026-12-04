@@ -1,3 +1,5 @@
+import type { ScreenResolutionBucket } from "../contracts/lumiApi.js";
+
 export type LumiSurveyQuestionType =
   | "rating"
   | "text"
@@ -415,13 +417,15 @@ export interface LumiSurveyContext {
   // System-collected (auto-populated by widget)
   // ============================================
 
-  /** Browser viewport dimensions */
+  /** Exact dimensions for local conditions and submissions from earlier widgets. */
   viewport?: { width: number; height: number };
-  /** Physical screen resolution (unaffected by window size) */
+  /** Exact screen dimensions for local conditions and submissions from earlier widgets. */
   screenResolution?: { width: number; height: number };
   /** Device type derived from UA Client Hints, user-agent parsing, or viewport fallback */
   deviceType?: DeviceType;
-  /** Browser user agent. Stored, but not returned by the current dashboard/export read model. */
+  /** Range of the longest screen edge in CSS pixels. */
+  screenResolutionBucket?: ScreenResolutionBucket;
+  /** Browser user agent for local conditions and submissions from earlier widgets. */
   userAgent?: string;
 
   // ============================================

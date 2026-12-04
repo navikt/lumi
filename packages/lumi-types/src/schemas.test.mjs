@@ -146,6 +146,23 @@ const v2Submission = {
   ],
 };
 
+test("submission v2 preserves both screen size groups and earlier device context", () => {
+  for (const context of [
+    { deviceType: "mobile", screenResolutionBucket: "under-1280" },
+    {
+      deviceType: "desktop",
+      screenResolution: { width: 1920, height: 1080 },
+      viewport: { width: 1440, height: 900 },
+      userAgent: "Earlier widget",
+    },
+  ]) {
+    assert.deepEqual(
+      FeedbackSubmissionV2Schema.parse({ ...v2Submission, context }).context,
+      context,
+    );
+  }
+});
+
 test("submission v2 accepts a complete visibleIf flow contract", () => {
   assert.equal(
     FeedbackSubmissionV2Schema.parse(v2Submission).flow?.evaluatorVersion,

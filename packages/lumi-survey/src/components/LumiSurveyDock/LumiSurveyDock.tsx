@@ -108,9 +108,8 @@ export interface LumiSurveyDockProps {
    * Structured context for segmentation (`tags`) and optional diagnostic data (`debug`).
    * Debug data is stored with submissions, but is not exposed by the current
    * dashboard/export read model.
-   * System fields (viewport, screenResolution, deviceType, userAgent) are
-   * auto-collected. `deviceType` uses browser client hints and user-agent
-   * parsing first, with viewport width as a final fallback.
+   * The widget sends deviceType and screenResolutionBucket. Exact dimensions and
+   * the user agent stay in the browser for visibility and branching rules.
    *
    * Note: `url` is never auto-collected. `pathname` can be auto-collected if
    * `behavior.collectLocation` is enabled. Only use this if your routes do not

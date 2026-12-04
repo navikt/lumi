@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEnrichedContext } from "../useEnrichedContext.js";
 
 describe("useEnrichedContext", () => {
@@ -40,8 +40,8 @@ describe("useEnrichedContext", () => {
     const { result } = renderHook(() => useEnrichedContext());
 
     await waitFor(() => {
-      expect(result.current.pathname).toBeUndefined();
-      expect(result.current.url).toBeUndefined();
+      expect(result.current.context.pathname).toBeUndefined();
+      expect(result.current.context.url).toBeUndefined();
     });
   });
 
@@ -53,7 +53,7 @@ describe("useEnrichedContext", () => {
     );
 
     await waitFor(() => {
-      expect(result.current.pathname).toBe("/some-route");
+      expect(result.current.context.pathname).toBe("/some-route");
     });
   });
 
@@ -70,12 +70,32 @@ describe("useEnrichedContext", () => {
     );
 
     await waitFor(() => {
-      expect(result.current.pathname).toBe("/oppfolgingsplan/:uuid");
-      expect(result.current.url).toBe(
+      expect(result.current.context.pathname).toBe("/oppfolgingsplan/:uuid");
+      expect(result.current.context.url).toBe(
         "https://example.test/oppfolgingsplan/:uuid",
       );
-      expect(result.current.tags).toEqual({ rolle: "test" });
+      expect(result.current.context.tags).toEqual({ rolle: "test" });
     });
+  });
+
+  it.each([
+    [390, 844, "under-1280"],
+    [1280, 800, "1280-1919"],
+    [1080, 1920, "1920-2559"],
+    [2560, 1440, "2560-plus"],
+    [0, 800, undefined],
+  ] as const)("groups a %i × %i screen", (width, height, bucket) => {
+    const screenWidth = vi.spyOn(screen, "width", "get").mockReturnValue(width);
+    const screenHeight = vi
+      .spyOn(screen, "height", "get")
+      .mockReturnValue(height);
+    try {
+      const { result } = renderHook(() => useEnrichedContext());
+      expect(result.current.context.screenResolutionBucket).toBe(bucket);
+    } finally {
+      screenWidth.mockRestore();
+      screenHeight.mockRestore();
+    }
   });
 
   it("updates viewport and deviceType on resize", async () => {
@@ -110,9 +130,12 @@ describe("useEnrichedContext", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.viewport).toEqual({ width: 500, height: 900 });
-      expect(result.current.deviceType).toBe("mobile");
-      expect(result.current.screenResolution).toEqual({
+      expect(result.current.metadata?.viewport).toEqual({
+        width: 500,
+        height: 900,
+      });
+      expect(result.current.context.deviceType).toBe("mobile");
+      expect(result.current.metadata?.screenResolution).toEqual({
         width: screen.width,
         height: screen.height,
       });
@@ -148,14 +171,20 @@ describe("useEnrichedContext", () => {
       },
     );
     try {
-      expect(result.current.viewport).toEqual({ width: 300, height: 600 });
-      expect(result.current.deviceType).toBe("mobile");
+      expect(result.current.metadata?.viewport).toEqual({
+        width: 300,
+        height: 600,
+      });
+      expect(result.current.context.deviceType).toBe("mobile");
 
       Object.defineProperty(surveyWindow, "innerWidth", { value: 910 });
       Object.defineProperty(surveyWindow, "innerHeight", { value: 370 });
       rerender({ simulatedViewport: undefined });
 
-      expect(result.current.viewport).toEqual({ width: 910, height: 370 });
+      expect(result.current.metadata?.viewport).toEqual({
+        width: 910,
+        height: 370,
+      });
     } finally {
       unmount();
       frame.remove();

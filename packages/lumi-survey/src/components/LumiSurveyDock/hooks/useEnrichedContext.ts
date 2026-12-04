@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ScreenResolutionBucket } from "../../../contracts/lumiApi.js";
 import type { LumiSurveyContext } from "../../../core/types.js";
+import { getVisibilityMetadata } from "../../../core/visibilityMetadata.js";
 import {
   classifyDeviceTypeByViewport,
   detectDeviceType,
@@ -56,17 +58,26 @@ export interface EnrichedContextOptions {
   surveyWindow?: Window;
 }
 
+/** The same longest-edge ranges as the dashboard's screen resolution chart. */
+function screenBucket(screen?: Screen): ScreenResolutionBucket | undefined {
+  if (!screen || screen.width <= 0 || screen.height <= 0) return undefined;
+  const longest = Math.max(screen.width, screen.height);
+  if (longest < 1280) return "under-1280";
+  if (longest < 1920) return "1280-1919";
+  if (longest < 2560) return "1920-2559";
+  return "2560-plus";
+}
+
 /**
- * Hook that enriches user-provided context with auto-collected browser data.
+ * Prepares the submission context and the metadata used locally by conditions.
  * Note: This hook is client-only - the widget is never server-rendered.
  *
  * @param userContext - Optional user-provided context (app, tags, debug)
- * @returns Enriched context with system fields (viewport, deviceType, userAgent, screenResolution)
  */
 export function useEnrichedContext(
   userContext?: LumiSurveyContext,
   options?: EnrichedContextOptions,
-): LumiSurveyContext {
+) {
   const shouldCollectLocation = options?.collectLocation ?? false;
   const isBrowser = typeof window !== "undefined";
   const surveyWindow =
@@ -133,18 +144,11 @@ export function useEnrichedContext(
     ? classifyDeviceTypeByViewport(simulatedViewport.width)
     : detectDeviceType(viewport.width, surveyWindow?.navigator);
 
-  return useMemo((): LumiSurveyContext => {
-    return {
-      // System-collected
-      viewport,
+  return useMemo(() => {
+    const screen = surveyWindow?.screen;
+    const context: LumiSurveyContext = {
       deviceType,
-      userAgent: surveyWindow?.navigator.userAgent,
-      screenResolution: surveyWindow
-        ? {
-            width: surveyWindow.screen.width,
-            height: surveyWindow.screen.height,
-          }
-        : undefined,
+      screenResolutionBucket: screenBucket(screen),
       // User-provided
       // NOTE: url/pathname are opt-in. If you enable auto-collection, make sure
       // your routes do not include identifiers. Prefer passing a sanitized
@@ -156,6 +160,16 @@ export function useEnrichedContext(
       tags: userContext?.tags,
       debug: userContext?.debug,
     };
+    const metadata = getVisibilityMetadata({
+      ...context,
+      viewport,
+      screenResolution: screen && {
+        width: screen.width,
+        height: screen.height,
+      },
+      userAgent: surveyWindow?.navigator.userAgent,
+    });
+    return { context, metadata };
   }, [
     location.pathname,
     surveyWindow,

@@ -271,10 +271,8 @@ Se [Events](/referanse/events) for alle funksjonene og eksempler.
 
 ```typescript
 interface LumiSurveyContext {
-  viewport?: { width: number; height: number };
-  screenResolution?: { width: number; height: number };
   deviceType?: "mobile" | "tablet" | "desktop";
-  userAgent?: string;
+  screenResolutionBucket?: "under-1280" | "1280-1919" | "1920-2559" | "2560-plus";
   url?: string;
   pathname?: string;
   tags?: Record<string, string | number | boolean>;

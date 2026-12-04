@@ -93,6 +93,86 @@ describe("document branch changes", () => {
     ["dock", LumiSurveyDock],
     ["inline", LumiSurveyInline],
   ] as const)(
+    "%s uses browser metadata locally and submits only device groups",
+    async (_placement, Survey) => {
+      const width = vi
+        .spyOn(window.screen, "width", "get")
+        .mockReturnValue(1179);
+      const height = vi
+        .spyOn(window.screen, "height", "get")
+        .mockReturnValue(2556);
+      try {
+        const user = userEvent.setup();
+        const submit = vi.fn().mockResolvedValue(undefined);
+        const onSubmitStart = vi.fn();
+        render(
+          <Survey
+            surveyId="enhetsgrupper"
+            transport={{ submit }}
+            events={{ onSubmitStart }}
+            survey={{
+              authoringSchemaVersion: 1,
+              pages: [
+                {
+                  id: "besok",
+                  questions: [
+                    {
+                      id: "oppgave",
+                      type: "text",
+                      prompt: "Hva kom du for å gjøre?",
+                      visibleIf: {
+                        all: [
+                          {
+                            field: "METADATA",
+                            key: "userAgent",
+                            operator: "EXISTS",
+                          },
+                          {
+                            field: "METADATA",
+                            key: "viewport",
+                            operator: "EXISTS",
+                          },
+                          {
+                            field: "METADATA",
+                            key: "screenResolution",
+                            operator: "EXISTS",
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            }}
+          />,
+        );
+        await user.type(await screen.findByRole("textbox"), "Søke");
+        await user.click(screen.getByRole("button", { name: "Send" }));
+        expect(submit).toHaveBeenCalledOnce();
+        const submission = submit.mock.calls[0][0];
+        expect(submission.transportPayload.answers).toMatchObject([
+          { fieldId: "oppgave", value: { type: "text", text: "Søke" } },
+        ]);
+        const deviceContext = {
+          deviceType: "desktop",
+          screenResolutionBucket: "1920-2559",
+        };
+        expect(
+          JSON.parse(JSON.stringify(submission.transportPayload.context)),
+        ).toEqual(deviceContext);
+        expect(submission.context).toEqual(deviceContext);
+        expect(onSubmitStart.mock.calls[0][0].context).toEqual(deviceContext);
+      } finally {
+        width.mockRestore();
+        height.mockRestore();
+      }
+    },
+  );
+
+  it.each([
+    ["dock", LumiSurveyDock],
+    ["inline", LumiSurveyInline],
+  ] as const)(
     "%s returns to a required field that became visible on a previous page",
     async (_name, Survey) => {
       const user = userEvent.setup();

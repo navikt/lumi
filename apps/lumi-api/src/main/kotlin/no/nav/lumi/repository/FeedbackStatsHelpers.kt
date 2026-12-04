@@ -10,14 +10,12 @@ import java.time.OffsetDateTime
 internal data class AnalyticsSnapshot(
     val ratingByDateRows: List<AvgCountRow>,
     val deviceRows: List<AvgCountRow>,
-    val screenResolutionRows: List<ScreenResolutionCountRow>,
+    val byScreenResolution: Map<String, Int>,
     val pathnameRows: List<AvgCountRow>,
     val fieldStats: List<FieldStat>
 )
 
 internal data class AvgCountRow(val key: String, val count: Int, val average: Double)
-
-internal data class ScreenResolutionCountRow(val width: Int, val height: Int, val count: Int)
 
 internal fun screenResolutionBucket(width: Int, height: Int): String? {
     if (width <= 0 || height <= 0) return null

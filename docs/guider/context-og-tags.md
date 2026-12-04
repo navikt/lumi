@@ -8,14 +8,12 @@ Konteksten forteller hvor og i hvilken situasjon brukeren svarte. Bruk `context.
 
 ## Automatisk innsamling
 
-Widgeten henter disse verdiene fra nettleseren:
+Fra versjon 2.6.1 sender widgeten enhetstype og skjermgruppe med svaret.
 
 | Felt | Type | Beskrivelse |
 | :--- | :--- | :--- |
-| `viewport` | `{ width, height }` | Størrelsen på nettleservinduet |
-| `screenResolution` | `{ width, height }` | Skjermstørrelsen slik nettleseren oppgir den |
 | `deviceType` | `"mobile" \| "tablet" \| "desktop"` | Anslag basert på nettleserens opplysninger om enheten. Vindusbredden brukes når enheten er ukjent |
-| `userAgent` | `string` | User agent-strengen til nettleseren |
+| `screenResolutionBucket` | `string` | Skjermens lengste side i CSS-piksler, gruppert som i dashboardet. Utelates hvis skjermmålene mangler |
 
 I forhåndsvisningen i Surveyverksted bestemmes `deviceType` ut fra bredden i `behavior.simulatedViewport`.
 

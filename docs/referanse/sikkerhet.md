@@ -29,7 +29,7 @@ API-et maskerer kjente mønstre for personlig identifiserbar informasjon (PII) i
 | `context.pathname` | PII-mønstre maskeres etter URL-dekoding | Ingen ekstra maskering | Samle helst en statisk eller allerede renset path |
 | `context.tags` | PII-mønstre maskeres i både nøkler og verdier | Ingen ekstra maskering | Bruk bare verdier med få varianter, aldri identifikatorer |
 | `context.debug` | PII-mønstre maskeres rekursivt i nøkler og verdier | Ingen ekstra maskering | Vises ikke i dashboardet eller eksporten |
-| `context.userAgent` | HTML fjernes, men PII-mønstre maskeres ikke | Ingen ekstra maskering | Sendes automatisk av widgeten og vises ikke i dashboardet eller eksporten |
+| `context.userAgent` | HTML fjernes, men PII-mønstre maskeres ikke | Ingen ekstra maskering | Kan følge med fra eldre widgetversjoner. Utelatt fra dashboardet og eksporten |
 | Surveydefinert metadata (`surveyId`, `fieldId`, spørsmålstekst/-beskrivelse og svaralternativenes ID/tekst) | PII-mønstre maskeres ikke | PII-mønstre maskeres ikke | Verdiene valideres, men må ikke inneholde personopplysninger. [BigQuery-eksporten](/dashboard/bigquery#tolkning) maskerer PII-mønstre i ID-ene og tekstene den tar med |
 | Strukturerte svar (rating, valgte alternativ-ID-er og dato) | PII-mønstre maskeres ikke | PII-mønstre maskeres ikke | Bruk bare svarverdier som ikke identifiserer personen |
 
@@ -43,7 +43,7 @@ Lumi API lagrer ikke hvem som svarte. Tokenet fra appens backend brukes til å s
 
 Når en intern app bruker on-behalf-of (OBO), kan tokenet inneholde Nav-ident, navn og e-postadresse for den ansatte som er logget inn. Disse opplysningene følger med i resultatet av tokenkontrollen og ligger i minnet like lenge. Lumi API bruker dem ikke ved innsending og lagrer dem ikke i databasen. Henter appen tokenet med client credentials, sier ikke tokenet hvem brukeren er. Se [OBO eller client credentials](/kom-i-gang/koble-til-backend#obo-eller-client-credentials).
 
-Hvert svar lagres med team, app, tidspunkt og konteksten widgeten sender, som enhetstype, skjermstørrelse og user agent. I små brukergrupper kan dette til sammen gjøre det mulig å kjenne igjen hvem som har svart.
+Hvert svar lagres med team, app, tidspunkt og konteksten widgeten sender, som enhetstype og skjermgruppe. I små brukergrupper kan dette til sammen gjøre det mulig å kjenne igjen hvem som har svart.
 
 ## Lagringstid og sletting {#lagringstid}
 

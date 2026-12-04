@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { cloneAnswers, useAnswerState } from "./answers.js";
 import { generateDeduplicationKey } from "./deduplicationKey.js";
 import { resolveDocumentVisibility } from "./documentVisibility.js";
@@ -72,6 +72,7 @@ export interface LumiSurveyState extends UseLumiSurveyReturn {
 export function useLumiSurveyState(
   options: UseLumiSurveyOptions,
   documentVisibility = false,
+  localMetadata?: Record<string, unknown>,
 ): LumiSurveyState {
   const {
     surveyId,
@@ -82,6 +83,11 @@ export function useLumiSurveyState(
     initialAnswers,
     surveyType,
   } = options;
+
+  const metadata = useMemo(
+    () => localMetadata ?? getVisibilityMetadata(context),
+    [context, localMetadata],
+  );
 
   const { answers, setAnswer, resetAnswers, startedAtRef } = useAnswerState({
     initialAnswers,
@@ -105,11 +111,8 @@ export function useLumiSurveyState(
     (questionsToValidate?: LumiSurveyQuestion[]): string[] => {
       const candidates = questionsToValidate ?? questions;
       const visibleIds = documentVisibility
-        ? resolveDocumentVisibility(
-            questions,
-            answers,
-            getVisibilityMetadata(context),
-          ).visibleQuestionIds
+        ? resolveDocumentVisibility(questions, answers, metadata)
+            .visibleQuestionIds
         : undefined;
       return validateAnswers(
         visibleIds
@@ -118,7 +121,7 @@ export function useLumiSurveyState(
         answers,
       );
     },
-    [answers, context, documentVisibility, questions],
+    [answers, documentVisibility, metadata, questions],
   );
 
   const submit = useCallback(
@@ -148,17 +151,10 @@ export function useLumiSurveyState(
           ? // The answers have no prototype there. The transport and the
             // events get the plain object they have always had.
             {
-              ...resolveDocumentVisibility(
-                questions,
-                answerSnapshot,
-                getVisibilityMetadata(context),
-              ).visibleAnswers,
+              ...resolveDocumentVisibility(questions, answerSnapshot, metadata)
+                .visibleAnswers,
             }
-          : getVisibleAnswers(
-              questions,
-              answerSnapshot,
-              getVisibilityMetadata(context),
-            );
+          : getVisibleAnswers(questions, answerSnapshot, metadata);
         const submittedAtTimestamp = new Date().toISOString();
         const deduplicationKey = getDeduplicationKey();
         const submission: LumiSurveySubmission = {
@@ -205,6 +201,7 @@ export function useLumiSurveyState(
       documentVisibility,
       events,
       getDeduplicationKey,
+      metadata,
       questions,
       startedAtRef,
       surveyId,

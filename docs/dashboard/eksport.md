@@ -43,6 +43,8 @@ CSV- og Excel-filen har én rad per innsending og de samme kolonnene:
 | `screenWidth` | Skjermbredde | Skjermbredden i piksler |
 | `screenHeight` | Skjermhøyde | Skjermhøyden i piksler |
 
+For svar fra widgetversjon 2.6.1 og nyere er kolonnene for skjermbredde og skjermhøyde tomme. Eldre svar kan ha mål i begge kolonnene.
+
 Filene har bare ett vurderingssvar og ett fritekstsvar per innsending. Svar på valgspørsmål, oppgavene i Top Tasks og Task Priority, enhet, side og tags finnes bare i JSON-filen.
 
 Begynner en verdi med `=`, `+`, `-` eller `@`, står det en apostrof foran den. Da leser ikke regnearket verdien som en formel.
@@ -51,7 +53,7 @@ Skal dere åpne filen i Excel, velg **Excel (XLSX)**. CSV-filen er kommaseparert
 
 ### JSON
 
-JSON-filen har én oppføring per innsending med alle svarene. For hvert svar står spørsmålsteksten og svaralternativene. I tillegg har hver oppføring survey-ID, surveytype og surveyversjon, konteksten fra appen (side, adresse, enhet, skjerm- og vindusstørrelse og segmenteringstags), tagsene teamet har lagt til, og om tekst er maskert.
+JSON-filen har én oppføring per innsending med alle svarene. For hvert svar står spørsmålsteksten og svaralternativene. I tillegg har hver oppføring survey-ID, surveytype og surveyversjon, konteksten fra appen (side, adresse, enhet og segmenteringstags), tagsene teamet har lagt til, og om tekst er maskert. Eldre svar kan også inneholde skjerm- og vindusstørrelse.
 
 ### Maskert tekst
 

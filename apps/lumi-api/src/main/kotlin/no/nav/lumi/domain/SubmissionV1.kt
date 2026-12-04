@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+internal val screenResolutionBuckets = setOf("under-1280", "1280-1919", "1920-2559", "2560-plus")
+
 @Serializable
 data class Viewport(
     val width: Int,
@@ -22,6 +24,7 @@ data class SubmissionContextV1(
     val deviceType: DeviceType? = null,
     val viewport: Viewport? = null,
     val screenResolution: Viewport? = null,
+    val screenResolutionBucket: String? = null,
     val userAgent: String? = null,
     val tags: Map<String, JsonPrimitive>? = null,
     val debug: JsonObject? = null

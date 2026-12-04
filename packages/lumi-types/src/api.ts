@@ -15,12 +15,19 @@ export interface Viewport {
   height: number;
 }
 
+export type ScreenResolutionBucket =
+  | "under-1280"
+  | "1280-1919"
+  | "1920-2559"
+  | "2560-plus";
+
 export interface SubmissionContextV1 {
   url?: string | null;
   pathname?: string | null;
   deviceType?: DeviceType | null;
   viewport?: Viewport | null;
   screenResolution?: Viewport | null;
+  screenResolutionBucket?: ScreenResolutionBucket | null;
   userAgent?: string | null;
   /** Low-cardinality segmentation tags (values must be JSON primitives). */
   tags?: Record<string, JsonPrimitive> | null;

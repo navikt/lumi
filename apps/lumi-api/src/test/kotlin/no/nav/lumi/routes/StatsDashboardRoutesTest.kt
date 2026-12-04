@@ -49,6 +49,7 @@ class StatsDashboardRoutesTest : FunSpec({
         text: String?,
         startedAt: OffsetDateTime,
         submittedAt: OffsetDateTime,
+        screenResolutionBucket: String? = null,
         screenWidth: Int? = null,
         screenHeight: Int? = null,
     ): String {
@@ -59,6 +60,7 @@ class StatsDashboardRoutesTest : FunSpec({
             putJsonObject("context") {
                 put("pathname", pathname)
                 put("deviceType", deviceType)
+                screenResolutionBucket?.let { put("screenResolutionBucket", it) }
                 if (screenWidth != null && screenHeight != null) {
                     putJsonObject("screenResolution") {
                         put("width", screenWidth)
@@ -147,8 +149,9 @@ class StatsDashboardRoutesTest : FunSpec({
                     text = "ok",
                     startedAt = day1.minusMinutes(2),
                     submittedAt = day1,
-                    screenWidth = 1366,
-                    screenHeight = 768,
+                    screenResolutionBucket = "1280-1919",
+                    screenWidth = 390,
+                    screenHeight = 844,
                 ),
                 opprettet = day1,
             )
@@ -179,8 +182,7 @@ class StatsDashboardRoutesTest : FunSpec({
                     text = "ikke bra",
                     startedAt = day2.minusMinutes(1),
                     submittedAt = day2,
-                    screenWidth = 2560,
-                    screenHeight = 1440,
+                    screenResolutionBucket = "2560-plus",
                 ),
                 opprettet = day2,
             )

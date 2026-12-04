@@ -57,7 +57,7 @@ export interface LumiSurveyInlineBehavior {
   /**
    * Simulate a viewport for embedded previews: questions shown only on some
    * devices or viewport sizes follow this size and not the real window, and
-   * the auto-collected `viewport` and `deviceType` context reflects it. The
+   * the submitted `deviceType` reflects it. The
    * width of the survey still follows its container. Production behavior is
    * unchanged when unset.
    */

@@ -15,6 +15,7 @@ import {
   isMockMode,
 } from "~/server/utils";
 import { serverEnv } from "~/serverEnv";
+import { ScreenResolutionBucketSchema } from "~/types/schemas";
 import {
   appProbeCaller,
   createReleaseVerificationControlOptionId,
@@ -92,6 +93,7 @@ const transportPayloadSchema = z.object({
         .optional(),
       deviceType: z.enum(["mobile", "tablet", "desktop"]).optional(),
       userAgent: z.string().optional(),
+      screenResolutionBucket: ScreenResolutionBucketSchema.optional(),
       tags: z
         .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
         .optional(),

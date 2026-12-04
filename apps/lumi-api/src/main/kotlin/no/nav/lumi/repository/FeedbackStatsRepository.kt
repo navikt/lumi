@@ -181,6 +181,7 @@ class FeedbackStatsRepository {
                     )
                 }
 
+            val screenBucketExpr = JsonExtract(FeedbackTable.feedbackJson, listOf("context", "screenResolutionBucket"))
             val screenWidthExpr = JsonExtract(
                 FeedbackTable.feedbackJson,
                 listOf("context", "screenResolution", "width")
@@ -190,20 +191,25 @@ class FeedbackStatsRepository {
                 listOf("context", "screenResolution", "height")
             )
             val screenCountExpr = FeedbackTable.id.count()
-            val screenResolutionQuery = FeedbackTable.select(screenWidthExpr, screenHeightExpr, screenCountExpr)
+            val screenResolutionQuery = FeedbackTable.select(screenBucketExpr, screenWidthExpr, screenHeightExpr, screenCountExpr)
             applyStatsFilters(screenResolutionQuery, query)
-            screenResolutionQuery.andWhere { screenWidthExpr.isNotNull() and screenHeightExpr.isNotNull() }
-            val screenResolutionRows = screenResolutionQuery
-                .groupBy(screenWidthExpr, screenHeightExpr)
+            screenResolutionQuery.andWhere {
+                screenBucketExpr.isNotNull() or (screenWidthExpr.isNotNull() and screenHeightExpr.isNotNull())
+            }
+            val byScreenResolution = screenResolutionQuery
+                .groupBy(screenBucketExpr, screenWidthExpr, screenHeightExpr)
                 .mapNotNull { row ->
-                    val width = row[screenWidthExpr].toIntOrNull() ?: return@mapNotNull null
-                    val height = row[screenHeightExpr].toIntOrNull() ?: return@mapNotNull null
-                    ScreenResolutionCountRow(
-                        width = width,
-                        height = height,
-                        count = row[screenCountExpr].toInt(),
-                    )
+                    // Older widgets sent dimensions. Count each answer once during rollout.
+                    val reported = row.getOrNull(screenBucketExpr)
+                    val bucket = if (reported in screenResolutionBuckets) reported else {
+                        val width = row.getOrNull(screenWidthExpr)?.toIntOrNull() ?: return@mapNotNull null
+                        val height = row.getOrNull(screenHeightExpr)?.toIntOrNull() ?: return@mapNotNull null
+                        screenResolutionBucket(width, height)
+                    }
+                    bucket?.let { it to row[screenCountExpr].toInt() }
                 }
+                .groupingBy { it.first }
+                .fold(0) { total, (_, count) -> total + count }
 
             val pathnameExpr = JsonExtract(FeedbackTable.feedbackJson, listOf("context", "pathname"))
             val pathnameQuery = FeedbackTable.select(pathnameExpr, ratingCountExpr, ratingAvgExpr)
@@ -228,7 +234,7 @@ class FeedbackStatsRepository {
             AnalyticsSnapshot(
                 ratingByDateRows = ratingByDateRows,
                 deviceRows = deviceRows,
-                screenResolutionRows = screenResolutionRows,
+                byScreenResolution = byScreenResolution,
                 pathnameRows = pathnameRows,
                 fieldStats = fieldStats
             )
@@ -243,13 +249,6 @@ class FeedbackStatsRepository {
             .associate { row ->
                 row.key.lowercase() to DeviceStats(count = row.count, averageRating = row.average)
             }
-
-        val byScreenResolution = snapshot.screenResolutionRows
-            .mapNotNull { row ->
-                screenResolutionBucket(row.width, row.height)?.let { bucket -> bucket to row.count }
-            }
-            .groupingBy { it.first }
-            .fold(0) { total, (_, count) -> total + count }
 
         val byPathname = snapshot.pathnameRows
             .filter { it.key.isNotBlank() }
@@ -272,7 +271,7 @@ class FeedbackStatsRepository {
         return FeedbackAnalyticsStats(
             ratingByDate = ratingByDate,
             byDevice = byDevice,
-            byScreenResolution = byScreenResolution,
+            byScreenResolution = snapshot.byScreenResolution,
             byPathname = byPathname,
             lowestRatingPaths = lowestRatingPaths,
             fieldStats = fieldStats,

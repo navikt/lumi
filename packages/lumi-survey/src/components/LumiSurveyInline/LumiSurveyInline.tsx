@@ -119,8 +119,8 @@ export interface LumiSurveyInlineProps {
 
   /**
    * Structured context for segmentation (`tags`) and optional diagnostic data
-   * (`debug`). System fields (viewport,
-   * screenResolution, deviceType, userAgent) are auto-collected.
+   * (`debug`). The widget sends deviceType and screenResolutionBucket. Exact
+   * dimensions and the user agent stay in the browser for visibility rules.
    *
    * Note: `url` is never auto-collected. `pathname` can be auto-collected if
    * `behavior.collectLocation` is enabled. Only use this if your routes do not

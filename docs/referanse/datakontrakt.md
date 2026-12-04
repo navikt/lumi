@@ -77,9 +77,7 @@ Widgeten samler inn kontekst fra nettleseren automatisk og slår den sammen med 
 interface LumiContext {
   // Samles inn automatisk av widgeten
   deviceType?: DeviceType;   // "mobile" | "tablet" | "desktop"
-  viewport?: { width: number; height: number };
-  screenResolution?: { width: number; height: number };
-  userAgent?: string;
+  screenResolutionBucket?: "under-1280" | "1280-1919" | "1920-2559" | "2560-plus";
 
   // Bare når dere setter den i context (samles aldri inn automatisk)
   url?: string;              // Gjeldende side-URL
@@ -95,7 +93,9 @@ interface LumiContext {
 }
 ```
 
-`userAgent` og `debug` tas imot og lagres, men vises ikke i dashboardet eller eksporten.
+Widgeten velger `screenResolutionBucket` ut fra skjermens lengste side i CSS-piksler. Feltet utelates hvis nettleseren ikke oppgir gyldige skjermmål. Nøyaktige skjerm- og vindusmål og nettleserens user agent-streng er fortsatt tilgjengelige lokalt for surveyens [synlighetsregler](/guider/betinget-synlighet).
+
+Lumi API tar fortsatt imot `viewport`, `screenResolution` og `userAgent` fra eldre widgetversjoner. Dashboardet bruker skjermmålene i eldre svar til å beregne samme skjermgruppe. `userAgent` og `debug` er utelatt fra dashboardet og eksporten.
 
 ### `tags` og `debug`
 
@@ -167,8 +167,7 @@ I eksempelet har appen satt `context.url` selv. Widgeten samler aldri inn hele U
     "url": "https://nav.no/sykepenger",
     "pathname": "/sykepenger",
     "deviceType": "mobile",
-    "viewport": { "width": 390, "height": 844 },
-    "screenResolution": { "width": 390, "height": 844 },
+    "screenResolutionBucket": "under-1280",
     "tags": {
       "abTest": "A",
       "rolle": "bruker"

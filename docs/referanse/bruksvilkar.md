@@ -43,13 +43,13 @@ Widgeten sender med kontekstdata som brukes til segmentering i dashboardet. De i
 | Felt | Beskrivelse | Alltid sendt? |
 | :--- | :--- | :--- |
 | `deviceType` | Enhetstype (mobil, nettbrett, desktop) | Ja |
-| `viewport` | Nettleservinduets størrelse i piksler | Ja |
-| `screenResolution` | Skjermens størrelse rapportert av nettleseren | Ja |
-| `userAgent` | Nettleser og OS | Ja |
+| `screenResolutionBucket` | Skjermens lengste side i CSS-piksler, gruppert i under 1280, 1280–1919, 1920–2559 eller minst 2560 | Når skjermstørrelsen er kjent |
 | `url` | Siden brukeren er på (full URL) | Nei, kun hvis dere setter den manuelt i context |
 | `pathname` | URL-pathname | Nei, opt-in via `collectLocation` |
 | `tags` | Egendefinerte nøkkelverdi-par fra appen | Nei, valgfritt |
 | `debug` | Feilsøkingsinfo fra appen | Nei, valgfritt |
+
+I `@navikt/lumi-survey` fra versjon 2.6.1 brukes de nøyaktige skjerm- og vindusmålene og nettleserens user agent-streng lokalt. Eldre widgetversjoner kan sende disse opplysningene med svaret.
 
 Den fullstendige spesifikasjonen av hva widgeten sender, står i [Datakontrakt](/referanse/datakontrakt).
 

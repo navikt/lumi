@@ -9,6 +9,7 @@ import no.nav.lumi.domain.AnswerValue
 import no.nav.lumi.domain.FeedbackSubmissionV1
 import no.nav.lumi.domain.RatingVariant
 import no.nav.lumi.domain.SubmissionContextV1
+import no.nav.lumi.domain.screenResolutionBuckets
 import java.net.URI
 import java.time.Instant
 
@@ -135,6 +136,10 @@ object SubmissionValidator {
                         "Invalid payload: context.pathname must start with /"
                     )
                 }
+            }
+
+            if (context.screenResolutionBucket != null && context.screenResolutionBucket !in screenResolutionBuckets) {
+                throw ApiErrorException.BadRequestException("Invalid payload: unknown context.screenResolutionBucket")
             }
 
             context.userAgent?.let { userAgent ->

@@ -20,7 +20,6 @@ import {
 } from "../../../core/endpointTransport.js";
 import { useLumiSurveyState } from "../../../core/useLumiSurvey.js";
 import { validateAnswers } from "../../../core/validation.js";
-import { getVisibilityMetadata } from "../../../core/visibilityMetadata.js";
 import { buildCanonicalSurvey } from "../../shared/canonicalSurvey.js";
 import {
   focusIsNowhere,
@@ -194,15 +193,12 @@ export function useSurveyFlow({
   const panelId = `${domIdPrefix}-dock-panel`;
 
   // Auto-collect system context and merge with user-provided context
-  const enrichedContext = useEnrichedContext(context, {
-    collectLocation: config.collectLocation,
-    simulatedViewport: config.simulatedViewport,
-    surveyWindow,
-  });
-  const visibilityMetadata = useMemo(
-    () => getVisibilityMetadata(enrichedContext),
-    [enrichedContext],
-  );
+  const { context: submissionContext, metadata: visibilityMetadata } =
+    useEnrichedContext(context, {
+      collectLocation: config.collectLocation,
+      simulatedViewport: config.simulatedViewport,
+      surveyWindow,
+    });
 
   // `{ endpoint }` is often written inline, so key the built-in transport on
   // the string and not on the object.
@@ -252,10 +248,11 @@ export function useSurveyFlow({
         questions,
         transport: activeTransport ?? MISSING_TRANSPORT,
         events,
-        context: enrichedContext,
+        context: submissionContext,
         surveyType,
       },
       source === "document-v1",
+      visibilityMetadata,
     );
 
   const documentVisibility = useMemo(

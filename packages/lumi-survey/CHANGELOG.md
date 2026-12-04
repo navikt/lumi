@@ -6,6 +6,15 @@ This project follows SemVer.
 
 ## [2.6.1] - Unreleased
 
+### Changed
+
+- `LumiSurveyDock` and `LumiSurveyInline` send the device type and, when
+  available, the screen size group in `context.screenResolutionBucket`.
+  Exact viewport and screen dimensions and the user agent stay in the
+  browser for existing `METADATA` conditions.
+  Deploy Lumi API with support for `screenResolutionBucket` before publishing
+  this widget version. Older API versions reject the new field.
+
 ### Fixed
 
 - Closing the dock restores focus to the previous element in an iframe or a
@@ -14,7 +23,7 @@ This project follows SemVer.
   question has become visible on a previously visited page.
 - Console messages for the built-in transport omit the configured endpoint and
   report the validation problem or the HTTP status and failure reason.
-- Surveys rendered into an iframe through a portal report the iframe's
+- Surveys rendered into an iframe through a portal measure the iframe's
   viewport. Device-based visibility also uses that viewport when browser
   device hints are unavailable.
 

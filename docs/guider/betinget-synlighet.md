@@ -156,6 +156,8 @@ Synligheten kan også styres av konteksten, for eksempel brukerens rolle. Da har
 | `url` | `context` | Samles aldri inn automatisk |
 | Egendefinerte nøkler | `context.tags` | For eksempel `rolle`, `tjeneste` eller `abTest` |
 
+`viewport`, `screenResolution` og `userAgent` kan brukes i lokale vilkår også når widgeten sender bare enhetstype og skjermgruppe med svaret.
+
 Nøklene i `context.tags` ligger på toppnivå. `context.tags.rolle` brukes derfor som `key: "rolle"`. Et systemfelt med en definert verdi går foran en tag med samme navn. `context.debug` er ikke tilgjengelig i synlighetsregler.
 
 ### Reglene TypeScript sjekker

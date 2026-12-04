@@ -180,8 +180,8 @@ export interface LumiSurveyBehavior {
 
   /**
    * Simulate a viewport for embedded previews: the dock sizes itself from
-   * this instead of the real window, and auto-collected `viewport`/
-   * `deviceType` context reflects the simulation. Production behavior is
+   * this instead of the real window, and the local `viewport` and
+   * submitted `deviceType` reflect the simulation. Production behavior is
    * unchanged when unset.
    */
   simulatedViewport?: { width: number; height: number };
