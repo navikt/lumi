@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import readExcelFile from "read-excel-file/node";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -127,29 +127,43 @@ describe("export helpers", () => {
     expect(lines).toEqual([lines[0], lines[1], ""]);
   });
 
-  it("toMockExcelBase64 mirrors the API columns", async () => {
-    const item = makeFeedback({ sensitiveDataRedacted: true });
-    const base64 = await toMockExcelBase64([item] as unknown as FeedbackDto[]);
-
-    const buf = Buffer.from(base64, "base64");
-    expect(buf.subarray(0, 2).toString("utf-8")).toBe("PK");
-
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buf as unknown as ArrayBuffer);
-    const sheet = workbook.getWorksheet("Feedback");
-    expect(sheet?.getRow(1).values).toEqual([
-      undefined,
-      "ID",
-      "Tidspunkt",
-      "App",
-      "Survey",
-      "Vurdering",
-      "Tilbakemelding",
-      "Sensitiv data fjernet",
-      "Skjermbredde",
-      "Skjermhøyde",
+  it("exports the Feedback sheet with text cells in API column order", async () => {
+    const item = makeFeedback({
+      id: " =1+1",
+      app: "Blåbær & <moreller>",
+      sensitiveDataRedacted: true,
+    });
+    const base64 = await toMockExcelBase64([item]);
+    const sheets = await readExcelFile(Buffer.from(base64, "base64"));
+    expect(sheets).toEqual([
+      {
+        sheet: "Feedback",
+        data: [
+          [
+            "ID",
+            "Tidspunkt",
+            "App",
+            "Survey",
+            "Vurdering",
+            "Tilbakemelding",
+            "Sensitiv data fjernet",
+            "Skjermbredde",
+            "Skjermhøyde",
+          ],
+          [
+            "' =1+1",
+            "2026-01-01T12:00:00Z",
+            "Blåbær & <moreller>",
+            "survey-1",
+            "2",
+            'Hei, "verden"\nNy linje',
+            "Ja",
+            "1170",
+            "2532",
+          ],
+        ],
+      },
     ]);
-    expect(sheet?.getRow(2).getCell(7).value).toBe("Ja");
   });
 
   it("readExportCounts parses the count headers", () => {

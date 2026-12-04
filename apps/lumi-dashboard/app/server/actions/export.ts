@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import ExcelJS from "exceljs";
+import writeExcelFile from "write-excel-file/node";
 import {
   assertMockAnalysisBudget,
   usesInMemoryFeedbackFilters,
@@ -140,23 +140,21 @@ export function toMockCsv(items: typeof mockFeedbackItems): string {
 
 export const toMockExcelBase64 = createServerOnlyFn(
   async (items: typeof mockFeedbackItems): Promise<string> => {
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Feedback");
-
-    sheet.columns = EXPORT_COLUMNS.map((column) => ({
-      header: column.excel,
-      width: column.width,
-    }));
-
-    const sanitize = (v: string) => (isPotentialCsvFormula(v) ? `'${v}` : v);
-
+    const rows: string[][] = [EXPORT_COLUMNS.map((column) => column.excel)];
     for (const item of items) {
       const redacted = item.sensitiveDataRedacted ? "Ja" : "Nei";
-      sheet.addRow(toExportRow(item, redacted).map(sanitize));
+      rows.push(
+        toExportRow(item, redacted).map((value) =>
+          isPotentialCsvFormula(value) ? `'${value}` : value,
+        ),
+      );
     }
 
-    const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
-    return Buffer.from(buffer).toString("base64");
+    const file = await writeExcelFile(rows, {
+      sheet: "Feedback",
+      columns: EXPORT_COLUMNS.map(({ width }) => ({ width })),
+    }).toBuffer();
+    return file.toString("base64");
   },
 );
 
