@@ -179,9 +179,11 @@ function SurveyWorkshopEditorRoute() {
 
   // When opening an older cached draft, wait for the mount refetch before
   // accepting edits. A late 404 must not replace a draft someone is typing in.
+  // Without a network the refetch is paused, and it finishes after the
+  // connection is back.
   if (
     projectQuery.isPending ||
-    (projectQuery.isFetching && !projectQuery.isFetchedAfterMount)
+    (projectQuery.fetchStatus !== "idle" && !projectQuery.isFetchedAfterMount)
   ) {
     return (
       <Box as="main" padding="space-32" className={styles.loading}>
