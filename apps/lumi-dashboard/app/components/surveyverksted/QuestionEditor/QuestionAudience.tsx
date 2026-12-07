@@ -101,14 +101,14 @@ export function QuestionAudience({
       {(!editing || !simple || locked) && (
         <BodyShort size="small">
           {question.visibleIf
-            ? (summary ?? "Har en tilpasset svarregel")
-            : "Alle som deltar"}
+            ? (summary ?? "Har en tilpasset regel")
+            : "Alle brukerne"}
         </BodyShort>
       )}
       {mode === "answered" && source && !source.required && (
         <Alert variant="info" size="small">
-          Spørsmål {questions.indexOf(source) + 1} er valgfritt. Hopper
-          respondenten over det, vises ikke dette spørsmålet.
+          Spørsmål {questions.indexOf(source) + 1} er valgfritt. Hopper brukeren
+          over det, vises ikke dette spørsmålet.
         </Alert>
       )}
       {!editing && !locked && (index > 0 || question.visibleIf) && (
@@ -129,7 +129,7 @@ export function QuestionAudience({
               value={mode}
               onChange={changeMode}
             >
-              <Radio value="all">Alle som deltar</Radio>
+              <Radio value="all">Alle brukerne</Radio>
               {options.length > 0 && (
                 <Radio value="answers">De som velger bestemte svar</Radio>
               )}
@@ -172,8 +172,7 @@ export function QuestionAudience({
         ) : (
           <>
             <Alert variant="info" size="small">
-              Dette spørsmålet har en tilpasset svarregel. Den er beholdt og kan
-              redigeres her.
+              Dette spørsmålet har en tilpasset regel. Du kan redigere den her.
             </Alert>
             <ConditionEditor
               condition={question.visibleIf}

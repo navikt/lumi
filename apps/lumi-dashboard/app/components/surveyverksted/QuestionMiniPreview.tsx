@@ -100,8 +100,7 @@ function MiniField({ question }: { question: SurveyQuestionV1 }) {
             ...core,
             minRows: 2,
             placeholder:
-              core.placeholder?.trim() ||
-              "Respondenten skriver svaret sitt her",
+              core.placeholder?.trim() || "Brukeren skriver svaret sitt her",
           }}
           value={undefined}
           onChange={noop}

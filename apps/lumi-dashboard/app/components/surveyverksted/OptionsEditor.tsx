@@ -13,7 +13,6 @@ import {
 } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
 import type { MoveDirection } from "~/utils/surveyDocument";
-import { ChangeToCustomReportButton } from "./SurveyReportChoice";
 import styles from "./verksted.module.css";
 
 export interface OptionsEditorProps {
@@ -154,12 +153,7 @@ export function OptionsEditor({
         ))}
       </ol>
       {lockStructure ? (
-        <div>
-          <Detail>
-            For å legge til eller fjerne svar må du bytte til egne spørsmål.
-          </Detail>
-          <ChangeToCustomReportButton questionId={questionId} />
-        </div>
+        <Detail>Svarene er faste. Du kan endre teksten på dem.</Detail>
       ) : (
         <Button
           type="button"

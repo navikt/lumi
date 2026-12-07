@@ -12,7 +12,7 @@ import {
   addPage,
   addQuestion,
   allowedConditionOperators,
-  availableReportChanges,
+  availableTypeChanges,
   buildVisibleIf,
   changeQuestionType,
   commitOptionLabel,
@@ -1091,7 +1091,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "task",
       message:
-        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave dere vil måle.",
+        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave du vil måle.",
     });
   });
 
@@ -1107,7 +1107,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "task",
       message:
-        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave dere vil måle.",
+        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave du vil måle.",
     });
   });
 
@@ -1273,7 +1273,7 @@ describe("findHandoffIssues", () => {
   });
 });
 
-describe("availableReportChanges", () => {
+describe("availableTypeChanges", () => {
   const discovery = createDiscoverySurveyDocument();
   const topTasks = createTopTasksSurveyDocument({
     tasks: [
@@ -1291,18 +1291,18 @@ describe("availableReportChanges", () => {
   });
 
   it.each([discovery, topTasks, priority])(
-    "offers the original report from a saved Custom draft",
+    "offers the original type from a saved Custom draft",
     (template) => {
       const custom: SurveyDocumentV1 = JSON.parse(
         JSON.stringify({ ...template, type: "custom" }),
       );
-      expect(availableReportChanges(template)).toEqual(["custom"]);
-      expect(availableReportChanges(custom)).toEqual([template.type]);
+      expect(availableTypeChanges(template)).toEqual(["custom"]);
+      expect(availableTypeChanges(custom)).toEqual([template.type]);
       expect(custom).toEqual({ ...template, type: "custom" });
     },
   );
 
-  it("offers every compatible report without selecting one", () => {
+  it("offers every type the questions fit without selecting one", () => {
     const custom: SurveyDocumentV1 = {
       ...discovery,
       type: "custom",
@@ -1312,19 +1312,14 @@ describe("availableReportChanges", () => {
         ...priority.pages,
       ],
     };
-    expect(availableReportChanges(custom)).toEqual([
-      "discovery",
-      "taskPriority",
-    ]);
+    expect(availableTypeChanges(custom)).toEqual(["discovery", "taskPriority"]);
   });
 
-  it("keeps the rating setup outside the report switch", () => {
-    expect(availableReportChanges({ ...discovery, type: "rating" })).toEqual(
-      [],
-    );
+  it("offers no type change for a rating draft", () => {
+    expect(availableTypeChanges({ ...discovery, type: "rating" })).toEqual([]);
   });
 
-  it("recognizes the extra authoring constraints before offering a report", () => {
+  it("recognizes the extra authoring constraints before offering a type", () => {
     const custom = structuredClone(discovery);
     custom.type = "custom";
     const success = custom.pages
@@ -1332,17 +1327,17 @@ describe("availableReportChanges", () => {
       .find((q) => q.id === "success");
     if (success?.type !== "singleChoice") throw new Error("missing outcome");
     success.randomize = true;
-    expect(availableReportChanges(custom)).toEqual([]);
+    expect(availableTypeChanges(custom)).toEqual([]);
     delete success.randomize;
     success.options.push({ value: "unknown", label: "Vet ikke" });
-    expect(availableReportChanges(custom)).toEqual([]);
+    expect(availableTypeChanges(custom)).toEqual([]);
 
     const onlyOther = structuredClone(topTasks);
     onlyOther.type = "custom";
     const task = onlyOther.pages[0].questions[0];
     if (task.type !== "singleChoice") throw new Error("missing task");
     task.options = [{ value: "other", label: "Annet" }];
-    expect(availableReportChanges(onlyOther)).toEqual([]);
+    expect(availableTypeChanges(onlyOther)).toEqual([]);
   });
 
   it.each([
@@ -1360,7 +1355,7 @@ describe("availableReportChanges", () => {
         prompt: "Eldre spørsmål",
       });
       expect(
-        availableReportChanges({ ...ambiguous, type: "custom" }),
+        availableTypeChanges({ ...ambiguous, type: "custom" }),
       ).not.toContain(template.type);
       expect(getSpecializedAuthoringContractIssues(ambiguous)).toContainEqual({
         fieldId: alias,
@@ -1376,11 +1371,11 @@ describe("availableReportChanges", () => {
     const older = structuredClone(discovery);
     older.pages[0].questions[0].id = "discoveredTask";
     older.pages[1].questions[0].id = "taskSuccess";
-    expect(availableReportChanges({ ...older, type: "custom" })).toEqual([]);
+    expect(availableTypeChanges({ ...older, type: "custom" })).toEqual([]);
     expect(repairSpecializedSurveyDocument(older)).toBe(older);
   });
 
-  it("only repairs the report constraints on a question of the correct type", () => {
+  it("only repairs a fixed question that has the correct answer type", () => {
     const broken = structuredClone(discovery);
     const task = broken.pages[0].questions[0];
     if (task.type !== "text") throw new Error("missing text question");
@@ -1567,7 +1562,7 @@ describe("survey screen content", () => {
       issues.some((issue) => /velkomst.*tittel/i.test(issue.message)),
     ).toBe(true);
     expect(
-      issues.some((issue) => /bekreftelse.*tittel/i.test(issue.message)),
+      issues.some((issue) => /takkesiden.*tittel/i.test(issue.message)),
     ).toBe(true);
 
     const valid = setSurveySuccess(

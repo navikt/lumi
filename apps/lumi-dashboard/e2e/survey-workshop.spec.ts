@@ -41,39 +41,63 @@ async function expectNoAxeViolations(page: import("@playwright/test").Page) {
   expect(accessibility.violations).toEqual([]);
 }
 
-test("compares all five setups before creating a draft with a question of its own", async ({
+test("compares the five survey types before creating a draft with a question of its own", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/surveyverksted");
   const group = page.getByRole("radiogroup", {
-    name: "Hvilket oppsett vil dere starte med?",
+    name: "Hva vil dere finne ut?",
   });
+  const type = (question: RegExp) =>
+    group.getByRole("radio", { name: question });
+  const rating = type(/Hva synes brukerne om tjenesten\? Vurdering/);
+  const discovery = type(/Hva kommer brukerne for å gjøre\? Discovery/);
+  const topTasks = type(
+    /Får brukerne gjort de vanligste oppgavene\? Top Tasks/,
+  );
+  const ownQuestions = type(/Noe annet Custom/);
   await expect(group.getByRole("radio")).toHaveCount(5);
   await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+  // All five are on screen at once, each with the one thing that sets it
+  // apart: here, whether the user writes the task or picks it from a list.
   await expect(
-    group.getByText(/må dere beholde prioriteringsspørsmålet/),
+    group.getByText(
+      "Ingen spørsmål er gitt på forhånd. Teamet setter sammen surveyen selv.",
+    ),
   ).toBeInViewport({ ratio: 1 });
+  await expect(discovery).toHaveAccessibleDescription(
+    "Brukeren skriver oppgaven med egne ord og svarer på om hen fikk gjort den.",
+  );
+  await expect(topTasks).toHaveAccessibleDescription(
+    "Brukeren velger oppgaven fra teamets liste og svarer på om hen fikk gjort den.",
+  );
   await expect(
-    group.getByRole("radio", { name: /Task Priority/ }),
-  ).toHaveAccessibleDescription(/beholde prioriteringsspørsmålet/);
-  await expect(
-    page.getByRole("heading", { name: "Teamets surveys" }),
+    page.getByRole("heading", { name: "Teamets surveyer" }),
   ).toBeInViewport();
   const team = await page.getByLabel("Team", { exact: true }).inputValue();
   await page.getByLabel("Navn på utkastet").fill("Erfaringer med søk");
   await page.getByLabel("Foreslått survey-ID").fill("sok-v2");
   await page.getByRole("button", { name: "Opprett utkast" }).click();
-  const ownQuestions = group.getByRole("radio", { name: /Lage egne spørsmål/ });
-  await expect(ownQuestions).toBeFocused();
-  await expect(ownQuestions).toHaveAccessibleDescription(/Velg et oppsett/);
+  await expect(rating).toBeFocused();
+  await expect(rating).toHaveAccessibleDescription(/Velg en surveytype/);
+  // The arrow keys move between the choices, past the last to the first.
   await page.keyboard.press("Space");
+  await expect(rating).toBeChecked();
   await page.keyboard.press("ArrowDown");
-  await expect(
-    group.getByRole("radio", { name: /Få en vurdering/ }),
-  ).toBeChecked();
+  await expect(discovery).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(topTasks).toBeChecked();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(ownQuestions).toBeChecked();
+  await expect(ownQuestions).toBeFocused();
+  // The choice stays marked while the author fills in the rest.
+  await topTasks.check();
+  await page.getByLabel("Navn på utkastet").focus();
+  await expect(topTasks).toBeChecked();
+  await ownQuestions.check();
   await expect(page.getByLabel("Team", { exact: true })).toHaveValue(team);
   await expect(page.getByLabel("Navn på utkastet")).toHaveValue(
     "Erfaringer med søk",
@@ -83,7 +107,7 @@ test("compares all five setups before creating a draft with a question of its ow
   const prompt = page.getByRole("textbox", { name: "Spørsmålstekst" });
   await expect(prompt).toHaveValue("");
   await expect(prompt).toHaveAccessibleDescription(
-    "Skriv spørsmålet slik deltakeren skal se det.",
+    "Skriv spørsmålet slik brukeren skal se det.",
   );
   await page.getByRole("button", { name: "Del med utvikler" }).click();
   const dialog = page.getByRole("dialog", { name: "Del med utvikler" });
@@ -106,7 +130,7 @@ test("compares all five setups before creating a draft with a question of its ow
   const code = page.locator("pre").filter({ hasText: "Hva lette du etter?" });
   await expect(code).toContainText('"type": "custom"');
   await expect(code).not.toContainText(
-    "Skriv spørsmålet slik deltakeren skal se det.",
+    "Skriv spørsmålet slik brukeren skal se det.",
   );
 });
 
@@ -119,7 +143,7 @@ test("creates, edits, previews and shares a survey draft", async ({ page }) => {
   );
   await page.getByLabel("Foreslått survey-ID").fill("e2e-survey-v1");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -183,7 +207,7 @@ test("creates, edits, previews and shares a survey draft", async ({ page }) => {
   await expectNoAxeViolations(page);
 
   const previewPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
+  await page.getByRole("button", { name: "Åpne i egen fane" }).click();
   const preview = await previewPromise;
 
   await expect(
@@ -212,9 +236,7 @@ test("creates, edits, previews and shares a survey draft", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Klar til bruk" }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Første delte versjon i prosjektet."),
-  ).toBeVisible();
+  await expect(page.getByText("Første delte versjon.")).toBeVisible();
   // The same version as the example for the app below it, which sends the
   // answers with `transport={{ endpoint }}`.
   await expect(
@@ -282,7 +304,7 @@ test("shares a changed choice limit with the same survey id and keeps the origin
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("E2E delte valggrenser");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -316,7 +338,8 @@ test("shares a changed choice limit with the same survey id and keeps the origin
   await page.getByRole("button", { name: "Del med utvikler" }).click();
   await expect(
     page.getByRole("status").filter({
-      hasText: "Spørsmålene eller svaroppsettet er endret siden versjon 1",
+      hasText:
+        "Spørsmålene eller måten de besvares på, er endret siden versjon 1",
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Del versjon 2" }).click();
@@ -346,10 +369,10 @@ test("starts a verified specialized survey from plain-language choices", async (
   await page.goto("/surveyverksted");
 
   const discovery = page.getByRole("radio", {
-    name: /Finne ut hva brukerne kom for å gjøre/,
+    name: /Hva kommer brukerne for å gjøre\?/,
   });
   await expect(discovery).toHaveAccessibleDescription(
-    /beholde begge spørsmålene/,
+    /Brukeren skriver oppgaven med egne ord/,
   );
   await discovery.check();
 
@@ -359,9 +382,12 @@ test("starts a verified specialized survey from plain-language choices", async (
     name: "Rediger spørsmål",
     exact: true,
   });
-  await expect(editor.getByLabel("Spørsmålstekst")).toHaveAccessibleDescription(
-    /hvilke oppgaver brukerne kom for å gjøre/,
-  );
+  await expect(
+    editor.getByRole("heading", { name: "Fast spørsmål i Discovery" }),
+  ).toBeVisible();
+  await expect(
+    editor.getByText(/bruker svarene til å finne oppgavene som går igjen/),
+  ).toBeVisible();
   await expect(
     editor.getByRole("button", { name: "Handlinger", exact: true }),
   ).toHaveCount(0);
@@ -386,7 +412,7 @@ test("turns a Top Tasks example into a protected, shareable analysis", async ({
 }, testInfo) => {
   await page.goto("/surveyverksted");
   await page
-    .getByRole("radio", { name: /Se hvor mange som lykkes med hver oppgave/ })
+    .getByRole("radio", { name: /Får brukerne gjort de vanligste oppgavene\?/ })
     .check();
   await page
     .getByLabel("Navn på utkastet")
@@ -414,7 +440,7 @@ test("turns a Top Tasks example into a protected, shareable analysis", async ({
   await page.getByRole("button", { name: "Handlinger for side 1" }).click();
   await expect(
     page.getByRole("menuitem", {
-      name: "Siden inneholder et spørsmål som må være med",
+      name: "Siden har et fast spørsmål",
     }),
   ).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
@@ -435,7 +461,7 @@ test("replaces both Task Priority examples before sharing", async ({
   await page.goto("/surveyverksted");
   await page
     .getByRole("radio", {
-      name: /Finne ut hvilke oppgaver brukerne prioriterer/,
+      name: /Hvilke oppgaver er viktigst for brukerne\?/,
     })
     .check();
   await page
@@ -480,11 +506,11 @@ test("replaces both Task Priority examples before sharing", async ({
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await maxSelections.fill("");
     await page
-      .getByRole("button", { name: "Gjenopprett spørsmål for Task Priority" })
+      .getByRole("button", { name: "Gjenopprett de faste spørsmålene" })
       .click();
-    const repairNotice = page
-      .locator('div[tabindex="-1"]')
-      .filter({ hasText: "Spørsmålene for Task Priority er gjenopprettet" });
+    const repairNotice = page.locator('div[tabindex="-1"]').filter({
+      hasText: "De faste spørsmålene i Task Priority er gjenopprettet",
+    });
     await expect(repairNotice).toBeFocused();
     await expect(maxSelections).toHaveValue("2");
   }
@@ -504,7 +530,7 @@ test("authors intro and confirmation screens that render in the real widget", as
 }) => {
   await page.goto("/surveyverksted");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByLabel("Navn på utkastet").fill("Skjerm-utkast");
   // Install before the editor creates its preview timers.
@@ -593,7 +619,7 @@ test("authors intro and confirmation screens that render in the real widget", as
 
   // The full-tab preview runs the real intro flow.
   const previewPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
+  await page.getByRole("button", { name: "Åpne i egen fane" }).click();
   const preview = await previewPromise;
   await expect(
     preview.getByRole("heading", { name: "Velkommen" }),
@@ -651,7 +677,7 @@ test("deletes a draft from the index after confirmation", async ({ page }) => {
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill(draftName);
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -706,7 +732,7 @@ test("deletes a draft from the index after confirmation", async ({ page }) => {
   await expect(page.getByText(draftName)).toHaveCount(0);
   // The native dialog lost its trigger — focus lands on the list heading.
   await expect(
-    page.getByRole("heading", { name: "Teamets surveys" }),
+    page.getByRole("heading", { name: "Teamets surveyer" }),
   ).toBeFocused();
 
   // History back is an SPA navigation: with the caches evicted both routes
@@ -731,7 +757,7 @@ test("the delete dialog refuses to close while deletion is pending", async ({
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill(draftName);
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -791,7 +817,7 @@ test("undo restores the deletion without losing later edits, and sharing surface
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Angre-utkast");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -897,7 +923,7 @@ test("the navigation flush is single-flight and never races the autosave", async
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Flush-koordinator");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -963,7 +989,7 @@ test("a flush inherits a failed save instead of repeating it", async ({
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Konflikt-test");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1015,7 +1041,7 @@ test("navigation saves a reverted edit after an in-flight save completes", async
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Tilbakeført utkast");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1093,7 +1119,7 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Ukjent lagringsutfall");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1203,8 +1229,11 @@ test("an uncertain save requires a reload before saving or sharing", async ({
   // Even if the local draft matches the old version, the server may differ.
   await draftField(page).fill("Endret i en annen fane");
   await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+    page.getByText("Egen fane er klar når utkastet er lagret"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Åpne i egen fane" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Til Surveyverksted" }).click();
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0]).toContain("kan ha blitt fullført");
@@ -1355,7 +1384,7 @@ test("configures and previews a searchable multi-choice question", async ({
     .getByLabel("Navn på utkastet")
     .fill(`Søkbart flervalg ${testInfo.workerIndex}-${Date.now()}`);
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1424,7 +1453,7 @@ test("a visibility condition set in the editor gates the question live in the st
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Betinget-utkast");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1457,7 +1486,7 @@ test("a visibility condition set in the editor gates the question live in the st
 
   // multiChoice references only offer operators that can match arrays,
   // and CONTAINS gates live in the stage.
-  await page.getByRole("button", { name: "Vurdering" }).click();
+  await page.getByRole("button", { name: "Vurdering", exact: true }).click();
   await page.getByRole("menuitem", { name: /Flervalg/ }).click();
   await page
     .getByRole("button", { name: /Vis bare hvis/ })
@@ -1490,7 +1519,7 @@ test("an any/all group over two conditions gates the question live in the stage"
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Gruppe-utkast");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
@@ -1579,7 +1608,7 @@ test("follow-up branches read live in the cards and in the flow overview", async
   await page.goto("/surveyverksted");
   await page.getByLabel("Navn på utkastet").fill("Gren-utkast");
   await page
-    .getByRole("radio", { name: /Få en vurdering av tjenesten/ })
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);

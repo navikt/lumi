@@ -1,11 +1,12 @@
 import {
   ArrowLeftIcon,
   CogIcon,
-  ExternalLinkIcon,
   PencilIcon,
+  PlayIcon,
 } from "@navikt/aksel-icons";
 import { Button, Detail, HStack, TextField, Tooltip } from "@navikt/ds-react";
 import { memo, useEffect, useRef, useState } from "react";
+import { SurveyTypeButton } from "./SurveyTypeChange";
 import styles from "./verksted.module.css";
 
 export type SaveState = "saved" | "saving" | "error" | "uncertain" | "missing";
@@ -23,7 +24,10 @@ export interface EditorTopbarProps {
   surveyId: string;
   team: string;
   saveState: SaveState;
-  previewHref: string | null;
+  /** True while the author answers the survey instead of editing it. */
+  trying?: boolean;
+  /** Left out where the editor has no way to try the whole survey. */
+  onToggleTry?: () => void;
   onRename: (name: string) => void;
   onBack: () => void;
   onOpenSettings: () => void;
@@ -35,7 +39,8 @@ export const EditorTopbar = memo(function EditorTopbar({
   surveyId,
   team,
   saveState,
-  previewHref,
+  trying = false,
+  onToggleTry,
   onRename,
   onBack,
   onOpenSettings,
@@ -154,6 +159,7 @@ export const EditorTopbar = memo(function EditorTopbar({
             {team}
           </Detail>
         </div>
+        <SurveyTypeButton />
       </HStack>
 
       <HStack
@@ -183,30 +189,18 @@ export const EditorTopbar = memo(function EditorTopbar({
             onClick={onOpenSettings}
           />
         </Tooltip>
-        {previewHref ? (
+        {onToggleTry && (
           <Button
-            as="a"
-            href={previewHref}
-            target="_blank"
-            rel="noreferrer"
+            type="button"
             variant="secondary"
             size="small"
-            icon={<ExternalLinkIcon aria-hidden />}
+            icon={
+              trying ? <ArrowLeftIcon aria-hidden /> : <PlayIcon aria-hidden />
+            }
+            onClick={onToggleTry}
           >
-            Prøv i egen fane
+            {trying ? "Tilbake til redigeringen" : "Prøv surveyen"}
           </Button>
-        ) : (
-          <Tooltip content="Tilgjengelig når utkastet er lagret" describesChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="small"
-              icon={<ExternalLinkIcon aria-hidden />}
-              disabled
-            >
-              Prøv i egen fane
-            </Button>
-          </Tooltip>
         )}
         <Button type="button" size="small" onClick={onOpenShare}>
           Del med utvikler

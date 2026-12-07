@@ -56,7 +56,7 @@ async function renderIndex(canSave: boolean) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByText("Ingen surveys ennå");
+  await screen.findByText("Ingen surveyer ennå");
 }
 
 afterEach(() => {
@@ -98,14 +98,14 @@ describe("starting a survey draft", () => {
     await renderIndex(true);
     const submit = screen.getByRole("button", { name: "Opprett utkast" });
     await user.click(submit);
-    const ownQuestions = screen.getByRole("radio", {
-      name: /Lage egne spørsmål/,
+    const firstType = screen.getByRole("radio", {
+      name: /Hva synes brukerne om tjenesten\?/,
     });
-    expect(ownQuestions).toHaveFocus();
-    expect(ownQuestions).toHaveAccessibleDescription(
-      /Velg et oppsett for å opprette utkastet/,
+    expect(firstType).toHaveFocus();
+    expect(firstType).toHaveAccessibleDescription(
+      /Velg en surveytype for å opprette utkastet/,
     );
-    await user.click(ownQuestions);
+    await user.click(firstType);
     await user.click(submit);
     expect(
       screen.getByRole("textbox", { name: "Navn på utkastet" }),

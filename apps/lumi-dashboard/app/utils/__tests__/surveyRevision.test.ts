@@ -56,19 +56,19 @@ describe("describeRevisionChanges for screens", () => {
 
     expect(
       describeRevisionChanges(shared(withIntro), shared(document)),
-    ).toContain("Velkomstside er lagt til.");
+    ).toContain("Velkomstsiden er lagt til.");
     expect(
       describeRevisionChanges(shared(document), shared(withIntro)),
-    ).toContain("Velkomstside er fjernet.");
+    ).toContain("Velkomstsiden er fjernet.");
     expect(
       describeRevisionChanges(shared(withChangedIntro), shared(withIntro)),
     ).toContain("Velkomstsiden er endret.");
     expect(
       describeRevisionChanges(shared(withSuccess), shared(document)),
-    ).toContain("Bekreftelse etter innsending er lagt til.");
+    ).toContain("Takkesiden er lagt til.");
     expect(
       describeRevisionChanges(shared(document), shared(withSuccess)),
-    ).toContain("Bekreftelse etter innsending er fjernet.");
+    ).toContain("Takkesiden er fjernet.");
   });
 });
 
@@ -184,11 +184,11 @@ describe("survey revision exports", () => {
     };
 
     expect(describeRevisionChanges(shared(changed), shared(document))).toEqual([
-      "Tittel eller beskrivelse er endret på 1 side(r).",
+      "Tittel eller beskrivelse er endret på 1 side.",
       "Teksten er endret i 1 spørsmål.",
     ]);
     expect(describeRevisionChanges(shared(document))).toEqual([
-      "Første delte versjon i prosjektet.",
+      "Første delte versjon.",
     ]);
   });
 
@@ -241,7 +241,7 @@ describe("survey identity in shared versions", () => {
     };
     const differences = describeRevisionChanges(changed, previous);
     expect(differences).toContain(
-      "Rapporten i dashboardet er endret fra Vurdering til Custom.",
+      "Surveytypen er endret fra Vurdering til Custom.",
     );
     expect(differences).toContainEqual(
       expect.stringContaining("må den bruke en ny survey-ID"),
@@ -273,7 +273,7 @@ describe("describeRevisionChanges for the presentation", () => {
         shared(document, atContent),
         shared(document, atContent),
       ),
-    ).toEqual(["Ingen semantiske endringer oppdaget."]);
+    ).toEqual(["Ingen endringer siden forrige delte versjon."]);
   });
 
   it("lists a moved survey together with changes in the document", () => {
@@ -286,7 +286,7 @@ describe("describeRevisionChanges for the presentation", () => {
       describeRevisionChanges(shared(changed, atContent), shared(document)),
     ).toEqual([
       "Visningen er endret fra «Flytende panel» til «Ved innholdet».",
-      "Tittel eller beskrivelse er endret på 1 side(r).",
+      "Tittel eller beskrivelse er endret på 1 side.",
     ]);
   });
 
@@ -299,7 +299,7 @@ describe("describeRevisionChanges for the presentation", () => {
       "Visningen kunne ikke hentes, så den er ikke sammenlignet.";
     expect(
       describeRevisionChanges(shared(document, atContent), unknown),
-    ).toEqual([`Ingen endringer i surveydokumentet. ${notCompared}`]);
+    ).toEqual([`Ingen endringer i spørsmålene. ${notCompared}`]);
     const changed: SurveyDocumentV1 = {
       ...document,
       pages: [{ ...document.pages[0], title: "Hvordan gikk det?" }],
@@ -309,10 +309,7 @@ describe("describeRevisionChanges for the presentation", () => {
         { ...shared(changed), presentationUnknown: true },
         shared(document, atContent),
       ),
-    ).toEqual([
-      "Tittel eller beskrivelse er endret på 1 side(r).",
-      notCompared,
-    ]);
+    ).toEqual(["Tittel eller beskrivelse er endret på 1 side.", notCompared]);
   });
 });
 

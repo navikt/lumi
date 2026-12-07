@@ -30,7 +30,7 @@ import {
   type ConditionValueSuggestion,
   type FollowUpBranch,
   followUpBranches,
-  getFixedQuestionDescription,
+  isRequiredSpecializedQuestion,
   isSpecializedQuestionContractValid,
   isSurveyTemplatePlaceholderValue,
   type MoveDirection,
@@ -48,10 +48,7 @@ import {
   questionTypeMeta,
   RATING_VARIANTS,
 } from "./questionTypeMeta";
-import {
-  ChangeToCustomReportButton,
-  questionPromptId,
-} from "./SurveyReportChoice";
+import { FixedQuestionNotice, questionPromptId } from "./SurveyTypeChange";
 import { TypeGallery } from "./TypeGallery";
 import styles from "./verksted.module.css";
 
@@ -121,10 +118,7 @@ export const QuestionCard = memo(function QuestionCard({
     surveyType,
     question,
   );
-  const fixedQuestionDescription = getFixedQuestionDescription(
-    surveyType,
-    question.id,
-  );
+  const fixed = isRequiredSpecializedQuestion(surveyType, question.id);
   const conditionCount = visibleIfLeaves(question.visibleIf).length;
   const collapsedButtonRef = useRef<HTMLButtonElement>(null);
   const promptRef = useRef<HTMLInputElement>(null);
@@ -263,28 +257,17 @@ export const QuestionCard = memo(function QuestionCard({
       </div>
 
       <VStack gap="space-16" className={styles.cardFields}>
+        <FixedQuestionNotice surveyType={surveyType} questionId={question.id} />
         <TextField
           ref={promptRef}
           id={questionPromptId(question.id)}
           label="Spørsmålstekst"
-          description={
-            fixedQuestionDescription ??
-            "Skriv spørsmålet slik deltakeren skal se det."
-          }
+          description="Skriv spørsmålet slik brukeren skal se det."
           value={question.prompt}
           onChange={(event) =>
             onChange((current) => ({ ...current, prompt: event.target.value }))
           }
         />
-        {fixedQuestionDescription &&
-          !(
-            contractLocked &&
-            question.id === SPECIALIZED_SURVEY_FIELD_IDS.success
-          ) && (
-            <div>
-              <ChangeToCustomReportButton questionId={question.id} />
-            </div>
-          )}
         <TextField
           label="Hjelpetekst"
           description="Valgfri støttetekst under spørsmålet"
@@ -377,24 +360,22 @@ export const QuestionCard = memo(function QuestionCard({
             </ActionMenu>
           </div>
         ) : null}
-        {onlyQuestionOnPage &&
-          !fixedQuestionDescription &&
-          onOpenSimpleEditor && (
-            <div>
-              <BodyShort size="small" id={`delete-hint-${question.id}`}>
-                Dette er det eneste spørsmålet på siden. I enkel redigering kan
-                du velge «Slett spørsmål» under «Handlinger».
-              </BodyShort>
-              <Button
-                type="button"
-                size="small"
-                variant="tertiary"
-                onClick={() => onOpenSimpleEditor(question.id)}
-              >
-                Åpne spørsmålet i enkel redigering
-              </Button>
-            </div>
-          )}
+        {onlyQuestionOnPage && !fixed && onOpenSimpleEditor && (
+          <div>
+            <BodyShort size="small" id={`delete-hint-${question.id}`}>
+              Dette er det eneste spørsmålet på siden. I enkel redigering kan du
+              velge «Slett spørsmål» under «Handlinger».
+            </BodyShort>
+            <Button
+              type="button"
+              size="small"
+              variant="tertiary"
+              onClick={() => onOpenSimpleEditor(question.id)}
+            >
+              Åpne spørsmålet i enkel redigering
+            </Button>
+          </div>
+        )}
       </VStack>
 
       <div className={styles.cardFooter}>
@@ -444,7 +425,7 @@ export const QuestionCard = memo(function QuestionCard({
               onClick={onDuplicate}
             />
           </Tooltip>
-          {!fixedQuestionDescription && (
+          {!fixed && (
             <Tooltip content="Slett spørsmålet">
               <Button
                 type="button"

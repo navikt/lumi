@@ -153,9 +153,12 @@ describe("QuestionCanvas specialized contracts", () => {
     expect(
       screen.queryByRole("button", { name: "Slett spørsmålet" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Spørsmålstekst")).toHaveAccessibleDescription(
-      /hvilke oppgaver brukerne kom for å gjøre/,
-    );
+    expect(
+      screen.getByRole("heading", { name: "Fast spørsmål i Discovery" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/bruker svarene til å finne oppgavene som går igjen/),
+    ).toBeVisible();
   });
 
   it("keeps a template option value hidden until its instruction is replaced", () => {

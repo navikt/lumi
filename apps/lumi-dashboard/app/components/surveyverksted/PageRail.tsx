@@ -12,7 +12,7 @@ import type { SurveyPageV1 } from "@navikt/lumi-survey";
 import { memo } from "react";
 import type { MoveDirection } from "~/utils/surveyDocument";
 import { questionTypeMeta } from "./questionTypeMeta";
-import { useChangeToCustomReport } from "./SurveyReportChoice";
+import { CHANGE_TO_CUSTOM, useChangeToCustom } from "./SurveyTypeChange";
 import { SortableList, useSortableItem } from "./sortable";
 import styles from "./verksted.module.css";
 
@@ -103,7 +103,7 @@ const RailItem = memo(function RailItem({
   onDelete: (pageId: string) => void;
 }) {
   const sortable = useSortableItem(page.id);
-  const changeReport = useChangeToCustomReport();
+  const changeToCustom = useChangeToCustom();
   const conditionalCount = page.questions.filter(
     (question) => question.visibleIf,
   ).length;
@@ -209,14 +209,14 @@ const RailItem = memo(function RailItem({
             icon={<TrashIcon aria-hidden />}
           >
             {protectedFromDeletion
-              ? "Siden inneholder et spørsmål som må være med"
+              ? "Siden har et fast spørsmål"
               : "Slett side"}
           </ActionMenu.Item>
-          {protectedFromDeletion && changeReport && (
+          {protectedFromDeletion && changeToCustom && (
             <ActionMenu.Item
-              onSelect={() => requestAnimationFrame(() => changeReport())}
+              onSelect={() => requestAnimationFrame(() => changeToCustom())}
             >
-              Bytt til egne spørsmål
+              {CHANGE_TO_CUSTOM}
             </ActionMenu.Item>
           )}
         </ActionMenu.Content>

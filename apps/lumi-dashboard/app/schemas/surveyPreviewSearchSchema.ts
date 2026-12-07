@@ -6,7 +6,7 @@ function optionalParam<T extends z.ZodType>(schema: T) {
 }
 
 /**
- * Search params for /survey-preview. «Prøv i egen fane» in Surveyverksted
+ * Search params for /survey-preview. «Åpne i egen fane» in Surveyverksted
  * always adds team and projectId. They are optional here, so an address
  * without them gets an explanation instead of an error page with HTTP 500.
  * Unlike the dashboard's search params, a value that is present must be

@@ -171,7 +171,7 @@ describe("describeVisibleIf", () => {
   });
 
   it("collapses a same-question GT/LT all-group into one interval", () => {
-    // The «Ved passive (7–8)» follow-up must read as its menu label, not as
+    // The «Ved middels svar (7–8)» follow-up must read as its menu label, not as
     // two overlapping ranges.
     const document = makeDocument();
     document.pages[0].questions[0] = {

@@ -13,21 +13,13 @@
   align-items: start;
 }
 
-.setupChoice {
-  position: relative;
-  inline-size: 100%;
-  padding-block: var(--ax-space-4);
-  border-block-start: 1px solid var(--ax-border-neutral-subtle);
-}
-
-.setupChoice input {
-  z-index: 1;
-}
-
-.setupChoice label::after {
-  position: absolute;
-  inset: 0;
-  content: "";
+/* The question and the type's tag share the label; the tag drops below on narrow cards. */
+.typeChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ax-space-4) var(--ax-space-16);
 }
 
 .projectList {

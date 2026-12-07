@@ -12,7 +12,7 @@ const QUESTION = "Hvor lett var det å bruke kalkulatoren?";
 
 async function createDraft(page: Page, name: string) {
   await page.goto("/surveyverksted");
-  await page.getByRole("radio", { name: /Lage egne spørsmål/ }).check();
+  await page.getByRole("radio", { name: /Noe annet/ }).check();
   await page.getByLabel("Navn på utkastet").fill(name);
   await page
     .getByRole("button", { name: "Opprett utkast", exact: true })
@@ -28,6 +28,35 @@ const dock = (scope: Page | Locator) =>
   scope.locator('aside[aria-label="Tilbakemeldingspanel"]');
 const inlineSurvey = (scope: Page | Locator) =>
   scope.locator(".lumi-survey-inline");
+
+const tryButton = (page: Page) =>
+  page.getByRole("button", { name: "Prøv surveyen", exact: true });
+const backToEditing = (page: Page) =>
+  page.getByRole("button", { name: "Tilbake til redigeringen", exact: true });
+
+/**
+ * The preview in its own tab. The link is where the author tries the survey,
+ * so the editor is left as it was found.
+ */
+async function openOwnTab(page: Page) {
+  await tryButton(page).click();
+  const popup = page.waitForEvent("popup");
+  await page
+    .getByRole("button", { name: "Åpne i egen fane", exact: true })
+    .click();
+  const ownTab = await popup;
+  await backToEditing(page).click();
+  return ownTab;
+}
+
+/** The own tab would show another draft than the editor, so it is held back. */
+async function expectOwnTabHeldBack(page: Page) {
+  await tryButton(page).click();
+  await expect(
+    page.getByRole("button", { name: "Åpne i egen fane", exact: true }),
+  ).toBeDisabled();
+  await backToEditing(page).click();
+}
 
 async function saved(page: Page) {
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
@@ -196,10 +225,8 @@ test("places a survey at the content, previews it and shares it with the develop
   await expect(inlineSurvey(preview(page))).toBeVisible();
   await noAxeViolations(page);
 
-  // "Prøv i egen fane" shows the survey the same way.
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-  const ownTab = await popupPromise;
+  // The own tab shows the survey the same way.
+  const ownTab = await openOwnTab(page);
   await expect(inlineSurvey(ownTab)).toBeVisible();
   await expect(dock(ownTab)).toHaveCount(0);
   await expect(ownTab.getByText("Eksempelinnhold")).toBeVisible();
@@ -320,9 +347,7 @@ test("holds the preview in its own tab back after a conflict, also when the choi
   await preview(page).getByRole("radio", { name: "Ved innholdet" }).click();
   await expect(inlineSurvey(preview(page))).toBeVisible();
   await expect(conflict).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+  await expectOwnTabHeldBack(page);
 });
 
 test("says so in its own tab, and holds sharing back, when another tab has saved the draft", async ({
@@ -344,9 +369,7 @@ test("says so in its own tab, and holds sharing back, when another tab has saved
 
   // The own tab shows what is saved now, and says why it is not what this
   // editor shows.
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-  const ownTab = await popupPromise;
+  const ownTab = await openOwnTab(page);
   await expect(
     ownTab.getByText(
       "Utkastet er lagret på nytt siden lenken til forhåndsvisningen ble laget, kanskje i en annen fane. Forhåndsvisningen viser det som er lagret nå.",
@@ -378,9 +401,7 @@ test("says so in its own tab, and holds sharing back, when another tab has saved
       "Utkastet er endret et annet sted, for eksempel i en annen fane. Last siden på nytt før du fortsetter.",
     ),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+  await expectOwnTabHeldBack(page);
 });
 
 test("does not say a draft is saved when the answer to a save was lost on the way", async ({
@@ -413,9 +434,7 @@ test("does not say a draft is saved when the answer to a save was lost on the wa
     page.getByText(/Det kan ha blitt endret i en annen fane/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+  await expectOwnTabHeldBack(page);
 });
 
 test("sends the draft again when the connection broke after the server saved it", async ({
@@ -454,9 +473,7 @@ test("sends the draft again when the connection broke after the server saved it"
     page.getByText(/Det kan ha blitt endret i en annen fane/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+  await expectOwnTabHeldBack(page);
 });
 
 test("does not send a draft again that the server refused to save", async ({
@@ -541,9 +558,7 @@ test("stops saving and asks for a reload when a save gets a page instead of the 
     .click();
   await expect(page.getByRole("dialog").getByText(UNREADABLE)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("button", { name: "Prøv i egen fane" }),
-  ).toBeDisabled();
+  await expectOwnTabHeldBack(page);
 
   // Opened again, the editor shows what the server holds.
   await page.unroute("**/_serverFn/**");
@@ -706,7 +721,7 @@ test("opens what the server holds after a conflict when sharing that comes after
     .click();
   await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "Teamets surveys" }),
+    page.getByRole("heading", { name: "Teamets surveyer" }),
   ).toBeVisible();
   leave();
   await expect.poll(() => shared).toBe(true);
@@ -751,7 +766,7 @@ test("opens what the server holds after leaving with a save whose answer was los
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Til Surveyverksted" }).click();
   await expect(
-    page.getByRole("heading", { name: "Teamets surveys" }),
+    page.getByRole("heading", { name: "Teamets surveyer" }),
   ).toBeVisible({ timeout: 20_000 });
   await page.unroute("**/_serverFn/**");
 
@@ -831,9 +846,7 @@ async function ownTabWhoseNextFetchFails(
     .getByLabel("Spørsmålstekst", { exact: true })
     .fill(QUESTION);
   await saved(page);
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-  const ownTab = await popupPromise;
+  const ownTab = await openOwnTab(page);
   const answer = dock(ownTab).getByRole("textbox");
   await answer.fill("Svaret mitt");
 
@@ -959,9 +972,7 @@ test("shows what is saved now when the author comes back to the preview in its o
     .getByLabel("Spørsmålstekst", { exact: true })
     .fill(QUESTION);
   await saved(page);
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-  const ownTab = await popupPromise;
+  const ownTab = await openOwnTab(page);
   await expect(dock(ownTab)).toBeVisible();
 
   // The author chooses the content in the editor, which saves it.
@@ -1060,9 +1071,7 @@ test("links the summary to the version it shows, also after moving between versi
   await expect(page).toHaveURL(secondUrl);
   await expect(fact(page, "Visning")).toHaveText("Ved innholdet");
 
-  await page
-    .getByRole("button", { name: "Kopier lenke og sammendrag" })
-    .click();
+  await page.getByRole("button", { name: "Kopier lenke" }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(new URL(secondUrl).pathname);
   expect(copied).not.toContain(new URL(firstUrl).pathname);
@@ -1075,9 +1084,7 @@ test("links the summary to the version it shows, also after moving between versi
   await expect(
     page.getByRole("link", { name: "Versjon 1", exact: true }),
   ).toHaveAttribute("href", /[?&]button=primary/);
-  await page
-    .getByRole("button", { name: "Kopier lenke og sammendrag" })
-    .click();
+  await page.getByRole("button", { name: "Kopier lenke" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toContain("button=primary");
@@ -1187,16 +1194,14 @@ test.describe("while a new version of Lumi is rolled out", () => {
     await expect.poll(() => leftOut.length).toBe(4);
     expect(leftOut[3]).toContain("Svar gjerne kort.");
     await expect(notSaved).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Prøv i egen fane" }),
-    ).toBeDisabled();
+    await expectOwnTabHeldBack(page);
     // Sharing waits for the choice too: the version would get the old one.
     await page
       .getByRole("button", { name: "Del med utvikler", exact: true })
       .click();
     await expect(
       page.getByText(
-        "Utkastet får ikke lagret: visningsvalget ble ikke lagret. Deling krever at endringene er lagret.",
+        "Utkastet ble ikke lagret: visningsvalget ble ikke lagret. Du kan dele når endringene er lagret.",
       ),
     ).toBeVisible();
     await page.keyboard.press("Escape");
@@ -1338,9 +1343,7 @@ test.describe("while a new version of Lumi is rolled out", () => {
       expect(sent).toHaveLength(3);
       for (const request of sent) expect(request).toContain('"presentation"');
       await expect(page.locator('[data-state="saved"]')).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: "Prøv i egen fane" }),
-      ).toBeDisabled();
+      await expectOwnTabHeldBack(page);
 
       await page.unroute("**/_serverFn/**");
       await page.reload();
@@ -1515,9 +1518,7 @@ test.describe("while a new version of Lumi is rolled out", () => {
 
     await page.getByRole("button", { name: "Rediger utkastet" }).click();
     await expect(editor(page)).toBeVisible();
-    const popupPromise = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "Prøv i egen fane" }).click();
-    const ownTab = await popupPromise;
+    const ownTab = await openOwnTab(page);
     await expect(
       ownTab.getByText(
         "Visningsvalget kunne ikke hentes, så forhåndsvisningen viser flytende panel. Last siden på nytt for å se valget.",

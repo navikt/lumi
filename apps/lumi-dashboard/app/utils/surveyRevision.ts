@@ -14,7 +14,7 @@ import {
   MIN_WIDGET_VERSION_FOR_INLINE,
 } from "~/utils/surveyDocument";
 
-import { surveyReportName } from "~/utils/surveyReport";
+import { surveyTypeName } from "~/utils/surveyType";
 
 function sortJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJson);
@@ -162,19 +162,18 @@ function describeScreenChange(
   changes: string[],
   current: { title: string; body?: string; startLabel?: string } | undefined,
   previous: { title: string; body?: string; startLabel?: string } | undefined,
-  noun: string,
-  definiteNoun: string,
+  screen: string,
 ): void {
   if (current && !previous) {
-    changes.push(`${noun} er lagt til.`);
+    changes.push(`${screen} er lagt til.`);
   } else if (!current && previous) {
-    changes.push(`${noun} er fjernet.`);
+    changes.push(`${screen} er fjernet.`);
   } else if (
     current &&
     previous &&
     JSON.stringify(current) !== JSON.stringify(previous)
   ) {
-    changes.push(`${definiteNoun} er endret.`);
+    changes.push(`${screen} er endret.`);
   }
 }
 
@@ -210,7 +209,7 @@ export function describeRevisionChanges(
   currentRevision: RevisionContent,
   previousRevision?: RevisionContent | null,
 ): string[] {
-  if (!previousRevision) return ["Første delte versjon i prosjektet."];
+  if (!previousRevision) return ["Første delte versjon."];
   const current = currentRevision.document;
   const previous = previousRevision.document;
 
@@ -231,7 +230,7 @@ export function describeRevisionChanges(
     currentRevision.surveyId === previousRevision.surveyId
   ) {
     changes.push(
-      "Oppsettet for innsamling er endret. Hvis appen har fått svar med forrige versjon, må den bruke en ny survey-ID for denne versjonen.",
+      "Spørsmålene eller måten de besvares på, er endret. Har appen fått svar med forrige versjon, må den bruke en ny survey-ID for denne versjonen.",
     );
   }
   // An API from before the display choice existed does not say which one a
@@ -246,23 +245,16 @@ export function describeRevisionChanges(
       previousRevision.presentation,
     );
   }
-  describeScreenChange(
-    changes,
-    current.intro,
-    previous.intro,
-    "Velkomstside",
-    "Velkomstsiden",
-  );
+  describeScreenChange(changes, current.intro, previous.intro, "Velkomstsiden");
   describeScreenChange(
     changes,
     current.success,
     previous.success,
-    "Bekreftelse etter innsending",
-    "Bekreftelsen etter innsending",
+    "Takkesiden",
   );
   if ((current.type ?? "custom") !== (previous.type ?? "custom")) {
     changes.push(
-      `Rapporten i dashboardet er endret fra ${surveyReportName(previous.type)} til ${surveyReportName(current.type)}.`,
+      `Surveytypen er endret fra ${surveyTypeName(previous.type)} til ${surveyTypeName(current.type)}.`,
     );
   }
 
@@ -275,9 +267,9 @@ export function describeRevisionChanges(
     (page) => !currentPages.has(page.id),
   );
   if (addedPages.length > 0)
-    changes.push(`${addedPages.length} side(r) er lagt til.`);
+    changes.push(`${pageCount(addedPages.length)} er lagt til.`);
   if (removedPages.length > 0)
-    changes.push(`${removedPages.length} side(r) er fjernet.`);
+    changes.push(`${pageCount(removedPages.length)} er fjernet.`);
 
   // Compared one by one: an id can hold any character, also one that would
   // join two ids into the same text.
@@ -301,7 +293,7 @@ export function describeRevisionChanges(
   });
   if (changedPageText.length > 0) {
     changes.push(
-      `Tittel eller beskrivelse er endret på ${changedPageText.length} side(r).`,
+      `Tittel eller beskrivelse er endret på ${pageCount(changedPageText.length)}.`,
     );
   }
 
@@ -355,11 +347,15 @@ export function describeRevisionChanges(
   if (!presentationCompared) {
     return changes.length > 0
       ? [...changes, PRESENTATION_NOT_COMPARED]
-      : [`Ingen endringer i surveydokumentet. ${PRESENTATION_NOT_COMPARED}`];
+      : [`Ingen endringer i spørsmålene. ${PRESENTATION_NOT_COMPARED}`];
   }
   return changes.length > 0
     ? changes
-    : ["Ingen semantiske endringer oppdaget."];
+    : ["Ingen endringer siden forrige delte versjon."];
+}
+
+function pageCount(count: number) {
+  return `${count} ${count === 1 ? "side" : "sider"}`;
 }
 
 const PRESENTATION_NOT_COMPARED =

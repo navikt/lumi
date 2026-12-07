@@ -49,9 +49,11 @@ describe("ShareDialog", () => {
       />,
     );
     expect(
-      screen.getByText(/Utkastet får ikke lagret: Survey project not found/),
+      screen.getByText(/Utkastet ble ikke lagret: Survey project not found/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Delingen fortsetter/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Du kan dele når alt er lagret/),
+    ).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Prøv å lagre igjen" }),
     );

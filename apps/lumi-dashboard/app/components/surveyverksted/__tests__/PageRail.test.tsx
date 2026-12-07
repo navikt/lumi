@@ -79,7 +79,7 @@ describe("PageRail", () => {
     );
     expect(
       screen.getByRole("menuitem", {
-        name: "Siden inneholder et spørsmål som må være med",
+        name: "Siden har et fast spørsmål",
       }),
     ).toHaveAttribute("aria-disabled", "true");
   });

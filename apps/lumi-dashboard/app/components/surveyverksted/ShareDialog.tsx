@@ -12,13 +12,14 @@ import {
 } from "@navikt/ds-react";
 import type { SurveyDocumentV1 } from "@navikt/lumi-survey";
 import { Link } from "@tanstack/react-router";
+import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
 import type {
   SurveyAuthoringRevision,
   SurveyAuthoringRevisionSummary,
 } from "~/types/surveyAuthoring";
 import { LUMI_API_WRITE_TIMEOUT_MESSAGE } from "~/utils/apiErrorMessages";
-import { surveyReportName } from "~/utils/surveyReport";
 import { analyticalStructure } from "~/utils/surveyRevision";
+import { surveyTypeName } from "~/utils/surveyType";
 import styles from "./verksted.module.css";
 
 export type ShareStatus =
@@ -112,9 +113,9 @@ export function ShareDialog({
           ) : status === "save-error" ? (
             <Alert variant="error">
               <BodyShort spacing>
-                Utkastet får ikke lagret
-                {saveErrorMessage ? `: ${saveErrorMessage}` : ""}. Deling krever
-                at endringene er lagret.
+                Utkastet ble ikke lagret
+                {saveErrorMessage ? `: ${saveErrorMessage}` : ""}. Du kan dele
+                når endringene er lagret.
               </BodyShort>
               <Button
                 type="button"
@@ -155,7 +156,7 @@ export function ShareDialog({
             <HStack gap="space-8" align="center">
               <Loader size="small" title="Lagrer utkastet" />
               <BodyShort size="small">
-                Lagrer utkastet … Delingen fortsetter når alt er lagret.
+                Lagrer utkastet … Du kan dele når alt er lagret.
               </BodyShort>
             </HStack>
           ) : (
@@ -167,10 +168,13 @@ export function ShareDialog({
                     ? "Klar til å dele en ny versjon"
                     : `Klar til å dele versjon ${nextRevisionNumber}`}
                 </BodyShort>
-                <BodyShort size="small" textColor="subtle">
-                  {stats.pages} {stats.pages === 1 ? "side" : "sider"} ·{" "}
-                  {stats.questions} spørsmål · {surveyReportName(document.type)}
-                </BodyShort>
+                <HStack gap="space-8" align="center">
+                  <SurveyTypeTag type={document.type} size="xsmall" />
+                  <BodyShort size="small" textColor="subtle">
+                    {stats.questions} spørsmål på {stats.pages}{" "}
+                    {stats.pages === 1 ? "side" : "sider"}
+                  </BodyShort>
+                </HStack>
               </div>
             </div>
           )}
@@ -270,8 +274,8 @@ function SurveyIdGuidance({
   const changed =
     before &&
     analyticalStructure(before.document) !== analyticalStructure(document);
-  const previousReport = before && surveyReportName(before.document.type);
-  const report = surveyReportName(document.type);
+  const previousType = before && surveyTypeName(before.document.type);
+  const type = surveyTypeName(document.type);
   return (
     <VStack gap="space-4" align="start">
       <BodyShort size="small" weight="semibold">
@@ -289,11 +293,11 @@ function SurveyIdGuidance({
       <div role="status">
         {changed ? (
           <Alert variant="warning" size="small">
-            {previousReport !== report
-              ? `Rapporten er endret fra ${previousReport} i versjon ${before.revisionNumber} til ${report}.`
-              : `Spørsmålene eller svaroppsettet er endret siden versjon ${before.revisionNumber} med denne ID-en.`}{" "}
-            Hvis appen har fått svar med det tidligere oppsettet, trenger dere
-            en ny survey-ID. Tidligere svar blir liggende på den gamle ID-en.
+            {previousType !== type
+              ? `Surveytypen er endret fra ${previousType} i versjon ${before.revisionNumber} til ${type}.`
+              : `Spørsmålene eller måten de besvares på, er endret siden versjon ${before.revisionNumber} med denne ID-en.`}{" "}
+            Har appen fått svar med den forrige versjonen, må den bruke en ny
+            survey-ID. Svarene som finnes, blir liggende på den gamle ID-en.
           </Alert>
         ) : (
           <BodyShort size="small" textColor="subtle">
@@ -303,8 +307,8 @@ function SurveyIdGuidance({
             {comparisonStatus === "unavailable"
               ? "Kunne ikke hente tidligere delt versjon. "
               : ""}
-            Sjekk hvilken ID appen bruker. Velg en ny ID hvis dere endrer hva en
-            survey med innsamlede svar måler, eller hvordan svarene registreres.
+            Sjekk hvilken ID appen bruker. Har appen fått svar, må den bruke en
+            ny survey-ID hvis du endrer spørsmålene eller måten de besvares på.
           </BodyShort>
         )}
       </div>

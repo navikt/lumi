@@ -12,7 +12,7 @@ import {
   type SurveySuccessV1,
 } from "@navikt/lumi-survey";
 
-import { surveyReportName } from "./surveyReport";
+import { surveyTypeName } from "./surveyType";
 
 export type QuestionTypeId = "rating" | "text" | "singleChoice" | "multiChoice";
 export type MoveDirection = "up" | "down";
@@ -52,19 +52,41 @@ export function isRequiredSpecializedQuestion(
   );
 }
 
-export function getFixedQuestionDescription(
+/** The questions the document's survey type cannot do without. */
+export function fixedQuestions(document: SurveyDocumentV1): SurveyQuestionV1[] {
+  return document.pages
+    .flatMap((page) => page.questions)
+    .filter((question) =>
+      isRequiredSpecializedQuestion(document.type, question.id),
+    );
+}
+
+/**
+ * What a fixed question is to its survey type: what the dashboard uses the
+ * answers for, worded to follow "bruker svarene til å", and what the author
+ * can still change, worded to follow "kan du bare endre".
+ */
+export function fixedQuestionRole(
   surveyType: SurveyDocumentV1["type"],
   questionId: string,
-): string | undefined {
+): { purpose: string; editable: string } | undefined {
   if (!isRequiredSpecializedQuestion(surveyType, questionId)) return undefined;
-
-  const result =
-    questionId === SPECIALIZED_SURVEY_FIELD_IDS.task
-      ? "hvilke oppgaver brukerne kom for å gjøre"
-      : questionId === SPECIALIZED_SURVEY_FIELD_IDS.success
-        ? "hvor mange som fikk gjort det de kom for"
-        : "hvilke oppgaver brukerne mener er viktigst";
-  return `Spørsmålet må være med for at dashboardet skal vise ${result}. Du kan endre ordlyden.`;
+  if (questionId === SPECIALIZED_SURVEY_FIELD_IDS.success) {
+    return {
+      purpose: "vise hvor mange som fikk gjort det de kom for",
+      editable: "ordlyden på spørsmålet og svarene",
+    };
+  }
+  if (surveyType === "discovery") {
+    return { purpose: "finne oppgavene som går igjen", editable: "ordlyden" };
+  }
+  return {
+    purpose:
+      surveyType === "taskPriority"
+        ? "rangere oppgavene"
+        : "vise hvor mange som fikk gjort hver oppgave",
+    editable: "ordlyden og oppgavene på listen",
+  };
 }
 
 export function getSpecializedAuthoringContractIssues(
@@ -85,7 +107,7 @@ export function getSpecializedAuthoringContractIssues(
     ) {
       issues.push({
         fieldId: success.id,
-        message: `Svarene Ja, Delvis og Nei må vises i fast rekkefølge i ${surveyReportName(document.type)}.`,
+        message: `Svarene Ja, Delvis og Nei må vises i fast rekkefølge i ${surveyTypeName(document.type)}.`,
       });
     }
   }
@@ -107,17 +129,27 @@ export function getSpecializedAuthoringContractIssues(
   return issues;
 }
 
-const specializedReports = ["discovery", "topTasks", "taskPriority"] as const;
+const typesWithFixedQuestions = [
+  "discovery",
+  "topTasks",
+  "taskPriority",
+] as const;
 
-export type SpecializedReport = (typeof specializedReports)[number];
-export type EditableReport = SpecializedReport | "custom";
+export type SurveyTypeChange =
+  | (typeof typesWithFixedQuestions)[number]
+  | "custom";
 
-export function availableReportChanges(
+/**
+ * The survey types the draft can change to without losing or adding
+ * questions: to Custom from a type with fixed questions, and back while those
+ * questions still fit.
+ */
+export function availableTypeChanges(
   document: SurveyDocumentV1,
-): EditableReport[] {
+): SurveyTypeChange[] {
   if (document.type === "rating") return [];
   if (document.type && document.type !== "custom") return ["custom"];
-  return specializedReports.filter(
+  return typesWithFixedQuestions.filter(
     (type) =>
       getSpecializedAuthoringContractIssues({ ...document, type }).length === 0,
   );
@@ -1007,7 +1039,7 @@ export function leafConditionIssues(
           questionId: question.id,
           message: withLeaf(
             index,
-            "Betingelsen peker på metadata, men har også en spørsmålsreferanse — fjern «questionId» eller sett field til ANSWER.",
+            "Betingelsen peker på metadata, men har også en spørsmålsreferanse. Fjern «questionId», eller sett field til ANSWER.",
           ),
         });
       }
@@ -1021,7 +1053,7 @@ export function leafConditionIssues(
         questionId: question.id,
         message: withLeaf(
           index,
-          "Betingelsen peker på et spørsmål, men har også en metadata-nøkkel — fjern «key» eller sett field til METADATA.",
+          "Betingelsen peker på et spørsmål, men har også en metadata-nøkkel. Fjern «key», eller sett field til METADATA.",
         ),
       });
     }
@@ -1102,7 +1134,7 @@ export function findHandoffIssues(document: SurveyDocumentV1): HandoffIssue[] {
   if (document.success && document.success.title.trim().length === 0) {
     issues.push({
       questionId: null,
-      message: "Bekreftelsen etter innsending mangler tittel.",
+      message: "Takkesiden mangler tittel.",
     });
   }
   const questionById = new Map<string, SurveyQuestionV1>();
@@ -1151,7 +1183,7 @@ export function findHandoffIssues(document: SurveyDocumentV1): HandoffIssue[] {
           ) {
             issues.push({
               questionId: question.id,
-              message: `Bytt ut eksempeloppgaven i alternativ ${index + 1} med en oppgave dere vil ${
+              message: `Bytt ut eksempeloppgaven i alternativ ${index + 1} med en oppgave du vil ${
                 document.type === "taskPriority" ? "prioritere" : "måle"
               }.`,
             });
@@ -1399,13 +1431,13 @@ export function followUpBranches(question: SurveyQuestionV1): FollowUpBranch[] {
       return [
         {
           key: "nps-critics",
-          label: "Ved kritikere (0–6)",
+          label: "Ved lavt svar (0–6)",
           prompt: "Hva må bli bedre?",
           condition: (id) => ({ questionId: id, operator: "LT", value: 7 }),
         },
         {
           key: "nps-passives",
-          label: "Ved passive (7–8)",
+          label: "Ved middels svar (7–8)",
           prompt: "Hva skal til for en enda bedre opplevelse?",
           condition: (id) => ({
             all: [
@@ -1416,7 +1448,7 @@ export function followUpBranches(question: SurveyQuestionV1): FollowUpBranch[] {
         },
         {
           key: "nps-promoters",
-          label: "Ved ambassadører (9–10)",
+          label: "Ved høyt svar (9–10)",
           prompt: "Hva setter du mest pris på?",
           condition: (id) => ({ questionId: id, operator: "GT", value: 8 }),
         },

@@ -69,7 +69,7 @@ test("explains what the survey preview address is missing", async ({
     ).toBeVisible();
     await expect(
       page.getByText(
-        `Adressen mangler ${missing}. Åpne surveyen i Surveyverksted og velg «Prøv i egen fane».`,
+        `Adressen mangler ${missing}. Åpne utkastet i Surveyverksted, velg «Prøv surveyen» og deretter «Åpne i egen fane».`,
       ),
     ).toBeVisible();
     await expectPageFrame(page);

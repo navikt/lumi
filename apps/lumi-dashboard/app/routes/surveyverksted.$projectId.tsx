@@ -31,7 +31,10 @@ import {
   ShareDialog,
   type ShareStatus,
 } from "~/components/surveyverksted/ShareDialog";
-import { SurveyReportChoice } from "~/components/surveyverksted/SurveyReportChoice";
+import {
+  SurveyTypeChangeProvider,
+  SurveyTypeIssues,
+} from "~/components/surveyverksted/SurveyTypeChange";
 import { useSurveyAuthoringRevision } from "~/hooks/useSurveyAuthoringRevision";
 import {
   createSurveyAuthoringRevisionServerFn,
@@ -101,7 +104,7 @@ import {
   updateOptionLabel,
   updateOptionValue,
 } from "~/utils/surveyDocument";
-import { surveyReportName } from "~/utils/surveyReport";
+import { surveyTypeName } from "~/utils/surveyType";
 import styles from "./surveyverksted-editor.module.css";
 
 const searchSchema = z.object({ team: z.string().min(1) });
@@ -247,6 +250,9 @@ function SurveyWorkshopEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
   const [advancedMode, setAdvancedMode] = useState(false);
+  // Answering the whole survey with its rules, in place of the editor.
+  const [trying, setTrying] = useState(false);
+  const toggleTrying = useCallback(() => setTrying((current) => !current), []);
   const openSimpleEditor = useCallback((questionId?: string) => {
     setFocusQuestionId(questionId ?? null);
     setAdvancedMode(false);
@@ -667,9 +673,9 @@ function SurveyWorkshopEditor({
     if (repairNoticeVisible) repairNoticeRef.current?.focus();
   }, [repairNoticeVisible]);
 
-  const applyReportChange = useCallback(
+  const applyTypeChange = useCallback(
     (document: SurveyDocumentV1) => {
-      // A deleted question or page may violate the new report's requirements.
+      // A deleted question or page may violate the new type's requirements.
       setUndo(null);
       updateDocument(document);
     },
@@ -678,10 +684,10 @@ function SurveyWorkshopEditor({
 
   const handleRepairSpecializedSurvey = useCallback(
     (document: SurveyDocumentV1) => {
-      applyReportChange(document);
+      applyTypeChange(document);
       setRepairNoticeVisible(true);
     },
-    [applyReportChange],
+    [applyTypeChange],
   );
 
   const clearUndo = useCallback(() => setUndo(null), []);
@@ -1313,80 +1319,82 @@ function SurveyWorkshopEditor({
 
   return (
     <main className={styles.editorShell}>
-      <EditorTopbar
-        name={draft.name}
-        surveyId={draft.surveyId}
-        team={project.team}
-        saveState={saveState}
-        previewHref={previewHref}
-        onRename={(name) => setDraft((current) => ({ ...current, name }))}
-        onBack={() =>
-          navigate({ to: "/surveyverksted", search: { team: project.team } })
-        }
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenShare={() => setShareOpen(true)}
-      />
-
-      {saveConflict ? (
-        <Alert variant="error" className={styles.saveAlert}>
-          Utkastet ble ikke lagret. Det kan ha blitt endret i en annen fane.
-          Last siden på nytt før du fortsetter.
-        </Alert>
-      ) : shareConflict ? (
-        <Alert variant="error" className={styles.saveAlert}>
-          Utkastet er endret et annet sted, for eksempel i en annen fane. Last
-          siden på nytt før du fortsetter.
-        </Alert>
-      ) : saveStuck ? (
-        <Alert variant="warning" className={styles.saveAlert}>
-          {saveUncertain ? (
-            saveMutation.error instanceof Error ? (
-              saveMutation.error.message
-            ) : (
-              LUMI_API_WRITE_TIMEOUT_MESSAGE
-            )
-          ) : (
-            <HStack gap="space-12" align="center" wrap>
-              <span>
-                {saveMutation.error instanceof PresentationNotSavedError ? (
-                  restSaved ? (
-                    saveMutation.error.message
-                  ) : hasRequiredMetadata ? (
-                    "Visningsvalget ble ikke lagret. Prøv igjen om litt."
-                  ) : (
-                    "Visningsvalget ble ikke lagret, og utkastet mangler navn eller survey-ID. De siste endringene lagres når det er rettet."
-                  )
-                ) : (
-                  <>
-                    Endringene er ikke lagret:{" "}
-                    {saveMutation.error instanceof Error
-                      ? saveMutation.error.message
-                      : "ukjent feil"}
-                  </>
-                )}
-              </span>
-              <Button
-                type="button"
-                variant="secondary-neutral"
-                size="small"
-                onClick={retrySaveNow}
-              >
-                Prøv å lagre igjen
-              </Button>
-            </HStack>
-          )}
-        </Alert>
-      ) : null}
-
-      <SurveyReportChoice
+      <SurveyTypeChangeProvider
         survey={draft.document}
-        onChange={applyReportChange}
+        onChange={applyTypeChange}
         onRepair={handleRepairSpecializedSurvey}
       >
+        <EditorTopbar
+          name={draft.name}
+          surveyId={draft.surveyId}
+          team={project.team}
+          saveState={saveState}
+          trying={trying}
+          onToggleTry={advancedMode ? undefined : toggleTrying}
+          onRename={(name) => setDraft((current) => ({ ...current, name }))}
+          onBack={() =>
+            navigate({ to: "/surveyverksted", search: { team: project.team } })
+          }
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenShare={() => setShareOpen(true)}
+        />
+
+        {saveConflict ? (
+          <Alert variant="error" className={styles.saveAlert}>
+            Utkastet ble ikke lagret. Det kan ha blitt endret i en annen fane.
+            Last siden på nytt før du fortsetter.
+          </Alert>
+        ) : shareConflict ? (
+          <Alert variant="error" className={styles.saveAlert}>
+            Utkastet er endret et annet sted, for eksempel i en annen fane. Last
+            siden på nytt før du fortsetter.
+          </Alert>
+        ) : saveStuck ? (
+          <Alert variant="warning" className={styles.saveAlert}>
+            {saveUncertain ? (
+              saveMutation.error instanceof Error ? (
+                saveMutation.error.message
+              ) : (
+                LUMI_API_WRITE_TIMEOUT_MESSAGE
+              )
+            ) : (
+              <HStack gap="space-12" align="center" wrap>
+                <span>
+                  {saveMutation.error instanceof PresentationNotSavedError ? (
+                    restSaved ? (
+                      saveMutation.error.message
+                    ) : hasRequiredMetadata ? (
+                      "Visningsvalget ble ikke lagret. Prøv igjen om litt."
+                    ) : (
+                      "Visningsvalget ble ikke lagret, og utkastet mangler navn eller survey-ID. De siste endringene lagres når det er rettet."
+                    )
+                  ) : (
+                    <>
+                      Endringene er ikke lagret:{" "}
+                      {saveMutation.error instanceof Error
+                        ? saveMutation.error.message
+                        : "ukjent feil"}
+                    </>
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary-neutral"
+                  size="small"
+                  onClick={retrySaveNow}
+                >
+                  Prøv å lagre igjen
+                </Button>
+              </HStack>
+            )}
+          </Alert>
+        ) : null}
+
+        <SurveyTypeIssues className={styles.saveAlert} />
         {repairNoticeVisible && (
           <div ref={repairNoticeRef} tabIndex={-1}>
             <Alert variant="success" className={styles.saveAlert}>
-              Spørsmålene for {surveyReportName(draft.document.type)} er
+              De faste spørsmålene i {surveyTypeName(draft.document.type)} er
               gjenopprettet. Se gjennom dem før du deler utkastet.
             </Alert>
           </div>
@@ -1483,7 +1491,13 @@ function SurveyWorkshopEditor({
             document={draft.document}
             surveyId={draft.surveyId}
             onChange={updateDocument}
-            onAdvanced={() => setAdvancedMode(true)}
+            mode={trying ? "try" : "build"}
+            onModeChange={(mode) => setTrying(mode === "try")}
+            previewHref={previewHref}
+            onAdvanced={() => {
+              setTrying(false);
+              setAdvancedMode(true);
+            }}
             presentation={draft.presentation}
             onPresentationChange={handlePresentationChange}
             presentationUnknown={!presentationKnown}
@@ -1491,7 +1505,7 @@ function SurveyWorkshopEditor({
             onInlineWidthChange={setInlineWidth}
           />
         )}
-      </SurveyReportChoice>
+      </SurveyTypeChangeProvider>
 
       <SettingsModal
         open={settingsOpen}
