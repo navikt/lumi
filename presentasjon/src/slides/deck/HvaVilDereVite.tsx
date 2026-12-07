@@ -11,7 +11,17 @@ import {
 } from "../../map";
 import "./verksted.css";
 
-/** The setup choices, followed by a rating survey and its report. */
+/**
+ * «Hva vil dere finne ut?» in Surveyverksted, as a line with one numbered
+ * stop per survey type (verbatim from the menu), so the room can answer with a
+ * number. On the first click the other setups fall away, and the first one,
+ * the one used in production, turns the team's green and is marked as an
+ * example. Its line carries on through the questions the user gets: the
+ * rating, and the optional follow-up. On the second click an answer leaves
+ * the end of the survey and draws Lumi's blue line to the dashboard. The
+ * questions are the ones Surveyverksted starts the setup with
+ * (`surveyTemplates.rating` in apps/lumi-dashboard).
+ */
 const LINE_X = 160;
 const DISC_R = 30;
 const LABEL_X = LINE_X + DISC_R + 32;
@@ -20,13 +30,13 @@ const GAP = 104;
 const rowY = (index: number) => FIRST_Y + index * GAP;
 
 const CHOICES = [
-  "Lage egne spørsmål",
-  "Få en vurdering av tjenesten",
-  "Finne ut hva brukerne kom for å gjøre",
-  "Se hvor mange som lykkes med hver oppgave",
-  "Finne ut hvilke oppgaver brukerne prioriterer",
+  "Hva synes brukerne om tjenesten?",
+  "Hva kommer brukerne for å gjøre?",
+  "Får brukerne gjort de vanligste oppgavene?",
+  "Hvilke oppgaver er viktigst for brukerne?",
+  "Noe annet",
 ] as const;
-const CHOSEN = 1;
+const CHOSEN = 0;
 
 /** The questions, each with a note under it, under the chosen setup. */
 const QUESTION_GAP = 150;
@@ -75,12 +85,10 @@ function HvaVilDereVite({ step }: SlideProps) {
   const chosen = step >= 1;
   return (
     <div className={cx("slide", "finne-ut", chosen && "finne-ut--valgt")}>
-      <h2 className="finne-ut__title">Hvilket oppsett vil dere starte med?</h2>
+      <h2 className="finne-ut__title">Hva vil dere finne ut?</h2>
       <p className="finne-ut__hvor">Det første dere velger i Surveyverksted</p>
 
-      <LineMap
-        label={`Fem oppsett i Surveyverksted. ${CHOICES.join(". ")}. Eksempelet viser vurdering med en valgfri kommentar og hvordan svarene vises i dashboardet.`}
-      >
+      <LineMap label="Menyen «Hva vil dere finne ut?» i Surveyverksted, med fem nummererte valg: 1 Hva synes brukerne om tjenesten? 2 Hva kommer brukerne for å gjøre? 3 Får brukerne gjort de vanligste oppgavene? 4 Hvilke oppgaver er viktigst for brukerne? 5 Noe annet. Et eksempel, valg 1: brukeren får spørsmålet «Hvordan opplevde du tjenesten?» med emoji fra 1 til 5, og så det valgfrie spørsmålet «Hva kan vi gjøre bedre?» med fritekst. Fra slutten går svaret til dashboardet, som viser vurderingen over tid og fritekstsvarene.">
         {/* The menu line. It leaves with the other setups. */}
         <g className="finne-ut__bort" style={cssVars({ "--rad": 0 })}>
           <Line
@@ -158,10 +166,7 @@ function HvaVilDereVite({ step }: SlideProps) {
         )}
 
         {/* The chosen setup stays at the top of the line, in green. */}
-        <g
-          className="finne-ut__chosen"
-          transform={chosen ? `translate(0 ${-GAP * CHOSEN})` : undefined}
-        >
+        <g className="finne-ut__chosen">
           <circle
             cx={LINE_X}
             cy={rowY(CHOSEN)}
@@ -244,7 +249,7 @@ function HvaVilDereVite({ step }: SlideProps) {
 
 export const hvaVilDereVite: Slide = {
   id: "hva-vil-dere-vite",
-  title: "Hvilket oppsett vil dere starte med?",
+  title: "Hva vil dere finne ut?",
   steps: 2,
   Component: HvaVilDereVite,
 };

@@ -12,19 +12,19 @@ I Surveyverksted kan dere vise et spørsmål bare til brukere som har gitt et be
 2. Under **Svaralternativer** velger dere **Legg til oppfølgingsspørsmål** ved svaret som skal følges opp. Knappen virker når svaralternativet har tekst.
 
    Er spørsmålet en vurdering, velger dere i stedet hvilke vurderinger som skal følges opp, under **Legg til oppfølgingsspørsmål**. Eksempler er **Ved lavt svar (1–2)** og **Ved tommel ned**.
-3. Skriv spørsmålet under **Spørsmålstekst**. Det nye spørsmålet er et fritekstspørsmål, og under **Hvordan skal de svare?** kan dere velge en annen svartype.
+3. Skriv spørsmålet under **Spørsmålstekst**. Det nye spørsmålet er et fritekstspørsmål, og under **Hvordan skal brukeren svare?** kan dere velge en annen svartype.
 
-Oppfølgingsspørsmålet får en egen side rett etter spørsmålet det følger opp. I lista **Spørsmål** står regelen under spørsmålet, og den begynner med «Vises når». Velg **Prøv hele undersøkelsen**, gi svaret regelen krever, og sjekk at oppfølgingsspørsmålet kommer. Mens dere redigerer, viser forhåndsvisningen alle spørsmålene, også dem som har en regel. Den starter på siden dere har valgt, og **Neste** går videre til neste side.
+Oppfølgingsspørsmålet får en egen side rett etter spørsmålet det følger opp. I lista **Spørsmål** står regelen under spørsmålet, og den begynner med «Vises når». Velg **Prøv surveyen**, gi svaret regelen krever, og sjekk at oppfølgingsspørsmålet kommer. Mens dere redigerer, viser forhåndsvisningen alle spørsmålene, også dem som har en regel. Den starter på siden dere har valgt, og **Neste** går videre til neste side.
 
 ## Endre hvem som får et spørsmål
 
-Under **Hvem skal få spørsmålet?** i redigeringen ser dere hvem som får spørsmålet nå, for eksempel **Alle som deltar**. Velg **Endre hvem**, og velg et av disse under **Vis spørsmålet til**:
+Under **Hvem skal få spørsmålet?** i redigeringen ser dere hvem som får spørsmålet nå, for eksempel **Alle brukerne**. Velg **Endre hvem**, og velg et av disse under **Vis spørsmålet til**:
 
-- **Alle som deltar**
+- **Alle brukerne**
 - **De som velger bestemte svar**. Velg spørsmålet under **Hvilket spørsmål?** og svarene under **Hvilke svar skal gi oppfølgingsspørsmålet?**. Det holder at brukeren har valgt ett av dem.
 - **De som har svart på et tidligere spørsmål**. Hopper brukeren over det tidligere spørsmålet, vises ikke dette spørsmålet.
 
-Velg **Ferdig** når regelen er riktig. Regelen kan bare vise til spørsmål som kommer før, så det første spørsmålet får alle. I de faste spørsmålene i et oppsett kan dere ikke endre hvem som får spørsmålet, se [Velg hva dere vil måle](/guider/surveytyper).
+Velg **Ferdig** når regelen er riktig. Regelen kan bare vise til spørsmål som kommer før, så det første spørsmålet får alle. I de faste spørsmålene i en surveytype kan dere ikke endre hvem som får spørsmålet, se [Faste spørsmål og bytte til Custom](/guider/surveytyper#faste-sporsmal).
 
 Skal alle som ikke svarte «Ja», få et oppfølgingsspørsmål, velger dere «Delvis» og «Nei» under **Hvilke svar skal gi oppfølgingsspørsmålet?**.
 

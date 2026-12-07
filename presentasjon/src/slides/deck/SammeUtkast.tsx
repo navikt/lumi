@@ -29,7 +29,7 @@ type BildeId = "start" | "utkast" | "versjon";
 /** The stills, cropped to what the steps show. Heights in CSS px. */
 const BILDER: Record<BildeId, { src: string; height: number }> = {
   start: { src: start, height: 750 },
-  utkast: { src: utkast, height: 2102 },
+  utkast: { src: utkast, height: 2304 },
   versjon: { src: versjon, height: 750 },
 };
 
@@ -52,24 +52,25 @@ interface Steg {
 }
 
 /**
- * Measured in the stills: the question with its field, the question
- * text with its field, the widget and the TypeScript card.
+ * Measured in the stills: the chosen survey type, the question text with
+ * its field, the widget and the TypeScript card. The start page is
+ * scrolled to the choices and the draft's name.
  */
 const STEG: readonly Steg[] = [
   {
-    label: "Start et utkast",
+    label: "Opprett utkast",
     bilde: "start",
     top: 0,
-    ring: { x: 41, y: 391, width: 616, height: 59 },
-    grow: [18, 8],
+    ring: { x: 41, y: 141, width: 616, height: 85 },
+    grow: [10, 8],
     radius: 16,
-    alt: "Under Hvilket oppsett vil dere starte med? er Få en vurdering av tjenesten valgt. Rapporten heter Vurdering, og surveyen starter med en vurdering og en valgfri kommentar.",
+    alt: "Surveyverksted med testdata. Under «Hva vil dere finne ut?» er «Hva synes brukerne om tjenesten?» valgt, merket Vurdering. Under står de fire andre surveytypene, og utkastet heter Dagen så langt.",
   },
   {
     label: "Rediger spørsmålet",
     bilde: "utkast",
     top: 0,
-    ring: { x: 381, y: 326, width: 670, height: 101 },
+    ring: { x: 381, y: 329, width: 670, height: 124 },
     grow: [16, 10],
     radius: 16,
     alt: "Utkastet Dagen så langt. Spørsmålsteksten er skrevet om til «Hvordan har dagen vært så langt?», og svaret er en vurdering.",
@@ -77,8 +78,8 @@ const STEG: readonly Steg[] = [
   {
     label: "Forhåndsvis siden",
     bilde: "utkast",
-    top: 1340,
-    ring: { x: 651, y: 1567, width: 382, height: 504 },
+    top: 1450,
+    ring: { x: 650, y: 1668, width: 384, height: 506 },
     grow: [8, 8],
     radius: 20,
     alt: "Lenger ned på siden viser forhåndsvisningen widgeten: «Hvordan har dagen vært så langt?» med fem smilefjes, «Hva kan vi gjøre bedre? (valgfritt)», varselet om personopplysninger og knappen Send.",
@@ -87,10 +88,10 @@ const STEG: readonly Steg[] = [
     label: "Del med utvikler",
     bilde: "versjon",
     top: 0,
-    ring: { x: 16, y: 279, width: 328, height: 240 },
+    ring: { x: 16, y: 273, width: 328, height: 240 },
     grow: [4, 4],
     radius: 18,
-    alt: "Versjon 1 er delt. Under «Ta surveyen inn i appen» står pnpm add @navikt/lumi-survey, kortet TypeScript med knappen Kopier TypeScript, og kortet JSON-dokument.",
+    alt: "Versjon 1 er delt. Under «Ta surveyen inn i appen» står pnpm add @navikt/lumi-survey, kortet TypeScript med knappen Kopier TypeScript, og kortet JSON-dokument. Til høyre står surveytypen Vurdering.",
   },
 ];
 

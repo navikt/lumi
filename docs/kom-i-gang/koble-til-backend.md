@@ -502,7 +502,7 @@ Feiler innsendingen, finner dere vanlige feil og løsninger i [Feilsøking](/gui
 
 ## Videre lesing
 
-- [Velg hva dere vil måle](/guider/surveytyper): hvilket oppsett som passer til det dere vil finne ut
+- [Velg hva dere vil måle](/guider/surveytyper): hvilken surveytype som passer til det dere vil finne ut
 - [Spørsmålstyper](/guider/sporsmalstyper): vurdering, fritekst, ett valg og flere valg
 - [Vis bare relevante spørsmål](/guider/betinget-synlighet): vis spørsmål ut fra tidligere svar
 - [Context og tags](/guider/context-og-tags): legg til metadata dere kan filtrere på i dashboardet

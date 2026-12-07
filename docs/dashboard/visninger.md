@@ -4,12 +4,12 @@ title: Les resultatene
 
 # Les resultatene
 
-Velg en survey i filterlinjen for å se analysen for oppsettet dere valgte i Surveyverksted. Med **Alle surveys** i surveylisten viser **Dashboard** en samlet oversikt over svarene til teamet.
+Velg en survey i filterlinjen for å se analysen for surveytypen dere valgte i Surveyverksted. Med **Alle surveys** i surveylisten viser **Dashboard** en samlet oversikt over svarene til teamet.
 
 Dette får dere for hver type:
 
 - [Vurdering og Custom](#vurdering-og-custom): fordelingen av svarene og utviklingen over tid, og dere kan [sammenligne to perioder](#sammenlign)
-- [Top Tasks](#top-tasks): hvor mange som lyktes med hver oppgave, og hva som hindret dem
+- [Top Tasks](#top-tasks): hvor mange som fikk gjort hver oppgave, og hva som hindret dem
 - [Discovery](#discovery): hva brukerne kom for å gjøre, med egne ord
 - [Task Priority](#task-priority): hvilke oppgaver som får flest stemmer
 
@@ -21,17 +21,7 @@ Fra grafen **Antall tilbakemeldinger** kan dere åpne svarene fra én dag, uke e
 
 ## Når én survey er valgt {#en-survey}
 
-Med **Alle surveys** viser dashboardet bare oversikten, også når alle svarene kommer fra samme type survey. Velger dere én survey, bytter visningen til analysen for typen, og typen står som en merkelapp ved siden av overskriften **Dashboard**. Dashboardet bruker andre navn på typene enn Surveyverksted:
-
-| Merkelapp i dashboardet | Valg i Surveyverksted |
-| :--- | :--- |
-| **Vurdering** | **Få en vurdering av tjenesten** |
-| **Top Tasks** | **Se hvor mange som lykkes med hver oppgave** |
-| **Discovery** | **Finne ut hva brukerne kom for å gjøre** |
-| **Task Priority** | **Finne ut hvilke oppgaver brukerne prioriterer** |
-| **Custom** | **Lage egne spørsmål** |
-
-Hvilket oppsett som passer til hva, står i [Velg hva dere vil måle](/guider/surveytyper).
+Med **Alle surveys** viser dashboardet bare oversikten, også når alle svarene kommer fra samme type survey. Velger dere én survey, bytter visningen til analysen for typen, og typen står som en merkelapp ved siden av overskriften **Dashboard**. Merkelappen har samme ikon og navn som surveytypen har i Surveyverksted: **Vurdering**, **Discovery**, **Top Tasks**, **Task Priority** eller **Custom**. Hvilken surveytype som passer til hva, står i [Velg hva dere vil måle](/guider/surveytyper).
 
 Alle visningene har kortet **Enheter**. **Segmentering** kommer i tillegg når appen sender med segmenteringstags. Et klikk på en verdi i et av kortene filtrerer hele visningen på den, se [Filtrering](/dashboard/filtrering#hvor).
 

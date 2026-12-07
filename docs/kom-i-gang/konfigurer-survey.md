@@ -10,7 +10,7 @@ Appen bruker en delt versjon fra [Surveyverksted](https://lumi-dashboard.ansatt.
 
 Åpne versjonen dere vil ta i bruk, og velg **Kopier TypeScript**. Lim innholdet inn i `survey.ts` i appen.
 
-Filen eksporterer `survey` og har en typesjekk med `SurveyDocumentV1`. Spørsmål, sider, oppfølgingsspørsmål og takkeside følger med, i tillegg til spørsmålene oppsettet trenger for at dashboardet skal kunne analysere svarene.
+Filen eksporterer `survey` og har en typesjekk med `SurveyDocumentV1`. Spørsmål, sider, oppfølgingsspørsmål og takkeside følger med, i tillegg til de faste spørsmålene surveytypen trenger for at dashboardet skal kunne analysere svarene.
 
 ## Vis surveyen og send inn svar
 
