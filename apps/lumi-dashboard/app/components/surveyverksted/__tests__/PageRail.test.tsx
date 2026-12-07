@@ -79,7 +79,7 @@ describe("PageRail", () => {
     );
     expect(
       screen.getByRole("menuitem", {
-        name: /kan ikke slettes.*brukes i analysen/i,
+        name: "Siden inneholder et spørsmål som må være med",
       }),
     ).toHaveAttribute("aria-disabled", "true");
   });

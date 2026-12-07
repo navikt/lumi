@@ -3,9 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 async function createDraft(page: Page, name: string) {
   await page.goto("/surveyverksted");
-  await page
-    .getByLabel("Hva vil dere finne ut?")
-    .selectOption({ label: "Noe annet" });
+  await page.getByRole("radio", { name: /Lage egne spørsmål/ }).check();
   await page.getByLabel("Navn på utkastet").fill(name);
   await page
     .getByRole("button", { name: "Opprett utkast", exact: true })

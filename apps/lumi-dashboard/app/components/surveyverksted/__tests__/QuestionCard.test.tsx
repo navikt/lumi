@@ -1,5 +1,6 @@
 import {
   SPECIALIZED_SURVEY_FIELD_IDS,
+  type SurveyDocumentV1,
   type SurveyQuestionV1,
 } from "@navikt/lumi-survey";
 import { render, screen, within } from "@testing-library/react";
@@ -17,10 +18,12 @@ const ratingQuestion: SurveyQuestionV1 = {
 
 function renderCard(options?: {
   expanded?: boolean;
+  onlyQuestionOnPage?: boolean;
+  onOpenSimpleEditor?: (questionId: string) => void;
   question?: SurveyQuestionV1;
   onExpand?: () => void;
   onCollapse?: () => void;
-  contractLocked?: boolean;
+  surveyType?: SurveyDocumentV1["type"];
   onChange?: (
     updater: (question: SurveyQuestionV1) => SurveyQuestionV1,
   ) => void;
@@ -31,10 +34,11 @@ function renderCard(options?: {
       question={options?.question ?? ratingQuestion}
       index={0}
       expanded={options?.expanded ?? false}
-      canDelete
+      onOpenSimpleEditor={options?.onOpenSimpleEditor}
+      onlyQuestionOnPage={options?.onlyQuestionOnPage ?? false}
       canMoveUp={false}
       canMoveDown
-      contractLocked={options?.contractLocked}
+      surveyType={options?.surveyType ?? "custom"}
       onExpand={options?.onExpand ?? noop}
       onCollapse={options?.onCollapse ?? noop}
       onChange={options?.onChange ?? noop}
@@ -45,6 +49,18 @@ function renderCard(options?: {
     />,
   );
 }
+
+it("takes a lone question to the editor that can delete it", async () => {
+  const onOpenSimpleEditor = vi.fn();
+  renderCard({ expanded: true, onlyQuestionOnPage: true, onOpenSimpleEditor });
+  const remove = screen.getByRole("button", { name: "Slett spørsmålet" });
+  expect(remove).toBeDisabled();
+  expect(remove).toHaveAccessibleDescription(/enkel redigering/);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Åpne spørsmålet i enkel redigering" }),
+  );
+  expect(onOpenSimpleEditor).toHaveBeenCalledWith(ratingQuestion.id);
+});
 
 describe("QuestionCard collapsed", () => {
   it("renders exactly one button and shows the prompt", () => {
@@ -131,7 +147,8 @@ describe("QuestionCard expanded", () => {
     const props = {
       question: ratingQuestion,
       index: 0,
-      canDelete: true,
+      onlyQuestionOnPage: false,
+      surveyType: "rating" as const,
       canMoveUp: false,
       canMoveDown: true,
       onExpand: noop,
@@ -160,7 +177,8 @@ describe("QuestionCard expanded", () => {
         index={0}
         expanded
         focusOnMount
-        canDelete
+        surveyType="rating"
+        onlyQuestionOnPage={false}
         canMoveUp={false}
         canMoveDown
         onExpand={noop}
@@ -267,7 +285,7 @@ describe("QuestionCard expanded", () => {
         { value: "no", label: "Nei" },
       ],
     };
-    renderCard({ expanded: true, question, contractLocked: true });
+    renderCard({ expanded: true, question, surveyType: "discovery" });
 
     expect(
       screen.queryByRole("checkbox", { name: /^Bland rekkefølgen/ }),

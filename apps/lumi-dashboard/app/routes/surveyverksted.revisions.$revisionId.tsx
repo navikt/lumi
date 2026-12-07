@@ -30,15 +30,13 @@ import {
   PresentationControls,
 } from "~/components/surveyverksted/PresentationControls";
 import { StageSurface } from "~/components/surveyverksted/StageSurface";
-import {
-  fetchSurveyAuthoringRevisionServerFn,
-  fetchSurveyAuthoringRevisionsServerFn,
-} from "~/server/actions";
-import {
-  type InlineButtonVariant,
-  type SurveyAuthoringRevisionDetail,
-  withPresentation,
+import { useSurveyAuthoringRevision } from "~/hooks/useSurveyAuthoringRevision";
+import { fetchSurveyAuthoringRevisionsServerFn } from "~/server/actions";
+import type {
+  InlineButtonVariant,
+  SurveyAuthoringRevisionDetail,
 } from "~/types/surveyAuthoring";
+import { surveyReportName } from "~/utils/surveyReport";
 import {
   createRevisionMarkdown,
   DISPLAY_MODE_COMPONENTS,
@@ -64,20 +62,7 @@ export const Route = createFileRoute("/surveyverksted/revisions/$revisionId")({
 function SurveyRevisionRoute() {
   const { revisionId } = Route.useParams();
   const { team, button } = Route.useSearch();
-  const revisionQuery = useQuery({
-    queryKey: ["survey-authoring-revision", team, revisionId],
-    // A server from before the display choice existed can answer while a
-    // new version is rolled out. Its answer has no presentation.
-    queryFn: () =>
-      fetchSurveyAuthoringRevisionServerFn({ data: { team, revisionId } }).then(
-        ({ revision, previousRevision }) => ({
-          revision: withPresentation(revision),
-          previousRevision: previousRevision
-            ? withPresentation(previousRevision)
-            : null,
-        }),
-      ),
-  });
+  const revisionQuery = useSurveyAuthoringRevision(team, revisionId);
 
   if (revisionQuery.isPending) {
     return (
@@ -292,8 +277,7 @@ function SurveyRevision({
                     Klar til bruk
                   </Heading>
                   <BodyShort size="small">
-                    Denne versjonen kan forhåndsvises og tas i bruk av
-                    utvikleren.
+                    Utvikleren kan hente spørsmålene og kodeeksempelet her.
                   </BodyShort>
                 </div>
               </div>
@@ -528,6 +512,10 @@ function SurveyRevision({
             <div>
               <dt>Survey-ID</dt>
               <dd>{revision.surveyId}</dd>
+            </div>
+            <div>
+              <dt>Rapport i dashboardet</dt>
+              <dd>{surveyReportName(revision.document.type)}</dd>
             </div>
             <div>
               <dt>Visning</dt>

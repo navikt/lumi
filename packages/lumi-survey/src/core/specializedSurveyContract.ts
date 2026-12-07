@@ -21,6 +21,7 @@ export const LEGACY_SPECIALIZED_SURVEY_FIELD_IDS = {
 
 interface RequiredField {
   id: string;
+  role: string;
   type: LumiSurveyQuestionType;
   optional?: boolean;
   optionIds?: readonly string[];
@@ -28,6 +29,7 @@ interface RequiredField {
 
 interface SurveyContractQuestion {
   id: string;
+  prompt?: string;
   type: LumiSurveyQuestionType;
   required?: boolean;
   options?: readonly { value: string }[];
@@ -38,66 +40,101 @@ interface SurveyContractQuestion {
 const outcomeOptionIds = ["yes", "partial", "no"] as const;
 
 const contractNames = {
-  discovery: "Hva kom brukeren for å gjøre?",
-  topTasks: "Lyktes brukeren med en kjent oppgave?",
-  taskPriority: "Hvilke oppgaver er viktigst?",
+  discovery: "Discovery",
+  topTasks: "Top Tasks",
+  taskPriority: "Task Priority",
+} as const;
+
+const fieldRoles = {
+  task: "spørsmålet om hvilken oppgave brukeren kom for å gjøre",
+  success: "spørsmålet om brukeren fikk gjort det",
+  blocker: "spørsmålet om hva som hindret brukeren",
+  priority: "prioriteringsspørsmålet",
 } as const;
 
 const contracts: Partial<Record<SurveyType, readonly RequiredField[]>> = {
   discovery: [
-    { id: SPECIALIZED_SURVEY_FIELD_IDS.task, type: "text" },
+    {
+      id: SPECIALIZED_SURVEY_FIELD_IDS.task,
+      role: fieldRoles.task,
+      type: "text",
+    },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.success,
+      role: fieldRoles.success,
       type: "singleChoice",
       optionIds: outcomeOptionIds,
     },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.blocker,
+      role: fieldRoles.blocker,
       type: "text",
       optional: true,
     },
   ],
   topTasks: [
-    { id: SPECIALIZED_SURVEY_FIELD_IDS.task, type: "singleChoice" },
+    {
+      id: SPECIALIZED_SURVEY_FIELD_IDS.task,
+      role: fieldRoles.task,
+      type: "singleChoice",
+    },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.success,
+      role: fieldRoles.success,
       type: "singleChoice",
       optionIds: outcomeOptionIds,
     },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.blocker,
+      role: fieldRoles.blocker,
       type: "text",
       optional: true,
     },
   ],
   taskPriority: [
-    { id: SPECIALIZED_SURVEY_FIELD_IDS.priority, type: "multiChoice" },
+    {
+      id: SPECIALIZED_SURVEY_FIELD_IDS.priority,
+      role: fieldRoles.priority,
+      type: "multiChoice",
+    },
   ],
 };
 
 const legacyContracts: Partial<Record<SurveyType, readonly RequiredField[]>> = {
   discovery: [
-    { id: LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.discoveryTask, type: "text" },
+    {
+      id: LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.discoveryTask,
+      role: fieldRoles.task,
+      type: "text",
+    },
     {
       id: LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.success,
+      role: fieldRoles.success,
       type: "singleChoice",
       optionIds: outcomeOptionIds,
     },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.blocker,
+      role: fieldRoles.blocker,
       type: "text",
       optional: true,
     },
   ],
   topTasks: [
-    { id: SPECIALIZED_SURVEY_FIELD_IDS.task, type: "singleChoice" },
+    {
+      id: SPECIALIZED_SURVEY_FIELD_IDS.task,
+      role: fieldRoles.task,
+      type: "singleChoice",
+    },
     {
       id: LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.success,
+      role: fieldRoles.success,
       type: "singleChoice",
       optionIds: outcomeOptionIds,
     },
     {
       id: SPECIALIZED_SURVEY_FIELD_IDS.blocker,
+      role: fieldRoles.blocker,
       type: "text",
       optional: true,
     },
@@ -105,6 +142,7 @@ const legacyContracts: Partial<Record<SurveyType, readonly RequiredField[]>> = {
   taskPriority: [
     {
       id: LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.priority,
+      role: fieldRoles.priority,
       type: "multiChoice",
     },
   ],
@@ -126,35 +164,37 @@ export function getSpecializedSurveyContractIssues(
   const questionsById = new Map(
     questions.map((question) => [question.id, question]),
   );
-  if (options.allowLegacyFieldIds) {
-    const aliasPairs: Array<readonly [string, string]> = [];
-    if (surveyType === "discovery") {
-      aliasPairs.push([
-        SPECIALIZED_SURVEY_FIELD_IDS.task,
-        LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.discoveryTask,
-      ]);
-    }
-    if (surveyType === "discovery" || surveyType === "topTasks") {
-      aliasPairs.push([
-        SPECIALIZED_SURVEY_FIELD_IDS.success,
-        LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.success,
-      ]);
-    }
-    if (surveyType === "taskPriority") {
-      aliasPairs.push([
-        SPECIALIZED_SURVEY_FIELD_IDS.priority,
-        LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.priority,
-      ]);
-    }
-    const duplicateAlias = aliasPairs.find(
-      ([canonical, legacy]) =>
-        questionsById.has(canonical) && questionsById.has(legacy),
-    );
-    if (duplicateAlias) {
+  const aliasPairs: Array<readonly [string, string]> = [];
+  if (surveyType === "discovery") {
+    aliasPairs.push([
+      SPECIALIZED_SURVEY_FIELD_IDS.task,
+      LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.discoveryTask,
+    ]);
+  }
+  if (surveyType === "discovery" || surveyType === "topTasks") {
+    aliasPairs.push([
+      SPECIALIZED_SURVEY_FIELD_IDS.success,
+      LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.success,
+    ]);
+  }
+  if (surveyType === "taskPriority") {
+    aliasPairs.push([
+      SPECIALIZED_SURVEY_FIELD_IDS.priority,
+      LEGACY_SPECIALIZED_SURVEY_FIELD_IDS.priority,
+    ]);
+  }
+  for (const [canonicalId, legacyId] of aliasPairs) {
+    const legacy = questionsById.get(legacyId);
+    if (
+      legacy &&
+      (questionsById.has(canonicalId) || !options.allowLegacyFieldIds)
+    ) {
+      const position = questions.indexOf(legacy) + 1;
+      const label = legacy.prompt?.trim() ? ` «${legacy.prompt.trim()}»` : "";
       return [
         {
-          fieldId: duplicateAlias[0],
-          message: `Oppsettet kan ikke inneholde både «${duplicateAlias[0]}» og den eldre ID-en «${duplicateAlias[1]}».`,
+          fieldId: legacyId,
+          message: `Spørsmål ${position}${label} bruker en eldre ID for ${contractName}.`,
         },
       ];
     }
@@ -180,15 +220,18 @@ export function getSpecializedSurveyContractIssues(
       return [
         {
           fieldId: required.id,
-          message: `Oppsettet «${contractName}» trenger spørsmålet «${required.id}».`,
+          message: `${contractName} trenger ${required.role}.`,
         },
       ];
     }
+    const subject = question.prompt?.trim()
+      ? `Spørsmålet «${question.prompt.trim()}»`
+      : required.role.charAt(0).toUpperCase() + required.role.slice(1);
     if (question.type !== required.type) {
       return [
         {
           fieldId: required.id,
-          message: `Spørsmålet «${required.id}» har feil type for oppsettet «${contractName}».`,
+          message: `${subject} har feil type for ${contractName}.`,
         },
       ];
     }
@@ -205,7 +248,7 @@ export function getSpecializedSurveyContractIssues(
         return [
           {
             fieldId: required.id,
-            message: `Spørsmålet «${required.id}» må ha nøyaktig svarene Ja, Delvis og Nei for oppsettet «${contractName}».`,
+            message: `${subject} må ha nøyaktig svarene Ja, Delvis og Nei for ${contractName}.`,
           },
         ];
       }
@@ -214,7 +257,7 @@ export function getSpecializedSurveyContractIssues(
       return [
         {
           fieldId: required.id,
-          message: `Spørsmålet «${required.id}» må være merket «Må besvares» for oppsettet «${contractName}».`,
+          message: `${subject} må være merket «Må besvares» for ${contractName}.`,
         },
       ];
     }
@@ -222,7 +265,7 @@ export function getSpecializedSurveyContractIssues(
       return [
         {
           fieldId: required.id,
-          message: `Spørsmålet «${required.id}» må alltid vises i oppsettet «${contractName}».`,
+          message: `${subject} må alltid vises i ${contractName}.`,
         },
       ];
     }
@@ -241,8 +284,7 @@ export function getSpecializedSurveyContractIssues(
       if (optionCount < 2) {
         issues.push({
           fieldId: priority.id,
-          message:
-            "Oppsettet «Hvilke oppgaver er viktigst?» trenger minst to oppgaver å velge mellom.",
+          message: "Task Priority trenger minst to oppgaver å velge mellom.",
         });
       }
       if (

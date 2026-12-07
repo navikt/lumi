@@ -10,9 +10,15 @@ import {
   Modal,
   VStack,
 } from "@navikt/ds-react";
+import type { SurveyDocumentV1 } from "@navikt/lumi-survey";
 import { Link } from "@tanstack/react-router";
-import type { SurveyAuthoringRevisionSummary } from "~/types/surveyAuthoring";
+import type {
+  SurveyAuthoringRevision,
+  SurveyAuthoringRevisionSummary,
+} from "~/types/surveyAuthoring";
 import { LUMI_API_WRITE_TIMEOUT_MESSAGE } from "~/utils/apiErrorMessages";
+import { surveyReportName } from "~/utils/surveyReport";
+import { analyticalStructure } from "~/utils/surveyRevision";
 import styles from "./verksted.module.css";
 
 export type ShareStatus =
@@ -33,7 +39,11 @@ export interface ShareDialogProps {
   nextRevisionNumber: number | null;
   stats: { pages: number; questions: number };
   revisions: SurveyAuthoringRevisionSummary[];
+  document: SurveyDocumentV1;
+  surveyId: string;
   team: string;
+  comparisonStatus: "ready" | "loading" | "unavailable";
+  previousRevision: SurveyAuthoringRevision | undefined;
   freezing: boolean;
   freezeError: string | null;
   onFreeze: () => void;
@@ -67,6 +77,10 @@ export function ShareDialog({
   validationMessage,
   validationLocation,
   nextRevisionNumber,
+  comparisonStatus,
+  previousRevision,
+  document,
+  surveyId,
   stats,
   revisions,
   team,
@@ -155,16 +169,25 @@ export function ShareDialog({
                 </BodyShort>
                 <BodyShort size="small" textColor="subtle">
                   {stats.pages} {stats.pages === 1 ? "side" : "sider"} ·{" "}
-                  {stats.questions} spørsmål · klar til bruk
+                  {stats.questions} spørsmål · {surveyReportName(document.type)}
                 </BodyShort>
               </div>
             </div>
           )}
 
+          {open && status === "ready" && (
+            <SurveyIdGuidance
+              document={document}
+              surveyId={surveyId}
+              revisions={revisions}
+              comparisonStatus={comparisonStatus}
+              previousRevision={previousRevision}
+              onOpenSettings={onOpenSettings}
+            />
+          )}
           <BodyShort size="small" textColor="subtle">
-            Du får en lenke som viser akkurat denne versjonen. Bare teamet har
-            tilgang. Lim lenken inn i GitHub-saken eller oppgaven. Surveyen
-            publiseres ikke — utvikleren legger den inn i appen.
+            Teamet får en fast lenke til denne versjonen. Brukerne ser
+            endringene når utvikleren tar versjonen i bruk i appen.
           </BodyShort>
 
           {freezeError ? <Alert variant="error">{freezeError}</Alert> : null}
@@ -211,7 +234,7 @@ export function ShareDialog({
       <Modal.Footer>
         <Button
           type="button"
-          disabled={status !== "ready"}
+          disabled={status !== "ready" || comparisonStatus === "loading"}
           loading={freezing}
           onClick={onFreeze}
         >
@@ -224,5 +247,75 @@ export function ShareDialog({
         </Button>
       </Modal.Footer>
     </Modal>
+  );
+}
+
+function SurveyIdGuidance({
+  document,
+  surveyId,
+  revisions,
+  previousRevision: before,
+  comparisonStatus,
+  onOpenSettings,
+}: Pick<
+  ShareDialogProps,
+  | "document"
+  | "surveyId"
+  | "revisions"
+  | "previousRevision"
+  | "comparisonStatus"
+  | "onOpenSettings"
+>) {
+  const latest = revisions[0];
+  const changed =
+    before &&
+    analyticalStructure(before.document) !== analyticalStructure(document);
+  const previousReport = before && surveyReportName(before.document.type);
+  const report = surveyReportName(document.type);
+  return (
+    <VStack gap="space-4" align="start">
+      <BodyShort size="small" weight="semibold">
+        Survey-ID i kodeeksempelet
+      </BodyShort>
+      <BodyShort size="small">
+        <code>{surveyId}</code>
+      </BodyShort>
+      {latest && latest.surveyId !== surveyId && (
+        <BodyShort size="small">
+          Versjon {latest.revisionNumber} brukte <code>{latest.surveyId}</code>.
+          Svar under de to ID-ene vises hver for seg i dashboardet.
+        </BodyShort>
+      )}
+      <div role="status">
+        {changed ? (
+          <Alert variant="warning" size="small">
+            {previousReport !== report
+              ? `Rapporten er endret fra ${previousReport} i versjon ${before.revisionNumber} til ${report}.`
+              : `Spørsmålene eller svaroppsettet er endret siden versjon ${before.revisionNumber} med denne ID-en.`}{" "}
+            Hvis appen har fått svar med det tidligere oppsettet, trenger dere
+            en ny survey-ID. Tidligere svar blir liggende på den gamle ID-en.
+          </Alert>
+        ) : (
+          <BodyShort size="small" textColor="subtle">
+            {comparisonStatus === "loading"
+              ? "Sammenligner med tidligere delt versjon. "
+              : ""}
+            {comparisonStatus === "unavailable"
+              ? "Kunne ikke hente tidligere delt versjon. "
+              : ""}
+            Sjekk hvilken ID appen bruker. Velg en ny ID hvis dere endrer hva en
+            survey med innsamlede svar måler, eller hvordan svarene registreres.
+          </BodyShort>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="tertiary"
+        size="small"
+        onClick={onOpenSettings}
+      >
+        Endre survey-ID
+      </Button>
+    </VStack>
   );
 }

@@ -66,7 +66,7 @@ const survey = {
 } satisfies SurveyDocumentV1;
 ```
 
-Surveyverksted lager nesten den samme surveyen når dere velger **Hva kom brukeren for å gjøre?**, og da viser dashboardet også oppgavene som går igjen. Se [Velg hva dere vil måle](/guider/surveytyper).
+Surveyverksted lager nesten den samme surveyen når dere velger **Finne ut hva brukerne kom for å gjøre**, og da viser dashboardet også oppgavene som går igjen. Se [Velg hva dere vil måle](/guider/surveytyper).
 
 Ikke legg inn en sidetittel som bare gjentar spørsmålet. Spørsmålsteksten er allerede overskriften brukeren trenger.
 

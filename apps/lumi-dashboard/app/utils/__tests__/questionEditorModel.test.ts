@@ -1,4 +1,7 @@
 import {
+  createDiscoverySurveyDocument,
+  createTaskPrioritySurveyDocument,
+  createTopTasksSurveyDocument,
   type SurveyDocumentV1,
   type SurveyPageV1,
   type SurveyQuestionV1,
@@ -446,15 +449,9 @@ describe("deletion and advanced conditions", () => {
         { questionId: "rating", operator: "LT", value: 9 },
       ],
     },
-    {
-      any: [
-        { questionId: "rating", operator: "LT", value: 7 },
-        { field: "METADATA", key: "role", operator: "EXISTS" },
-      ],
-    },
     { questionId: "rating", operator: "EQ", value: 5 },
   ] satisfies NonNullable<SurveyQuestionV1["visibleIf"]>[])(
-    "keeps grouped, mixed and non-shortcut rating conditions blocked: %j",
+    "allows numeric conditions whose only source is being removed: %j",
     (visibleIf) => {
       const rating: SurveyQuestionV1 = {
         id: "rating",
@@ -464,7 +461,8 @@ describe("deletion and advanced conditions", () => {
       };
       const advanced = text("advanced", visibleIf);
       const plan = deletionPlan([rating, advanced], "rating");
-      expect(plan.blockers).toEqual([advanced]);
+      expect(plan.blockers).toEqual([]);
+      expect(plan.dependents).toEqual([advanced]);
       expect(advanced.visibleIf).toEqual(visibleIf);
     },
   );
@@ -494,36 +492,102 @@ describe("deletion and advanced conditions", () => {
     });
     const plan = deletionPlan([choice, other, advanced, downstream], "choice");
     expect(plan.blockers).toEqual([advanced]);
-    expect(plan.affected).toEqual(
-      new Set(["choice", "advanced", "downstream"]),
-    );
+    expect(plan.affected).toEqual(new Set(["choice"]));
+    expect(plan.dependents).toEqual([]);
     expect(isSimpleCondition(advanced, [choice, other, advanced])).toBe(false);
   });
 
-  it("blocks a cascade through an advanced all-of rule even when it has only one source", () => {
-    const advanced = text("advanced", {
+  it("follows a rule with multiple sources when each source belongs to the cascade", () => {
+    const combined = text("combined", {
       all: [
-        { questionId: "choice", operator: "CONTAINS", value: "a" },
         { questionId: "choice", operator: "CONTAINS", value: "b" },
+        { questionId: "nested", operator: "EXISTS" },
       ],
     });
-    expect(isSimpleCondition(advanced, [choice, advanced])).toBe(false);
-    expect(deletionPlan([choice, advanced], "choice").blockers).toEqual([
-      advanced,
-    ]);
+    const questions = [combined, nested, choice, followup];
+    expect(isSimpleCondition(combined, questions)).toBe(false);
+    expect(deletionPlan(questions, "choice")).toEqual({
+      affected: new Set(["choice", "followup", "nested", "combined"]),
+      dependents: [combined, nested, followup],
+      blockers: [],
+    });
   });
 
-  it("blocks a cascade through a mixed metadata rule", () => {
+  it("keeps metadata-only questions independent and blocks a cascade through a mixed metadata rule", () => {
+    const independent = text("independent", {
+      field: "METADATA",
+      key: "role",
+      operator: "EXISTS",
+    });
     const advanced = text("advanced", {
       any: [
         { questionId: "choice", operator: "CONTAINS", value: "a" },
         { field: "METADATA", key: "role", operator: "EQ", value: "employer" },
       ],
     });
-    expect(deletionPlan([choice, advanced], "choice").blockers).toEqual([
-      advanced,
-    ]);
+    expect(deletionPlan([choice, advanced, independent], "choice")).toEqual({
+      affected: new Set(["choice"]),
+      dependents: [],
+      blockers: [advanced],
+    });
     expect(isSimpleCondition(advanced, [choice, advanced])).toBe(false);
+  });
+
+  it("blocks a rule whose operator is incompatible with the source", () => {
+    const invalid = text("invalid", {
+      questionId: "choice",
+      operator: "GT",
+      value: 2,
+    });
+    expect(deletionPlan([choice, invalid], "choice").blockers).toEqual([
+      invalid,
+    ]);
+  });
+
+  it.each([
+    createDiscoverySurveyDocument(),
+    createTopTasksSurveyDocument({
+      tasks: [
+        { value: "read", label: "Lese et brev" },
+        { value: "apply", label: "Søke" },
+      ],
+    }),
+  ])(
+    "removes the success question and its blocker after leaving $type",
+    (initial) => {
+      const custom = { ...initial, type: "custom" as const };
+      const questions = custom.pages.flatMap((page) => page.questions);
+      const plan = deletionPlan(questions, "success");
+      expect(plan.blockers).toEqual([]);
+      expect(plan.affected).toEqual(new Set(["success", "blocker"]));
+      expect(plan.dependents.map((question) => question.prompt)).toEqual([
+        "Hva hindret deg?",
+      ]);
+      expect(deleteFromDocument(custom, plan.affected).pages).toEqual([
+        custom.pages[0],
+      ]);
+    },
+  );
+
+  it("keeps a blank editable question after removing the last Task Priority question in Custom", () => {
+    const custom = {
+      ...createTaskPrioritySurveyDocument({
+        tasks: [
+          { value: "read", label: "Lese et brev" },
+          { value: "apply", label: "Søke" },
+        ],
+      }),
+      type: "custom" as const,
+    };
+    const plan = deletionPlan(custom.pages[0].questions, "priority");
+    expect(plan.blockers).toEqual([]);
+    const next = deleteFromDocument(custom, plan.affected);
+    expect(next.type).toBe("custom");
+    expect(next.pages[0].questions[0]).toMatchObject({
+      prompt: "",
+      type: "text",
+    });
+    expect(findHandoffIssues(next)).not.toEqual([]);
   });
 
   it("allows any-of answers on a single source as a simple follow-up", () => {

@@ -22,6 +22,7 @@ import {
 } from "@navikt/ds-react";
 import {
   SPECIALIZED_SURVEY_FIELD_IDS,
+  type SurveyDocumentV1,
   type SurveyQuestionV1,
 } from "@navikt/lumi-survey";
 import { memo, useEffect, useRef } from "react";
@@ -29,6 +30,8 @@ import {
   type ConditionValueSuggestion,
   type FollowUpBranch,
   followUpBranches,
+  getFixedQuestionDescription,
+  isSpecializedQuestionContractValid,
   isSurveyTemplatePlaceholderValue,
   type MoveDirection,
   type QuestionTypeId,
@@ -45,6 +48,10 @@ import {
   questionTypeMeta,
   RATING_VARIANTS,
 } from "./questionTypeMeta";
+import {
+  ChangeToCustomReportButton,
+  questionPromptId,
+} from "./SurveyReportChoice";
 import { TypeGallery } from "./TypeGallery";
 import styles from "./verksted.module.css";
 
@@ -56,10 +63,10 @@ export interface QuestionCardProps {
   focusOnMount?: boolean;
   /** Re-triggers the focus for an already-mounted target (flow jumps) */
   focusNonce?: number;
-  canDelete: boolean;
+  onlyQuestionOnPage: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
-  contractLocked?: boolean;
+  surveyType: SurveyDocumentV1["type"];
   minOptions?: number;
   onExpand: () => void;
   onCollapse: () => void;
@@ -67,6 +74,7 @@ export interface QuestionCardProps {
   onChangeType: (type: QuestionTypeId) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onOpenSimpleEditor?: (questionId: string) => void;
   onMove: (direction: MoveDirection) => void;
   optionHandlers?: Omit<OptionsEditorProps, "questionId" | "options">;
   referenceable?: ReferenceableQuestion[];
@@ -87,10 +95,10 @@ export const QuestionCard = memo(function QuestionCard({
   expanded,
   focusOnMount = false,
   focusNonce = 0,
-  canDelete,
+  onlyQuestionOnPage,
   canMoveUp,
   canMoveDown,
-  contractLocked = false,
+  surveyType,
   minOptions = 1,
   onExpand,
   onCollapse,
@@ -98,6 +106,7 @@ export const QuestionCard = memo(function QuestionCard({
   onChangeType,
   onDuplicate,
   onDelete,
+  onOpenSimpleEditor,
   onMove,
   optionHandlers,
   referenceable,
@@ -108,6 +117,14 @@ export const QuestionCard = memo(function QuestionCard({
   liveVisible,
   onAddFollowUp,
 }: QuestionCardProps) {
+  const contractLocked = isSpecializedQuestionContractValid(
+    surveyType,
+    question,
+  );
+  const fixedQuestionDescription = getFixedQuestionDescription(
+    surveyType,
+    question.id,
+  );
   const conditionCount = visibleIfLeaves(question.visibleIf).length;
   const collapsedButtonRef = useRef<HTMLButtonElement>(null);
   const promptRef = useRef<HTMLInputElement>(null);
@@ -246,22 +263,28 @@ export const QuestionCard = memo(function QuestionCard({
       </div>
 
       <VStack gap="space-16" className={styles.cardFields}>
-        {contractLocked ? (
-          <Detail>
-            Dette spørsmålet må være med for at analysen skal virke. Du kan
-            endre teksten, men ikke typen, kravet om svar eller når spørsmålet
-            vises.
-          </Detail>
-        ) : null}
         <TextField
           ref={promptRef}
+          id={questionPromptId(question.id)}
           label="Spørsmålstekst"
+          description={
+            fixedQuestionDescription ??
+            "Skriv spørsmålet slik deltakeren skal se det."
+          }
           value={question.prompt}
-          placeholder="Skriv spørsmålet slik respondenten skal se det"
           onChange={(event) =>
             onChange((current) => ({ ...current, prompt: event.target.value }))
           }
         />
+        {fixedQuestionDescription &&
+          !(
+            contractLocked &&
+            question.id === SPECIALIZED_SURVEY_FIELD_IDS.success
+          ) && (
+            <div>
+              <ChangeToCustomReportButton questionId={question.id} />
+            </div>
+          )}
         <TextField
           label="Hjelpetekst"
           description="Valgfri støttetekst under spørsmålet"
@@ -354,6 +377,24 @@ export const QuestionCard = memo(function QuestionCard({
             </ActionMenu>
           </div>
         ) : null}
+        {onlyQuestionOnPage &&
+          !fixedQuestionDescription &&
+          onOpenSimpleEditor && (
+            <div>
+              <BodyShort size="small" id={`delete-hint-${question.id}`}>
+                Dette er det eneste spørsmålet på siden. I enkel redigering kan
+                du velge «Slett spørsmål» under «Handlinger».
+              </BodyShort>
+              <Button
+                type="button"
+                size="small"
+                variant="tertiary"
+                onClick={() => onOpenSimpleEditor(question.id)}
+              >
+                Åpne spørsmålet i enkel redigering
+              </Button>
+            </div>
+          )}
       </VStack>
 
       <div className={styles.cardFooter}>
@@ -403,24 +444,25 @@ export const QuestionCard = memo(function QuestionCard({
               onClick={onDuplicate}
             />
           </Tooltip>
-          <Tooltip
-            content={
-              contractLocked
-                ? "Spørsmålet brukes i analysen og kan ikke slettes"
-                : "Slett spørsmålet"
-            }
-          >
-            <Button
-              type="button"
-              variant="tertiary-neutral"
-              size="small"
-              data-color="danger"
-              icon={<TrashIcon aria-hidden />}
-              aria-label="Slett spørsmålet"
-              disabled={!canDelete}
-              onClick={onDelete}
-            />
-          </Tooltip>
+          {!fixedQuestionDescription && (
+            <Tooltip content="Slett spørsmålet">
+              <Button
+                type="button"
+                variant="tertiary-neutral"
+                size="small"
+                data-color="danger"
+                icon={<TrashIcon aria-hidden />}
+                aria-label="Slett spørsmålet"
+                aria-describedby={
+                  onlyQuestionOnPage && onOpenSimpleEditor
+                    ? `delete-hint-${question.id}`
+                    : undefined
+                }
+                disabled={onlyQuestionOnPage}
+                onClick={onDelete}
+              />
+            </Tooltip>
+          )}
         </HStack>
       </div>
     </article>

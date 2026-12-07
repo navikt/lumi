@@ -22,6 +22,7 @@ import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
 import { searchSchema } from "~/schemas/searchSchema";
 import type { SurveyType } from "~/types/api";
 import { applyDashboardSearchDefaults } from "~/utils/dashboardSearchDefaults";
+import { surveyReportName } from "~/utils/surveyReport";
 import styles from "./index.module.css";
 
 /**
@@ -46,18 +47,15 @@ const SURVEY_DESCRIPTIONS: Record<SurveyType, string> = {
 const SURVEY_CONFIG: Record<
   SurveyType,
   {
-    label: string;
     variant: TagProps["variant"];
     dashboard: (hasSurveyFilter: boolean, isRatingSurvey: boolean) => ReactNode;
   }
 > = {
   topTasks: {
-    label: "Top Tasks",
     variant: "info",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <TopTasksOverview />,
   },
   rating: {
-    label: "Vurdering",
     variant: "success",
     dashboard: (hasSurveyFilter, isRatingSurvey) => (
       <RatingDashboard
@@ -67,17 +65,14 @@ const SURVEY_CONFIG: Record<
     ),
   },
   discovery: {
-    label: "Discovery",
     variant: "warning",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <DiscoveryDashboard />,
   },
   taskPriority: {
-    label: "Task Priority",
     variant: "alt1",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <TaskPriorityDashboard />,
   },
   custom: {
-    label: "Custom",
     variant: "neutral",
     dashboard: (hasSurveyFilter, isRatingSurvey) => (
       <RatingDashboard
@@ -196,7 +191,7 @@ function DashboardPage() {
                     size="small"
                     className={styles.surveyTypeTag}
                   >
-                    {config.label}
+                    {surveyReportName(surveyType)}
                   </Tag>
                 </Tooltip>
               )}

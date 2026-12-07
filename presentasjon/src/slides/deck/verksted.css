@@ -4,8 +4,8 @@
  */
 
 /*
- * hva-vil-dere-vite: the menu «Hva vil dere finne ut?» as a line of
- * numbered stops. Click 1: the other setups fall away, the first one turns
+ * hva-vil-dere-vite: the setup choices as a line of
+ * numbered stops. Click 1: the other setups fall away, the rating survey turns
  * the team's green and is marked as an example, and its questions come in
  * on its line. Click 2: an answer leaves the end of the survey and draws
  * Lumi's blue line to the dashboard. Without motion, and on paper, each
@@ -18,7 +18,7 @@
   left: var(--deck-space-page);
   margin: 0;
   font-family: var(--deck-font-display);
-  font-size: var(--deck-size-statement);
+  font-size: var(--deck-size-title);
   font-weight: var(--deck-weight-display);
   letter-spacing: var(--deck-tracking-display);
   line-height: var(--deck-line-height-tight);

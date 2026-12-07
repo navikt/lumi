@@ -1,31 +1,53 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ShareDialog } from "~/components/surveyverksted/ShareDialog";
+import {
+  ShareDialog,
+  type ShareDialogProps,
+} from "~/components/surveyverksted/ShareDialog";
 
-describe("ShareDialog save-error state", () => {
+const props: ShareDialogProps = {
+  open: true,
+  onClose: () => {},
+  status: "ready",
+  validationMessage: null,
+  validationLocation: null,
+  nextRevisionNumber: 2,
+  stats: { pages: 1, questions: 1 },
+  document: {
+    authoringSchemaVersion: 1,
+    type: "custom",
+    pages: [
+      {
+        id: "side",
+        questions: [{ id: "s", type: "text", prompt: "Hva tenker du?" }],
+      },
+    ],
+  },
+  surveyId: "test",
+  comparisonStatus: "ready",
+  previousRevision: undefined,
+  revisions: [],
+  team: "team-esyfo",
+  freezing: false,
+  freezeError: null,
+  onFreeze: () => {},
+  onOpenSettings: () => {},
+  saveErrorMessage: null,
+  onRetrySave: () => {},
+};
+
+describe("ShareDialog", () => {
   it("names the save failure and offers a retry instead of an eternal spinner", async () => {
     const onRetrySave = vi.fn();
     render(
       <ShareDialog
-        open
-        onClose={() => {}}
+        {...props}
         status="save-error"
-        validationMessage={null}
-        validationLocation={null}
-        nextRevisionNumber={2}
-        stats={{ pages: 1, questions: 2 }}
-        revisions={[]}
-        team="team-esyfo"
-        freezing={false}
-        freezeError={null}
-        onFreeze={() => {}}
-        onOpenSettings={() => {}}
         saveErrorMessage="Survey project not found"
         onRetrySave={onRetrySave}
       />,
     );
-
     expect(
       screen.getByText(/Utkastet får ikke lagret: Survey project not found/),
     ).toBeInTheDocument();
@@ -34,5 +56,29 @@ describe("ShareDialog save-error state", () => {
       screen.getByRole("button", { name: "Prøv å lagre igjen" }),
     );
     expect(onRetrySave).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the comparison and permits sharing a draft when history is unavailable", async () => {
+    const onFreeze = vi.fn();
+    const { rerender } = render(
+      <ShareDialog {...props} comparisonStatus="loading" onFreeze={onFreeze} />,
+    );
+    const share = screen.getByRole("button", { name: "Del versjon 2" });
+    expect(share).toBeDisabled();
+    expect(
+      screen.getByText(/Sammenligner med tidligere delt versjon/),
+    ).toBeInTheDocument();
+    rerender(
+      <ShareDialog
+        {...props}
+        comparisonStatus="unavailable"
+        onFreeze={onFreeze}
+      />,
+    );
+    expect(
+      screen.getByText(/Kunne ikke hente tidligere delt versjon/),
+    ).toBeInTheDocument();
+    await userEvent.click(share);
+    expect(onFreeze).toHaveBeenCalledOnce();
   });
 });

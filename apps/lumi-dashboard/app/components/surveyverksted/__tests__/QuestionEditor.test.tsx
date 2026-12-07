@@ -630,6 +630,9 @@ describe("QuestionEditor condition and analysis safeguards", () => {
       ],
     });
     const { onChange } = renderEditor(initial);
+    expect(
+      editor().getByLabelText("Spørsmålstekst"),
+    ).toHaveAccessibleDescription(/hvilke oppgaver brukerne mener er viktigst/);
     const priority = initial.pages
       .flatMap((page) => page.questions)
       .find((question) => question.id === "priority");
@@ -823,6 +826,112 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     expect(next?.pages[1].questions[0].visibleIf).toEqual(followup.visibleIf);
   });
 
+  it("explains which fixed follow-up would be lost when deleting its source in an older draft", async () => {
+    const initial = createDiscoverySurveyDocument();
+    const task = initial.pages[0].questions[0];
+    task.visibleIf = { questionId: choice.id, operator: "EXISTS" };
+    initial.pages.unshift({ id: "source", questions: [choice] });
+    const { onChange } = renderEditor(initial);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByText(/Spørsmål 2 må være med i denne malen/),
+    ).toBeVisible();
+    expect(
+      dialog.queryByRole("button", { name: /Slett spørsmålet og/ }),
+    ).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("names the rule that still depends on a retained source and leaves all questions intact", async () => {
+    const other: SurveyQuestionV1 = {
+      id: "other",
+      type: "text",
+      prompt: "Hva kom du for å gjøre?",
+    };
+    const mixed = {
+      ...followup,
+      id: "mixed",
+      prompt: "Hva manglet?",
+      visibleIf: {
+        any: [
+          { questionId: choice.id, operator: "EXISTS" as const },
+          { questionId: other.id, operator: "EXISTS" as const },
+        ],
+      },
+    };
+    const { onChange } = renderEditor(
+      makeDocument(choice, followup, other, mixed),
+    );
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    const warning = dialog.getByText(/Før du kan slette/);
+    expect(warning).toHaveTextContent("Spørsmål 4 · Hva manglet?");
+    expect(warning).toHaveTextContent("Hva kom du for å gjøre?");
+    expect(warning).not.toHaveTextContent(followup.prompt);
+    expect(
+      dialog.queryByRole("button", { name: /Slett spørsmålet og/ }),
+    ).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Avbryt" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("can cancel and undo deleting the Discovery success question with its follow-up in Custom", async () => {
+    const initial = {
+      ...createDiscoverySurveyDocument(),
+      type: "custom" as const,
+    };
+    const { onChange } = renderEditor(initial);
+    await selectQuestion(2, "Fikk du gjort det?");
+    const requestDelete = async () => {
+      await userEvent.click(
+        editor().getByRole("button", { name: "Handlinger" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+      );
+      return within(screen.getByRole("dialog"));
+    };
+    const first = await requestDelete();
+    expect(first.getByRole("listitem")).toHaveTextContent("Hva hindret deg?");
+    await userEvent.click(first.getByRole("button", { name: "Avbryt" }));
+    expect(onChange).not.toHaveBeenCalled();
+    const second = await requestDelete();
+    await userEvent.click(
+      second.getByRole("button", {
+        name: "Slett spørsmålet og 1 oppfølgingsspørsmål",
+      }),
+    );
+    expect(onChange.mock.lastCall?.[0].pages).toEqual([initial.pages[0]]);
+    await userEvent.click(screen.getByRole("button", { name: "Angre" }));
+    expect(onChange.mock.lastCall?.[0]).toEqual(initial);
+  });
+
+  it("still offers reordering for a fixed question grouped with a deletable one", async () => {
+    const initial = createDiscoverySurveyDocument();
+    initial.pages[0].questions.push(choice);
+    renderEditor(initial);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Flytt spørsmål ned" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: "Slett spørsmål" }),
+    ).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await selectQuestion(2, choice.prompt);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    ).toBeVisible();
+  });
+
   it("keeps required analysis fields unconditional while allowing their wording to change", async () => {
     const initial = createDiscoverySurveyDocument();
     const questions = initial.pages.flatMap((page) => page.questions);
@@ -830,6 +939,12 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     if (!success) throw new Error("Discovery fixture needs a success field");
     const { onChange } = renderEditor(initial);
     await selectQuestion(questions.indexOf(success) + 1, success.prompt);
+    expect(
+      editor().getByLabelText("Spørsmålstekst"),
+    ).toHaveAccessibleDescription(/hvor mange som fikk gjort det de kom for/);
+    expect(
+      editor().queryByRole("button", { name: "Handlinger" }),
+    ).not.toBeInTheDocument();
     expect(
       editor().getByRole("checkbox", { name: "Må besvares" }),
     ).toBeDisabled();

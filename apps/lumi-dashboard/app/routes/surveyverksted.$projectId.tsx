@@ -31,6 +31,8 @@ import {
   ShareDialog,
   type ShareStatus,
 } from "~/components/surveyverksted/ShareDialog";
+import { SurveyReportChoice } from "~/components/surveyverksted/SurveyReportChoice";
+import { useSurveyAuthoringRevision } from "~/hooks/useSurveyAuthoringRevision";
 import {
   createSurveyAuthoringRevisionServerFn,
   fetchSurveyAuthoringProjectServerFn,
@@ -78,7 +80,6 @@ import {
   duplicateQuestion,
   type FollowUpBranch,
   findHandoffIssues,
-  getSpecializedAuthoringContractIssues,
   insertPageAt,
   insertQuestionAt,
   isRequiredSpecializedQuestion,
@@ -94,13 +95,13 @@ import {
   removeOption,
   removePage,
   removeQuestion,
-  repairSpecializedSurveyDocument,
   setQuestionVisibleIf,
   setSurveyIntro,
   setSurveySuccess,
   updateOptionLabel,
   updateOptionValue,
 } from "~/utils/surveyDocument";
+import { surveyReportName } from "~/utils/surveyReport";
 import styles from "./surveyverksted-editor.module.css";
 
 const searchSchema = z.object({ team: z.string().min(1) });
@@ -246,6 +247,10 @@ function SurveyWorkshopEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
   const [advancedMode, setAdvancedMode] = useState(false);
+  const openSimpleEditor = useCallback((questionId?: string) => {
+    setFocusQuestionId(questionId ?? null);
+    setAdvancedMode(false);
+  }, []);
   // Live mirror of the preview's answers, reported by the stage dock.
   const [stageAnswers, setStageAnswers] = useState<
     Record<string, LumiSurveyAnswerValue>
@@ -628,11 +633,6 @@ function SurveyWorkshopEditor({
       return error instanceof Error ? error.message : "Dokumentet er ugyldig";
     }
   }, [draft.document]);
-  const specializedContractIssues = useMemo(
-    () => getSpecializedAuthoringContractIssues(draft.document),
-    [draft.document],
-  );
-
   // Refs keep option handlers stable without stale closures.
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -667,10 +667,22 @@ function SurveyWorkshopEditor({
     if (repairNoticeVisible) repairNoticeRef.current?.focus();
   }, [repairNoticeVisible]);
 
-  const handleRepairSpecializedSurvey = useCallback(() => {
-    updateDocument(repairSpecializedSurveyDocument(draftRef.current.document));
-    setRepairNoticeVisible(true);
-  }, [updateDocument]);
+  const applyReportChange = useCallback(
+    (document: SurveyDocumentV1) => {
+      // A deleted question or page may violate the new report's requirements.
+      setUndo(null);
+      updateDocument(document);
+    },
+    [updateDocument],
+  );
+
+  const handleRepairSpecializedSurvey = useCallback(
+    (document: SurveyDocumentV1) => {
+      applyReportChange(document);
+      setRepairNoticeVisible(true);
+    },
+    [applyReportChange],
+  );
 
   const clearUndo = useCallback(() => setUndo(null), []);
 
@@ -1234,24 +1246,38 @@ function SurveyWorkshopEditor({
               : "ready";
 
   const shareIssue = useMemo(() => {
-    if (validationError) {
-      const quoted = validationError.match(/"([^"]+)"/);
+    const first = handoffIssues[0];
+    if (first) {
       return {
-        message: validationError,
-        location: quoted ? locateQuestion(draft.document, quoted[1]) : null,
+        message: first.message,
+        location: first.questionId
+          ? locateQuestion(draft.document, first.questionId)
+          : null,
       };
     }
-    const first = handoffIssues[0];
-    if (!first) return null;
+    if (!validationError) return null;
+    const quoted = validationError.match(/"([^"]+)"/);
     return {
-      message: first.message,
-      location: first.questionId
-        ? locateQuestion(draft.document, first.questionId)
-        : null,
+      message: validationError,
+      location: quoted ? locateQuestion(draft.document, quoted[1]) : null,
     };
   }, [validationError, handoffIssues, draft.document]);
 
   const revisions = revisionsQuery.data ?? [];
+  const surveyId = draft.surveyId.trim();
+  // Both the API and the demo list the newest revision first. The draft can
+  // return to an ID from an older version of the same project.
+  const previous = revisions.find((revision) => revision.surveyId === surveyId);
+  const comparison = useSurveyAuthoringRevision(
+    project.team,
+    shareOpen ? previous?.id : undefined,
+  );
+  const comparisonStatus =
+    revisionsQuery.isLoading || (previous && comparison.isLoading)
+      ? "loading"
+      : revisionsQuery.isError || comparison.isError
+        ? "unavailable"
+        : "ready";
   // Promise a number only once the list is known; the API decides anyway.
   const nextRevisionNumber = revisionsQuery.isSuccess
     ? revisions.reduce(
@@ -1352,131 +1378,120 @@ function SurveyWorkshopEditor({
         </Alert>
       ) : null}
 
-      {specializedContractIssues.length > 0 ? (
-        <Alert variant="warning" className={styles.saveAlert}>
-          <HStack gap="space-12" align="center" justify="space-between" wrap>
-            <span>
-              Analyseoppsettet mangler noe som trengs for å kunne dele surveyen.
-              Du kan gjenopprette feltene uten å miste andre spørsmål.
-            </span>
-            <Button
-              type="button"
-              variant="secondary-neutral"
-              size="small"
-              onClick={handleRepairSpecializedSurvey}
-            >
-              Gjenopprett analyseoppsettet
-            </Button>
-          </HStack>
-        </Alert>
-      ) : null}
-
-      {repairNoticeVisible && specializedContractIssues.length === 0 ? (
-        <div ref={repairNoticeRef} tabIndex={-1}>
-          <Alert variant="success" className={styles.saveAlert}>
-            Analyseoppsettet er gjenopprettet. Se gjennom feltene før du deler
-            surveyen.
-          </Alert>
-        </div>
-      ) : null}
-
-      {advancedMode ? (
-        <>
-          <Box padding="space-16">
-            <Button variant="secondary" onClick={() => setAdvancedMode(false)}>
-              Tilbake til enkel redigering
-            </Button>
-          </Box>
-          <div className={styles.editorGrid}>
-            <aside className={styles.outline}>
-              <PageRail
-                pages={pages}
-                selectedPageId={selectedPage.id}
-                protectedPageIds={protectedPageIds}
-                onSelect={handleSelectPage}
-                onAdd={handleAddPage}
-                onMove={handleMovePage}
-                onReorder={handleReorderPage}
-                onDuplicate={handleDuplicatePage}
-                onDelete={handleDeletePage}
-              />
-            </aside>
-
-            <section
-              className={styles.canvas}
-              aria-label={`Side ${selectedPageNumber}: ${selectedPage.title ?? "uten tittel"}`}
-            >
-              <QuestionCanvas
-                page={selectedPage}
-                pageNumber={selectedPageNumber}
-                totalPages={pages.length}
-                surveyType={draft.document.type}
-                expandedIds={expandedIds}
-                intro={draft.document.intro}
-                success={draft.document.success}
-                introUndo={screenUndoFor("intro")}
-                successUndo={screenUndoFor("success")}
-                onChangeIntro={handleChangeIntro}
-                onChangeSuccess={handleChangeSuccess}
-                focusQuestionId={focusQuestionId}
-                focusNonce={focusNonce}
-                undo={canvasUndo}
-                onUndo={handleUndo}
-                onUndoExpire={clearUndo}
-                onExpand={handleExpand}
-                onCollapse={handleCollapse}
-                onUpdatePage={handleUpdatePage}
-                onQuestionChange={handleQuestionChange}
-                onChangeType={handleChangeType}
-                onDuplicate={handleDuplicateQuestion}
-                onDelete={handleDeleteQuestion}
-                onMoveQuestion={handleMoveQuestion}
-                onReorderQuestion={handleReorderQuestion}
-                optionHandlersFor={optionHandlersFor}
-                referenceableByQuestion={expandedReferenceable}
-                suggestionsFor={suggestionsFor}
-                onChangeVisibleIf={handleChangeVisibleIf}
-                onAddQuestion={handleAddQuestion}
-                conditionSummaries={conditionSummaries}
-                onAddFollowUp={handleAddFollowUp}
-                liveVisibility={liveVisibility}
-              />
-            </section>
-
-            <aside className={styles.preview}>
-              <PreviewStage
-                document={draft.document}
-                isValid={!validationError}
-                surveyId={draft.surveyId}
-                initialPageId={selectedPage.id}
-                fullPreviewHref={previewHref}
-                stats={stats}
-                presentation={draft.presentation}
-                onPresentationChange={handlePresentationChange}
-                presentationUnknown={!presentationKnown}
-                inlineWidth={inlineWidth}
-                onInlineWidthChange={setInlineWidth}
-                onAnswersChange={handleStageAnswers}
-                onViewportChange={setStageViewport}
-                onOpenFlow={handleOpenFlow}
-                flowIssueCount={handoffIssues.length}
-              />
-            </aside>
+      <SurveyReportChoice
+        survey={draft.document}
+        onChange={applyReportChange}
+        onRepair={handleRepairSpecializedSurvey}
+      >
+        {repairNoticeVisible && (
+          <div ref={repairNoticeRef} tabIndex={-1}>
+            <Alert variant="success" className={styles.saveAlert}>
+              Spørsmålene for {surveyReportName(draft.document.type)} er
+              gjenopprettet. Se gjennom dem før du deler utkastet.
+            </Alert>
           </div>
-        </>
-      ) : (
-        <QuestionEditor
-          document={draft.document}
-          surveyId={draft.surveyId}
-          onChange={updateDocument}
-          onAdvanced={() => setAdvancedMode(true)}
-          presentation={draft.presentation}
-          onPresentationChange={handlePresentationChange}
-          presentationUnknown={!presentationKnown}
-          inlineWidth={inlineWidth}
-          onInlineWidthChange={setInlineWidth}
-        />
-      )}
+        )}
+
+        {advancedMode ? (
+          <>
+            <Box padding="space-16">
+              <Button variant="secondary" onClick={() => openSimpleEditor()}>
+                Tilbake til enkel redigering
+              </Button>
+            </Box>
+            <div className={styles.editorGrid}>
+              <aside className={styles.outline}>
+                <PageRail
+                  pages={pages}
+                  selectedPageId={selectedPage.id}
+                  protectedPageIds={protectedPageIds}
+                  onSelect={handleSelectPage}
+                  onAdd={handleAddPage}
+                  onMove={handleMovePage}
+                  onReorder={handleReorderPage}
+                  onDuplicate={handleDuplicatePage}
+                  onDelete={handleDeletePage}
+                />
+              </aside>
+
+              <section
+                className={styles.canvas}
+                aria-label={`Side ${selectedPageNumber}: ${selectedPage.title ?? "uten tittel"}`}
+              >
+                <QuestionCanvas
+                  page={selectedPage}
+                  pageNumber={selectedPageNumber}
+                  totalPages={pages.length}
+                  surveyType={draft.document.type}
+                  expandedIds={expandedIds}
+                  intro={draft.document.intro}
+                  success={draft.document.success}
+                  introUndo={screenUndoFor("intro")}
+                  successUndo={screenUndoFor("success")}
+                  onChangeIntro={handleChangeIntro}
+                  onChangeSuccess={handleChangeSuccess}
+                  focusQuestionId={focusQuestionId}
+                  focusNonce={focusNonce}
+                  undo={canvasUndo}
+                  onUndo={handleUndo}
+                  onUndoExpire={clearUndo}
+                  onExpand={handleExpand}
+                  onCollapse={handleCollapse}
+                  onUpdatePage={handleUpdatePage}
+                  onQuestionChange={handleQuestionChange}
+                  onChangeType={handleChangeType}
+                  onDuplicate={handleDuplicateQuestion}
+                  onDelete={handleDeleteQuestion}
+                  onOpenSimpleEditor={openSimpleEditor}
+                  onMoveQuestion={handleMoveQuestion}
+                  onReorderQuestion={handleReorderQuestion}
+                  optionHandlersFor={optionHandlersFor}
+                  referenceableByQuestion={expandedReferenceable}
+                  suggestionsFor={suggestionsFor}
+                  onChangeVisibleIf={handleChangeVisibleIf}
+                  onAddQuestion={handleAddQuestion}
+                  conditionSummaries={conditionSummaries}
+                  onAddFollowUp={handleAddFollowUp}
+                  liveVisibility={liveVisibility}
+                />
+              </section>
+
+              <aside className={styles.preview}>
+                <PreviewStage
+                  document={draft.document}
+                  isValid={!validationError}
+                  surveyId={draft.surveyId}
+                  initialPageId={selectedPage.id}
+                  fullPreviewHref={previewHref}
+                  stats={stats}
+                  presentation={draft.presentation}
+                  onPresentationChange={handlePresentationChange}
+                  presentationUnknown={!presentationKnown}
+                  inlineWidth={inlineWidth}
+                  onInlineWidthChange={setInlineWidth}
+                  onAnswersChange={handleStageAnswers}
+                  onViewportChange={setStageViewport}
+                  onOpenFlow={handleOpenFlow}
+                  flowIssueCount={handoffIssues.length}
+                />
+              </aside>
+            </div>
+          </>
+        ) : (
+          <QuestionEditor
+            initialQuestionId={focusQuestionId}
+            document={draft.document}
+            surveyId={draft.surveyId}
+            onChange={updateDocument}
+            onAdvanced={() => setAdvancedMode(true)}
+            presentation={draft.presentation}
+            onPresentationChange={handlePresentationChange}
+            presentationUnknown={!presentationKnown}
+            inlineWidth={inlineWidth}
+            onInlineWidthChange={setInlineWidth}
+          />
+        )}
+      </SurveyReportChoice>
 
       <SettingsModal
         open={settingsOpen}
@@ -1494,6 +1509,10 @@ function SurveyWorkshopEditor({
         status={shareStatus}
         validationMessage={shareIssue?.message ?? null}
         validationLocation={shareIssue?.location ?? null}
+        document={draft.document}
+        surveyId={surveyId}
+        comparisonStatus={comparisonStatus}
+        previousRevision={comparison.data?.revision}
         nextRevisionNumber={nextRevisionNumber}
         stats={stats}
         revisions={revisions}

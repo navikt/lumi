@@ -25,11 +25,11 @@ Med **Alle surveys** viser dashboardet bare oversikten, også når alle svarene 
 
 | Merkelapp i dashboardet | Valg i Surveyverksted |
 | :--- | :--- |
-| **Vurdering** | **Hvordan opplevde brukeren tjenesten?** |
-| **Top Tasks** | **Lyktes brukeren med en kjent oppgave?** |
-| **Discovery** | **Hva kom brukeren for å gjøre?** |
-| **Task Priority** | **Hvilke oppgaver er viktigst?** |
-| **Custom** | **Noe annet** |
+| **Vurdering** | **Få en vurdering av tjenesten** |
+| **Top Tasks** | **Se hvor mange som lykkes med hver oppgave** |
+| **Discovery** | **Finne ut hva brukerne kom for å gjøre** |
+| **Task Priority** | **Finne ut hvilke oppgaver brukerne prioriterer** |
+| **Custom** | **Lage egne spørsmål** |
 
 Hvilket oppsett som passer til hva, står i [Velg hva dere vil måle](/guider/surveytyper).
 

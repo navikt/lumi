@@ -37,9 +37,6 @@ test.describe("Accessibility - WCAG Compliance", () => {
 
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-        // WCAG 1.4.3 exempts pure decoration. Axe cannot infer that the
-        // aria-hidden workshop masthead number is visual decoration only.
-        .exclude('[data-a11y-decorative="survey-workshop-masthead-mark"]')
         .analyze();
 
       if (results.violations.length > 0) {

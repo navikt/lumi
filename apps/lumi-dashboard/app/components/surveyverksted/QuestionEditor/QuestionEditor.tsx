@@ -53,6 +53,7 @@ import {
   createQuestion,
   findHandoffIssues,
   followUpBranches,
+  getFixedQuestionDescription,
   isRequiredSpecializedQuestion,
   isSurveyTemplatePlaceholderValue,
   type QuestionTypeId,
@@ -62,11 +63,16 @@ import {
   PresentationControls,
 } from "../PresentationControls";
 import { StageSurface } from "../StageSurface";
+import {
+  ChangeToCustomReportButton,
+  questionPromptId,
+} from "../SurveyReportChoice";
 import { QuestionAudience } from "./QuestionAudience";
 import styles from "./questionEditor.module.css";
 import { useBuildPreviewRun } from "./useBuildPreviewRun";
 
 interface Props {
+  initialQuestionId?: string | null;
   document: SurveyDocumentV1;
   surveyId: string;
   onChange: (document: SurveyDocumentV1) => void;
@@ -80,6 +86,7 @@ interface Props {
   onInlineWidthChange: (width: InlinePreviewWidth) => void;
 }
 export function QuestionEditor({
+  initialQuestionId,
   document,
   surveyId,
   onChange,
@@ -90,7 +97,9 @@ export function QuestionEditor({
   inlineWidth,
   onInlineWidthChange,
 }: Props) {
-  const [selected, setSelected] = useState(document.pages[0].questions[0].id);
+  const [selected, setSelected] = useState(
+    initialQuestionId ?? document.pages[0].questions[0].id,
+  );
   const [selectedScreen, setSelectedScreen] = useState<
     "$intro" | "$success" | null
   >(null);
@@ -107,7 +116,7 @@ export function QuestionEditor({
   >([]);
   const editSession = useRef<string | null>(null);
   const editorRef = useRef<HTMLElement>(null);
-  const [focusNonce, setFocusNonce] = useState(0);
+  const [focusNonce, setFocusNonce] = useState(initialQuestionId ? 1 : 0);
   const [restart, setRestart] = useState(0);
   const [skipIntro, setSkipIntro] = useState(false);
   const current = useRef(document);
@@ -136,8 +145,13 @@ export function QuestionEditor({
   const pageIndex = document.pages.indexOf(page);
   const index = questions.indexOf(question);
   const indexOnPage = page.questions.indexOf(question);
-  const locked = isRequiredSpecializedQuestion(document.type, question.id);
-  const optionsLocked = locked && question.id === "success";
+  const fixedQuestionDescription = getFixedQuestionDescription(
+    document.type,
+    question.id,
+  );
+  const locked = Boolean(fixedQuestionDescription);
+  const optionsLocked =
+    locked && question.id === "success" && "options" in question;
   const minOptions =
     document.type === "taskPriority" && question.id === "priority" ? 2 : 1;
   const summaries = useMemo(
@@ -146,9 +160,9 @@ export function QuestionEditor({
   );
   const issues = useMemo(() => findHandoffIssues(document), [document]);
   const plan = deleteId ? deletionPlan(questions, deleteId) : null;
-  const protectedDeletion =
+  const fixedQuestionToDelete =
     plan &&
-    questions.some(
+    questions.find(
       (q) =>
         plan.affected.has(q.id) &&
         isRequiredSpecializedQuestion(document.type, q.id),
@@ -269,11 +283,7 @@ export function QuestionEditor({
   }
   function requestDelete() {
     const p = deletionPlan(questions, question.id);
-    if (locked) {
-      setError("Spørsmålet brukes av analyseoppsettet og kan ikke slettes.");
-      return;
-    }
-    if (p.dependents.length) setDeleteId(question.id);
+    if (p.dependents.length || p.blockers.length) setDeleteId(question.id);
     else remove(question.id);
   }
   function setType(type: QuestionTypeId) {
@@ -612,63 +622,74 @@ export function QuestionEditor({
                   Rediger spørsmålet
                 </Heading>
               </div>
-              <ActionMenu>
-                <ActionMenu.Trigger>
-                  <Button
-                    size="small"
-                    variant="secondary"
-                    data-color="neutral"
-                    icon={<ChevronDownIcon aria-hidden />}
-                    iconPosition="right"
-                  >
-                    Handlinger
-                  </Button>
-                </ActionMenu.Trigger>
-                <ActionMenu.Content align="end">
-                  {page.questions.length > 1 && (
-                    <ActionMenu.Group label="Rekkefølge på denne siden">
+              {(!locked || page.questions.length > 1) && (
+                <ActionMenu>
+                  <ActionMenu.Trigger>
+                    <Button
+                      size="small"
+                      variant="secondary"
+                      data-color="neutral"
+                      icon={<ChevronDownIcon aria-hidden />}
+                      iconPosition="right"
+                    >
+                      Handlinger
+                    </Button>
+                  </ActionMenu.Trigger>
+                  <ActionMenu.Content align="end">
+                    {page.questions.length > 1 && (
+                      <ActionMenu.Group label="Rekkefølge på denne siden">
+                        <ActionMenu.Item
+                          disabled={indexOnPage === 0}
+                          onSelect={() =>
+                            move(
+                              moveDocumentQuestion(document, question.id, -1),
+                            )
+                          }
+                        >
+                          Flytt spørsmål opp
+                        </ActionMenu.Item>
+                        <ActionMenu.Item
+                          disabled={indexOnPage === page.questions.length - 1}
+                          onSelect={() =>
+                            move(moveDocumentQuestion(document, question.id, 1))
+                          }
+                        >
+                          Flytt spørsmål ned
+                        </ActionMenu.Item>
+                      </ActionMenu.Group>
+                    )}
+                    {!locked && (
                       <ActionMenu.Item
-                        disabled={indexOnPage === 0}
-                        onSelect={() =>
-                          move(moveDocumentQuestion(document, question.id, -1))
-                        }
+                        variant="danger"
+                        icon={<TrashIcon aria-hidden />}
+                        onSelect={requestDelete}
                       >
-                        Flytt spørsmål opp
+                        Slett spørsmål
                       </ActionMenu.Item>
-                      <ActionMenu.Item
-                        disabled={indexOnPage === page.questions.length - 1}
-                        onSelect={() =>
-                          move(moveDocumentQuestion(document, question.id, 1))
-                        }
-                      >
-                        Flytt spørsmål ned
-                      </ActionMenu.Item>
-                    </ActionMenu.Group>
-                  )}
-                  <ActionMenu.Item
-                    variant="danger"
-                    icon={<TrashIcon aria-hidden />}
-                    onSelect={requestDelete}
-                  >
-                    Slett spørsmål
-                  </ActionMenu.Item>
-                </ActionMenu.Content>
-              </ActionMenu>
+                    )}
+                  </ActionMenu.Content>
+                </ActionMenu>
+              )}
             </HStack>
             <Textarea
+              id={questionPromptId(question.id)}
               label="Spørsmålstekst"
+              description={
+                fixedQuestionDescription ??
+                "Skriv spørsmålet slik deltakeren skal se det."
+              }
               minRows={2}
               value={question.prompt}
               onChange={(e) =>
                 update({ ...question, prompt: e.target.value }, "prompt")
               }
             />
-            {locked ? (
-              <Detail>
-                Svartype og påkrevde innstillinger brukes av analyseoppsettet.
-                Spørsmålsteksten kan redigeres.
-              </Detail>
-            ) : (
+            {locked && !optionsLocked && (
+              <div>
+                <ChangeToCustomReportButton questionId={question.id} />
+              </div>
+            )}
+            {!locked && (
               <Select
                 label="Hvordan skal de svare?"
                 value={question.type}
@@ -729,6 +750,15 @@ export function QuestionEditor({
                   Et oppfølgingsspørsmål vises bare når svaret det hører til, er
                   valgt.
                 </BodyShort>
+                {optionsLocked && (
+                  <div>
+                    <BodyShort size="small">
+                      For å legge til eller fjerne svar må du bytte til egne
+                      spørsmål.
+                    </BodyShort>
+                    <ChangeToCustomReportButton questionId={question.id} />
+                  </div>
+                )}
                 {question.options.map((option, oi) => (
                   <div className={styles.optionRow} key={option.value}>
                     <Textarea
@@ -1232,20 +1262,41 @@ export function QuestionEditor({
             <BodyLong>
               {questions.find((q) => q.id === deleteId)?.prompt}
             </BodyLong>
-            <BodyLong>Disse oppfølgingsspørsmålene berøres:</BodyLong>
-            <ul>
-              {plan?.dependents.map((q) => (
-                <li key={q.id}>
-                  Spørsmål {questions.indexOf(q) + 1} ·{" "}
-                  {q.prompt || "Uten spørsmålstekst"}
-                </li>
-              ))}
-            </ul>
-            {protectedDeletion || plan?.blockers.length ? (
+            {Boolean(plan?.dependents.length) && (
+              <>
+                <BodyLong>
+                  Disse oppfølgingsspørsmålene følger med når du sletter.
+                </BodyLong>
+                <ul>
+                  {plan?.dependents.map((q) => (
+                    <li key={q.id}>
+                      Spørsmål {questions.indexOf(q) + 1} ·{" "}
+                      {q.prompt || "Uten spørsmålstekst"}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {fixedQuestionToDelete ? (
               <Alert variant="warning">
-                Spørsmålene brukes av analyseoppsettet eller har flere kilder
-                eller en tilpasset svarregel. Tilpass dem i avansert redigering
-                før du sletter. Ingen spørsmål er slettet.
+                Spørsmål {questions.indexOf(fixedQuestionToDelete) + 1} må være
+                med i denne malen.
+                {fixedQuestionToDelete.id !== deleteId &&
+                  " Fjern koblingen til spørsmålet du vil slette i avansert redigering."}
+              </Alert>
+            ) : plan?.blockers.length ? (
+              <Alert variant="warning">
+                Før du kan slette, må du fjerne koblingen i svarregelen for
+                følgende spørsmål. Du finner regelen i avansert redigering.
+                <ul>
+                  {plan.blockers.map((q) => (
+                    <li key={q.id}>
+                      Spørsmål {questions.indexOf(q) + 1} ·{" "}
+                      {q.prompt || "Uten spørsmålstekst"}
+                      <BodyShort size="small">{summaries.get(q.id)}</BodyShort>
+                    </li>
+                  ))}
+                </ul>
               </Alert>
             ) : (
               <BodyLong>
@@ -1260,7 +1311,7 @@ export function QuestionEditor({
           <Button variant="secondary" onClick={() => setDeleteId(null)}>
             Avbryt
           </Button>
-          {!protectedDeletion && !plan?.blockers.length && (
+          {!fixedQuestionToDelete && !plan?.blockers.length && (
             <Button
               data-color="danger"
               onClick={() => deleteId && remove(deleteId)}

@@ -14,6 +14,8 @@ import {
   MIN_WIDGET_VERSION_FOR_INLINE,
 } from "~/utils/surveyDocument";
 
+import { surveyReportName } from "~/utils/surveyReport";
+
 function sortJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJson);
   if (value && typeof value === "object") {
@@ -201,7 +203,8 @@ function describePresentationChange(
 export type RevisionContent = Pick<
   SurveyAuthoringRevision,
   "document" | "presentation" | "presentationUnknown"
->;
+> &
+  Partial<Pick<SurveyAuthoringRevision, "surveyId" | "definitionHash">>;
 
 export function describeRevisionChanges(
   currentRevision: RevisionContent,
@@ -212,6 +215,25 @@ export function describeRevisionChanges(
   const previous = previousRevision.document;
 
   const changes: string[] = [];
+  if (
+    previousRevision.surveyId &&
+    currentRevision.surveyId &&
+    previousRevision.surveyId !== currentRevision.surveyId
+  ) {
+    changes.push(
+      `Survey-ID er endret fra «${previousRevision.surveyId}» til «${currentRevision.surveyId}».`,
+    );
+  }
+  if (
+    previousRevision.definitionHash &&
+    currentRevision.definitionHash &&
+    previousRevision.definitionHash !== currentRevision.definitionHash &&
+    currentRevision.surveyId === previousRevision.surveyId
+  ) {
+    changes.push(
+      "Oppsettet for innsamling er endret. Hvis appen har fått svar med forrige versjon, må den bruke en ny survey-ID for denne versjonen.",
+    );
+  }
   // An API from before the display choice existed does not say which one a
   // version has, so the display cannot be compared.
   const presentationCompared =
@@ -240,7 +262,7 @@ export function describeRevisionChanges(
   );
   if ((current.type ?? "custom") !== (previous.type ?? "custom")) {
     changes.push(
-      `Surveytype er endret fra ${previous.type ?? "custom"} til ${current.type ?? "custom"}.`,
+      `Rapporten i dashboardet er endret fra ${surveyReportName(previous.type)} til ${surveyReportName(current.type)}.`,
     );
   }
 

@@ -47,13 +47,13 @@ Det første dere gjør i [Surveyverksted](https://lumi-dashboard.ansatt.nav.no/s
 
 | Valg i Surveyverksted | Dette viser dashboardet |
 | :--- | :--- |
-| Hvordan opplevde brukeren tjenesten? | Vurderingen over tid og fritekstsvarene |
-| Hva kom brukeren for å gjøre? | Hva brukerne kom for å gjøre, med egne ord, og om de fikk det til |
-| Lyktes brukeren med en kjent oppgave? | Resultat og hindringer per oppgave, og suksessraten over tid |
-| Hvilke oppgaver er viktigst? | Hvilke oppgaver som får flest stemmer |
-| Noe annet | Fordelingen av svarene på hvert spørsmål, også over tid |
+| Få en vurdering av tjenesten | Vurderingen over tid og fritekstsvarene |
+| Finne ut hva brukerne kom for å gjøre | Hva brukerne kom for å gjøre, med egne ord, og om de fikk det til |
+| Se hvor mange som lykkes med hver oppgave | Resultat og hindringer per oppgave, og suksessraten over tid |
+| Finne ut hvilke oppgaver brukerne prioriterer | Hvilke oppgaver som får flest stemmer |
+| Lage egne spørsmål | Fordelingen av svarene på hvert spørsmål, også over tid |
 
-Ved **Noe annet** setter dere sammen spørsmålene selv. Se eksempler i [Velg hva dere vil måle](/guider/surveytyper). I [Storybook](https://navikt.github.io/lumi/storybook/) ser dere surveyen slik brukerne ser den.
+Se eksempler i [Velg hva dere vil måle](/guider/surveytyper). I [Storybook](https://navikt.github.io/lumi/storybook/) ser dere surveyen slik brukerne ser den.
 
 ## Koden i appen
 

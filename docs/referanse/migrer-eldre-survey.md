@@ -188,9 +188,9 @@ Velg en ny `surveyId` når migreringen også endrer det dere måler. Se [Survey-
 ## Gjenskap en survey i Surveyverksted
 
 Surveyverksted kan ikke importere en survey fra kode. Dere lager surveyen på
-nytt fra et av valgene under **Hva vil dere finne ut?**. Spørsmåls-ID-ene kommer
+nytt fra et av valgene under **Hvilket oppsett vil dere starte med?**. Spørsmåls-ID-ene kommer
 fra valget eller lages automatisk, for eksempel `text-1a2b3c4d`, og de kan ikke
-endres i Surveyverksted. Valget **Hvordan opplevde brukeren tjenesten?** gir for
+endres i Surveyverksted. Valget **Få en vurdering av tjenesten** gir for
 eksempel `rating` og `kommentar`, mens `DEFAULT_SURVEY_RATING` bruker `rating`
 og `feedback`.
 

@@ -60,10 +60,10 @@ const STEG: readonly Steg[] = [
     label: "Start et utkast",
     bilde: "start",
     top: 0,
-    ring: { x: 41, y: 276, width: 364, height: 133 },
+    ring: { x: 41, y: 391, width: 616, height: 59 },
     grow: [18, 8],
     radius: 16,
-    alt: "Surveyverksted med testdata. I Start et utkast er «Hvordan opplevde brukeren tjenesten?» valgt under «Hva vil dere finne ut?». Utkastet heter Dagen så langt, og foreslått survey-ID er dagen-sa-langt.",
+    alt: "Under Hvilket oppsett vil dere starte med? er Få en vurdering av tjenesten valgt. Rapporten heter Vurdering, og surveyen starter med en vurdering og en valgfri kommentar.",
   },
   {
     label: "Rediger spørsmålet",

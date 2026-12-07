@@ -226,6 +226,36 @@ describe("survey revision exports", () => {
   });
 });
 
+describe("survey identity in shared versions", () => {
+  const previous = {
+    ...shared(document),
+    surveyId: "opplevelse",
+    definitionHash: "a",
+  };
+
+  it("flags a different definition under the same id", () => {
+    const changed = {
+      ...previous,
+      definitionHash: "b",
+      document: { ...document, type: "custom" as const },
+    };
+    const differences = describeRevisionChanges(changed, previous);
+    expect(differences).toContain(
+      "Rapporten i dashboardet er endret fra Vurdering til Custom.",
+    );
+    expect(differences).toContainEqual(
+      expect.stringContaining("må den bruke en ny survey-ID"),
+    );
+  });
+
+  it("lists a new id independently of changes to the definition", () => {
+    const changed = { ...previous, surveyId: "opplevelse-ny" };
+    expect(describeRevisionChanges(changed, previous)).toEqual([
+      "Survey-ID er endret fra «opplevelse» til «opplevelse-ny».",
+    ]);
+  });
+});
+
 describe("describeRevisionChanges for the presentation", () => {
   const atContent: SurveyPresentation = { mode: "inline" };
 

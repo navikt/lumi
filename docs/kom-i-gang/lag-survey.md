@@ -11,7 +11,7 @@ Dere trenger Nav-innlogging og medlemskap i teamet i Nais Console. Se [Tilgang](
 ## Lag et utkast i Surveyverksted
 
 1. Åpne [Surveyverksted](https://lumi-dashboard.ansatt.nav.no/surveyverksted) og velg teamet under **Team**.
-2. Velg et oppsett under **Hva vil dere finne ut?**. Oppsettet bestemmer hvilke spørsmål surveyen starter med og hva dashboardet viser. Se [Velg hva dere vil måle](/guider/surveytyper) hvis dere trenger hjelp til å velge.
+2. Velg et oppsett under **Hvilket oppsett vil dere starte med?**. Oppsettet bestemmer hvilke spørsmål surveyen starter med og hva dashboardet viser. Se [Velg hva dere vil måle](/guider/surveytyper) hvis dere trenger hjelp til å velge.
 3. Skriv et navn under **Navn på utkastet**. Surveyverksted fyller ut **Foreslått survey-ID** fra navnet, og dere kan endre den. Velg **Opprett utkast**.
 4. Tilpass spørsmålene og eventuelle oppgavelister til tjenesten deres.
 5. Bruk forhåndsvisningen mens dere jobber. **Prøv hele undersøkelsen** lar dere gå gjennom surveyen i redigeringen, og **Prøv i egen fane** åpner den i en egen fane slik brukeren ser den.
@@ -19,7 +19,7 @@ Dere trenger Nav-innlogging og medlemskap i teamet i Nais Console. Se [Tilgang](
 
 ![Et utkast i Surveyverksted. Til venstre står spørsmålene fordelt på sider, med betingelsene for når hvert spørsmål vises. Til høyre redigeres det valgte spørsmålet. Øverst er knappene Prøv i egen fane og Del med utvikler.](/bilder/surveyverksted.webp){.skjermbilde}
 
-Et utkast for «Lyktes brukeren med en kjent oppgave?» i Surveyverksted.
+Et Top Tasks-utkast i Surveyverksted.
 {.bildetekst}
 
 Utkastet lagres automatisk for teamet.
@@ -66,7 +66,7 @@ Fra versjonssiden kan dere:
 
 Når appen allerede samler inn svar med surveyen, krever noen endringer en ny survey-ID når den nye versjonen tas i bruk. Det gjelder blant annet når dere legger til eller fjerner spørsmål, og når dere legger til, fjerner eller flytter svaralternativer. Bruker appen den gamle survey-ID-en med en slik endring, avviser Lumi svarene og lagrer dem ikke.
 
-Surveyverksted varsler ikke om dette når dere deler en ny versjon, så teamet må selv sjekke. **Hva er endret?** på versjonssiden sammenligner med forrige delte versjon, og det er ikke nødvendigvis den som er i bruk i appen. Hvilke endringer dere kan gjøre under samme survey-ID, står i [Survey-identitet og endringer](/guider/survey-identitet).
+Under **Del med utvikler** kan dere endre survey-ID. Verkstedet sammenligner utkastet med siste delte versjon i prosjektet som brukte denne ID-en, når den finnes. Sjekk også med utvikleren hvilken versjon appen har samlet inn svar med. Hvilke endringer dere kan gjøre under samme survey-ID, står i [Survey-identitet og endringer](/guider/survey-identitet).
 
 ## Ta versjonen inn i appen
 
