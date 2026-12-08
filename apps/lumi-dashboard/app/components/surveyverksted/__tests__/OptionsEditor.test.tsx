@@ -98,7 +98,7 @@ describe("OptionsEditor", () => {
     expect(
       screen.queryByRole("button", { name: /legg til alternativ/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/svarene brukes i analysen/i)).toBeInTheDocument();
+    expect(screen.getByText(/Svarene er faste/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /fjern alternativ 1/i }),
     ).toBeDisabled();

@@ -12,6 +12,7 @@ import type { SurveyPageV1 } from "@navikt/lumi-survey";
 import { memo } from "react";
 import type { MoveDirection } from "~/utils/surveyDocument";
 import { questionTypeMeta } from "./questionTypeMeta";
+import { CHANGE_TO_CUSTOM, useChangeToCustom } from "./SurveyTypeChange";
 import { SortableList, useSortableItem } from "./sortable";
 import styles from "./verksted.module.css";
 
@@ -102,6 +103,7 @@ const RailItem = memo(function RailItem({
   onDelete: (pageId: string) => void;
 }) {
   const sortable = useSortableItem(page.id);
+  const changeToCustom = useChangeToCustom();
   const conditionalCount = page.questions.filter(
     (question) => question.visibleIf,
   ).length;
@@ -207,9 +209,16 @@ const RailItem = memo(function RailItem({
             icon={<TrashIcon aria-hidden />}
           >
             {protectedFromDeletion
-              ? "Kan ikke slettes – brukes i analysen"
+              ? "Siden har et fast spørsmål"
               : "Slett side"}
           </ActionMenu.Item>
+          {protectedFromDeletion && changeToCustom && (
+            <ActionMenu.Item
+              onSelect={() => requestAnimationFrame(() => changeToCustom())}
+            >
+              {CHANGE_TO_CUSTOM}
+            </ActionMenu.Item>
+          )}
         </ActionMenu.Content>
       </ActionMenu>
     </li>

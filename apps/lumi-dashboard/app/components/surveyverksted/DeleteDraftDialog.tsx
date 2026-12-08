@@ -49,8 +49,9 @@ export function DeleteDraftDialog({
       <Modal.Body>
         <VStack gap="space-12">
           <BodyLong>
-            «{name}» slettes for hele teamet — utkastet sammen med alle delte
-            versjoner. Surveys som allerede er tatt inn i kode påvirkes ikke.
+            «{name}» slettes for hele teamet, både utkastet og alle delte
+            versjoner. Surveyer som utvikleren allerede har lagt inn i en app,
+            påvirkes ikke.
           </BodyLong>
           {showError ? (
             <Alert variant="error">

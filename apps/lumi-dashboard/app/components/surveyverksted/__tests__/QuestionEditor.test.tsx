@@ -7,7 +7,7 @@ import {
 } from "@navikt/lumi-survey";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { surveyTemplates } from "~/routes/surveyverksted.index";
 import {
@@ -84,6 +84,35 @@ function makeDocument(
   };
 }
 
+/**
+ * The editor as its page holds it: the page owns whether the author builds or
+ * tries the survey, and has the button that switches between the two.
+ */
+function EditorInPage(
+  props: Omit<
+    ComponentProps<typeof QuestionEditor>,
+    "mode" | "onModeChange" | "previewHref"
+  >,
+) {
+  const [mode, setMode] = useState<"build" | "try">("build");
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setMode(mode === "build" ? "try" : "build")}
+      >
+        {mode === "build" ? "Prøv surveyen" : "Tilbake til redigeringen"}
+      </button>
+      <QuestionEditor
+        {...props}
+        mode={mode}
+        onModeChange={setMode}
+        previewHref={null}
+      />
+    </>
+  );
+}
+
 function renderEditor(initial = makeDocument(choice, followup)) {
   const onChange = vi.fn<(document: SurveyDocumentV1) => void>();
   const onAdvanced = vi.fn();
@@ -91,7 +120,7 @@ function renderEditor(initial = makeDocument(choice, followup)) {
   function ControlledEditor() {
     const [document, setDocument] = useState(initial);
     return (
-      <QuestionEditor
+      <EditorInPage
         {...presentationProps}
         document={document}
         surveyId="dialogmote"
@@ -209,13 +238,11 @@ describe("QuestionEditor controlled editing", () => {
       onChange,
       onAdvanced: vi.fn(),
     };
-    const { rerender } = render(
-      <QuestionEditor {...props} document={initial} />,
-    );
+    const { rerender } = render(<EditorInPage {...props} document={initial} />);
     await userEvent.type(editor().getByLabelText("Spørsmålstekst"), "!");
     expect(screen.getByRole("button", { name: "Angre" })).toBeEnabled();
     const repaired = { ...initial, intro: { title: "Ny velkomst" } };
-    rerender(<QuestionEditor {...props} document={repaired} />);
+    rerender(<EditorInPage {...props} document={repaired} />);
     expect(screen.getByRole("button", { name: "Angre" })).toBeDisabled();
   });
 
@@ -232,9 +259,7 @@ describe("QuestionEditor controlled editing", () => {
       onChange: vi.fn(),
       onAdvanced: vi.fn(),
     };
-    const { rerender } = render(
-      <QuestionEditor {...props} document={initial} />,
-    );
+    const { rerender } = render(<EditorInPage {...props} document={initial} />);
     await selectQuestion(3, "Noe mer?");
     await userEvent.click(screen.getByRole("button", { name: "Handlinger" }));
     await userEvent.click(
@@ -245,7 +270,7 @@ describe("QuestionEditor controlled editing", () => {
     ).toBeVisible();
 
     const repaired = { ...initial, intro: { title: "Ny velkomst" } };
-    rerender(<QuestionEditor {...props} document={repaired} />);
+    rerender(<EditorInPage {...props} document={repaired} />);
 
     expect(
       screen.queryByText("Spørsmålet er slettet. Du kan angre."),
@@ -258,7 +283,7 @@ describe("QuestionEditor controlled editing", () => {
     const onPresentationChange = vi.fn();
     const onChange = vi.fn();
     render(
-      <QuestionEditor
+      <EditorInPage
         {...presentationProps}
         onPresentationChange={onPresentationChange}
         document={initial}
@@ -354,7 +379,7 @@ describe("QuestionEditor build preview", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Starter på valgt side og viser alle spørsmålene på hver side. Prøv hele undersøkelsen for å se hvem som får hva.",
+        "Starter på valgt side og viser alle spørsmålene på hver side. Velg «Prøv surveyen» for å se hvem som får hva.",
       ),
     ).toBeInTheDocument();
     const { document, initialPageId, restartOnPageChange } = stageProps();
@@ -381,7 +406,7 @@ describe("QuestionEditor build preview", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Viser alle spørsmålene på siden. Prøv hele undersøkelsen for å se hvem som får hva.",
+        "Viser alle spørsmålene på siden. Velg «Prøv surveyen» for å se hvem som får hva.",
       ),
     ).toBeInTheDocument();
   });
@@ -487,7 +512,7 @@ describe("QuestionEditor build preview", () => {
     expect(stageProps().initialPageId).toBe("page-followup");
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Prøv hele undersøkelsen" }),
+      screen.getByRole("button", { name: "Prøv surveyen" }),
     );
     expect(stageProps().document.pages[1].questions[0].visibleIf).toEqual(
       followup.visibleIf,
@@ -497,7 +522,7 @@ describe("QuestionEditor build preview", () => {
     expect(stageProps().onStepChange).toBeUndefined();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Tilbake til bygging" }),
+      screen.getByRole("button", { name: "Tilbake til redigeringen" }),
     );
     expect(stageProps().initialPageId).toBe("page-followup");
     expect(stageProps().onStepChange).toBeDefined();
@@ -554,7 +579,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     };
     const { onChange } = renderEditor(makeDocument(rating));
     await userEvent.click(
-      editor().getByRole("button", { name: "Ved passive (7–8)" }),
+      editor().getByRole("button", { name: "Ved middels svar (7–8)" }),
     );
     const condition = {
       all: [
@@ -567,7 +592,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     ).toEqual(condition);
     await userEvent.click(editor().getByRole("button", { name: "Endre hvem" }));
     expect(
-      editor().getByText(/Dette spørsmålet har en tilpasset svarregel/),
+      editor().getByText(/Dette spørsmålet har en tilpasset regel/),
     ).toBeVisible();
     await userEvent.type(
       editor().getByLabelText("Spørsmålstekst"),
@@ -587,7 +612,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     renderEditor(makeDocument(optional, answered));
     await selectQuestion(2, answered.prompt);
     expect(editor().getByText(/Spørsmål 1 er valgfritt/)).toHaveTextContent(
-      /Hopper respondenten over det, vises ikke dette spørsmålet/,
+      /Hopper brukeren over det, vises ikke dette spørsmålet/,
     );
     expect(editor().getByRole("button", { name: "Endre hvem" })).toBeVisible();
   });
@@ -630,6 +655,12 @@ describe("QuestionEditor condition and analysis safeguards", () => {
       ],
     });
     const { onChange } = renderEditor(initial);
+    expect(
+      editor().getByRole("heading", { name: "Fast spørsmål i Task Priority" }),
+    ).toBeVisible();
+    expect(
+      editor().getByText(/bruker svarene til å rangere oppgavene/),
+    ).toBeVisible();
     const priority = initial.pages
       .flatMap((page) => page.questions)
       .find((question) => question.id === "priority");
@@ -674,7 +705,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     await selectQuestion(3, advanced.prompt);
     await userEvent.click(editor().getByRole("button", { name: "Endre hvem" }));
     expect(
-      editor().getByText(/Dette spørsmålet har en tilpasset svarregel/),
+      editor().getByText(/Dette spørsmålet har en tilpasset regel/),
     ).toBeVisible();
     expect(onChange).not.toHaveBeenCalled();
     await userEvent.type(editor().getByLabelText("Spørsmålstekst"), "!");
@@ -686,13 +717,13 @@ describe("QuestionEditor condition and analysis safeguards", () => {
   it("blocks changing a source's answer type while value-based follow-ups depend on it", async () => {
     const { onChange } = renderEditor();
     await userEvent.selectOptions(
-      editor().getByLabelText("Hvordan skal de svare?"),
+      editor().getByLabelText("Hvordan skal brukeren svare?"),
       "multiChoice",
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       /Spørsmål 2 følger opp svaralternativer eller verdier her/,
     );
-    expect(editor().getByLabelText("Hvordan skal de svare?")).toHaveValue(
+    expect(editor().getByLabelText("Hvordan skal brukeren svare?")).toHaveValue(
       "singleChoice",
     );
     expect(onChange).not.toHaveBeenCalled();
@@ -705,7 +736,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     };
     const { onChange } = renderEditor(makeDocument(choice, answered));
     await userEvent.selectOptions(
-      editor().getByLabelText("Hvordan skal de svare?"),
+      editor().getByLabelText("Hvordan skal brukeren svare?"),
       "text",
     );
     expect(onChange.mock.calls.at(-1)?.[0].pages[0].questions[0].type).toBe(
@@ -738,7 +769,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     const { onChange } = renderEditor(makeDocument(role, choice, mixed));
     await selectQuestion(2, choice.prompt);
     await userEvent.selectOptions(
-      editor().getByLabelText("Hvordan skal de svare?"),
+      editor().getByLabelText("Hvordan skal brukeren svare?"),
       "text",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -748,7 +779,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
   });
 
   it("allows changing the scale in the «Hvordan opplevde brukeren tjenesten?» template", async () => {
-    const template = surveyTemplates.rating.create();
+    const template = surveyTemplates.rating();
     const commentRule = template.pages[0].questions[1].visibleIf;
     const { onChange } = renderEditor(template);
     const scale = editor().getByLabelText("Vurderingsskala");
@@ -771,7 +802,7 @@ describe("QuestionEditor condition and analysis safeguards", () => {
   });
 
   it("blocks changing the scale while a follow-up depends on the rating value", async () => {
-    const template = surveyTemplates.rating.create();
+    const template = surveyTemplates.rating();
     template.pages[0].questions[1].visibleIf = {
       any: [
         { questionId: "rating", operator: "EXISTS" },
@@ -823,6 +854,114 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     expect(next?.pages[1].questions[0].visibleIf).toEqual(followup.visibleIf);
   });
 
+  it("explains which fixed follow-up would be lost when deleting its source in an older draft", async () => {
+    const initial = createDiscoverySurveyDocument();
+    const task = initial.pages[0].questions[0];
+    task.visibleIf = { questionId: choice.id, operator: "EXISTS" };
+    initial.pages.unshift({ id: "source", questions: [choice] });
+    const { onChange } = renderEditor(initial);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByText(
+        /Spørsmål 2 er et fast spørsmål i Discovery og kan ikke slettes/,
+      ),
+    ).toBeVisible();
+    expect(
+      dialog.queryByRole("button", { name: /Slett spørsmålet og/ }),
+    ).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("names the rule that still depends on a retained source and leaves all questions intact", async () => {
+    const other: SurveyQuestionV1 = {
+      id: "other",
+      type: "text",
+      prompt: "Hva kom du for å gjøre?",
+    };
+    const mixed = {
+      ...followup,
+      id: "mixed",
+      prompt: "Hva manglet?",
+      visibleIf: {
+        any: [
+          { questionId: choice.id, operator: "EXISTS" as const },
+          { questionId: other.id, operator: "EXISTS" as const },
+        ],
+      },
+    };
+    const { onChange } = renderEditor(
+      makeDocument(choice, followup, other, mixed),
+    );
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    const warning = dialog.getByText(/følger opp spørsmålet du vil slette/);
+    expect(warning).toHaveTextContent("Spørsmål 4 · Hva manglet?");
+    expect(warning).toHaveTextContent("Hva kom du for å gjøre?");
+    expect(warning).not.toHaveTextContent(followup.prompt);
+    expect(
+      dialog.queryByRole("button", { name: /Slett spørsmålet og/ }),
+    ).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Avbryt" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("can cancel and undo deleting the Discovery success question with its follow-up in Custom", async () => {
+    const initial = {
+      ...createDiscoverySurveyDocument(),
+      type: "custom" as const,
+    };
+    const { onChange } = renderEditor(initial);
+    await selectQuestion(2, "Fikk du gjort det?");
+    const requestDelete = async () => {
+      await userEvent.click(
+        editor().getByRole("button", { name: "Handlinger" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+      );
+      return within(screen.getByRole("dialog"));
+    };
+    const first = await requestDelete();
+    expect(first.getByRole("listitem")).toHaveTextContent("Hva hindret deg?");
+    await userEvent.click(first.getByRole("button", { name: "Avbryt" }));
+    expect(onChange).not.toHaveBeenCalled();
+    const second = await requestDelete();
+    await userEvent.click(
+      second.getByRole("button", {
+        name: "Slett spørsmålet og 1 oppfølgingsspørsmål",
+      }),
+    );
+    expect(onChange.mock.lastCall?.[0].pages).toEqual([initial.pages[0]]);
+    await userEvent.click(screen.getByRole("button", { name: "Angre" }));
+    expect(onChange.mock.lastCall?.[0]).toEqual(initial);
+  });
+
+  it("still offers reordering for a fixed question grouped with a deletable one", async () => {
+    const initial = createDiscoverySurveyDocument();
+    initial.pages[0].questions.push(choice);
+    renderEditor(initial);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Flytt spørsmål ned" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: "Slett spørsmål" }),
+    ).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await selectQuestion(2, choice.prompt);
+    await userEvent.click(editor().getByRole("button", { name: "Handlinger" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Slett spørsmål" }),
+    ).toBeVisible();
+  });
+
   it("keeps required analysis fields unconditional while allowing their wording to change", async () => {
     const initial = createDiscoverySurveyDocument();
     const questions = initial.pages.flatMap((page) => page.questions);
@@ -831,10 +970,20 @@ describe("QuestionEditor condition and analysis safeguards", () => {
     const { onChange } = renderEditor(initial);
     await selectQuestion(questions.indexOf(success) + 1, success.prompt);
     expect(
-      editor().getByRole("checkbox", { name: "Må besvares" }),
-    ).toBeDisabled();
+      editor().getByRole("heading", { name: "Fast spørsmål i Discovery" }),
+    ).toBeVisible();
     expect(
-      editor().queryByLabelText("Hvordan skal de svare?"),
+      editor().getByText(/vise hvor mange som fikk gjort det de kom for/),
+    ).toBeVisible();
+    expect(
+      editor().queryByRole("button", { name: "Handlinger" }),
+    ).not.toBeInTheDocument();
+    const required = editor().getByRole("checkbox", { name: /Må besvares/ });
+    expect(required).toBeChecked();
+    await userEvent.click(required);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      editor().queryByLabelText("Hvordan skal brukeren svare?"),
     ).not.toBeInTheDocument();
     expect(
       editor().queryByRole("button", { name: "Endre hvem" }),

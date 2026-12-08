@@ -1,10 +1,9 @@
 import {
   ArrowDownIcon,
-  ArrowLeftIcon,
   ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  EyeIcon,
+  ExternalLinkIcon,
   PlusIcon,
   TrashIcon,
 } from "@navikt/aksel-icons";
@@ -24,6 +23,7 @@ import {
   Select,
   Textarea,
   TextField,
+  Tooltip,
   VStack,
 } from "@navikt/ds-react";
 import {
@@ -57,19 +57,30 @@ import {
   isSurveyTemplatePlaceholderValue,
   type QuestionTypeId,
 } from "~/utils/surveyDocument";
+import { surveyTypeName } from "~/utils/surveyType";
 import {
   type InlinePreviewWidth,
   PresentationControls,
 } from "../PresentationControls";
 import { StageSurface } from "../StageSurface";
+import { FixedQuestionNotice, questionPromptId } from "../SurveyTypeChange";
 import { QuestionAudience } from "./QuestionAudience";
 import styles from "./questionEditor.module.css";
 import { useBuildPreviewRun } from "./useBuildPreviewRun";
 
 interface Props {
+  initialQuestionId?: string | null;
   document: SurveyDocumentV1;
   surveyId: string;
   onChange: (document: SurveyDocumentV1) => void;
+  /**
+   * "try" shows the whole survey as the person answering gets it, with the
+   * rules in force, in place of the editor.
+   */
+  mode: "build" | "try";
+  onModeChange: (mode: "build" | "try") => void;
+  /** The saved draft on a page of its own. Null while there is unsaved work. */
+  previewHref: string | null;
   onAdvanced: () => void;
   /** Where the survey is shown. Saved with the draft, beside the document. */
   presentation: SurveyPresentation;
@@ -80,9 +91,13 @@ interface Props {
   onInlineWidthChange: (width: InlinePreviewWidth) => void;
 }
 export function QuestionEditor({
+  initialQuestionId,
   document,
   surveyId,
   onChange,
+  mode,
+  onModeChange,
+  previewHref,
   onAdvanced,
   presentation,
   onPresentationChange,
@@ -90,11 +105,12 @@ export function QuestionEditor({
   inlineWidth,
   onInlineWidthChange,
 }: Props) {
-  const [selected, setSelected] = useState(document.pages[0].questions[0].id);
+  const [selected, setSelected] = useState(
+    initialQuestionId ?? document.pages[0].questions[0].id,
+  );
   const [selectedScreen, setSelectedScreen] = useState<
     "$intro" | "$success" | null
   >(null);
-  const [mode, setMode] = useState<"build" | "try">("build");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -107,9 +123,13 @@ export function QuestionEditor({
   >([]);
   const editSession = useRef<string | null>(null);
   const editorRef = useRef<HTMLElement>(null);
-  const [focusNonce, setFocusNonce] = useState(0);
+  const [focusNonce, setFocusNonce] = useState(initialQuestionId ? 1 : 0);
   const [restart, setRestart] = useState(0);
   const [skipIntro, setSkipIntro] = useState(false);
+  // The next try starts from the welcome page again.
+  useEffect(() => {
+    if (mode === "build") setSkipIntro(false);
+  }, [mode]);
   const current = useRef(document);
   current.current = document;
   const lastOwnChange = useRef(document);
@@ -137,7 +157,8 @@ export function QuestionEditor({
   const index = questions.indexOf(question);
   const indexOnPage = page.questions.indexOf(question);
   const locked = isRequiredSpecializedQuestion(document.type, question.id);
-  const optionsLocked = locked && question.id === "success";
+  const optionsLocked =
+    locked && question.id === "success" && "options" in question;
   const minOptions =
     document.type === "taskPriority" && question.id === "priority" ? 2 : 1;
   const summaries = useMemo(
@@ -146,9 +167,9 @@ export function QuestionEditor({
   );
   const issues = useMemo(() => findHandoffIssues(document), [document]);
   const plan = deleteId ? deletionPlan(questions, deleteId) : null;
-  const protectedDeletion =
+  const fixedQuestionToDelete =
     plan &&
-    questions.some(
+    questions.find(
       (q) =>
         plan.affected.has(q.id) &&
         isRequiredSpecializedQuestion(document.type, q.id),
@@ -237,7 +258,9 @@ export function QuestionEditor({
       return;
     }
     commit(next);
-    setNotice("Rekkefølgen er endret. Sidegrupper og svarregler er beholdt.");
+    setNotice(
+      "Rekkefølgen er endret. Hvem som får spørsmålene, er ikke endret.",
+    );
   }
   function remove(id: string) {
     const p = deletionPlan(questions, id);
@@ -269,11 +292,7 @@ export function QuestionEditor({
   }
   function requestDelete() {
     const p = deletionPlan(questions, question.id);
-    if (locked) {
-      setError("Spørsmålet brukes av analyseoppsettet og kan ikke slettes.");
-      return;
-    }
-    if (p.dependents.length) setDeleteId(question.id);
+    if (p.dependents.length || p.blockers.length) setDeleteId(question.id);
     else remove(question.id);
   }
   function setType(type: QuestionTypeId) {
@@ -390,7 +409,7 @@ export function QuestionEditor({
     );
   }
   const outline = (
-    <nav className={styles.nav} aria-label="Spørsmål og sider i undersøkelsen">
+    <nav className={styles.nav} aria-label="Spørsmål og sider i surveyen">
       {screenNav(
         "$intro",
         "Velkomstside",
@@ -593,7 +612,7 @@ export function QuestionEditor({
             ) : (
               <BodyLong>
                 {selectedScreen === "$intro"
-                  ? "Undersøkelsen starter rett på første spørsmål."
+                  ? "Surveyen starter rett på første spørsmål."
                   : "Standard takkeside brukes. Du kan tilpasse teksten her."}
               </BodyLong>
             )}
@@ -612,65 +631,72 @@ export function QuestionEditor({
                   Rediger spørsmålet
                 </Heading>
               </div>
-              <ActionMenu>
-                <ActionMenu.Trigger>
-                  <Button
-                    size="small"
-                    variant="secondary"
-                    data-color="neutral"
-                    icon={<ChevronDownIcon aria-hidden />}
-                    iconPosition="right"
-                  >
-                    Handlinger
-                  </Button>
-                </ActionMenu.Trigger>
-                <ActionMenu.Content align="end">
-                  {page.questions.length > 1 && (
-                    <ActionMenu.Group label="Rekkefølge på denne siden">
+              {(!locked || page.questions.length > 1) && (
+                <ActionMenu>
+                  <ActionMenu.Trigger>
+                    <Button
+                      size="small"
+                      variant="secondary"
+                      data-color="neutral"
+                      icon={<ChevronDownIcon aria-hidden />}
+                      iconPosition="right"
+                    >
+                      Handlinger
+                    </Button>
+                  </ActionMenu.Trigger>
+                  <ActionMenu.Content align="end">
+                    {page.questions.length > 1 && (
+                      <ActionMenu.Group label="Rekkefølge på denne siden">
+                        <ActionMenu.Item
+                          disabled={indexOnPage === 0}
+                          onSelect={() =>
+                            move(
+                              moveDocumentQuestion(document, question.id, -1),
+                            )
+                          }
+                        >
+                          Flytt spørsmål opp
+                        </ActionMenu.Item>
+                        <ActionMenu.Item
+                          disabled={indexOnPage === page.questions.length - 1}
+                          onSelect={() =>
+                            move(moveDocumentQuestion(document, question.id, 1))
+                          }
+                        >
+                          Flytt spørsmål ned
+                        </ActionMenu.Item>
+                      </ActionMenu.Group>
+                    )}
+                    {!locked && (
                       <ActionMenu.Item
-                        disabled={indexOnPage === 0}
-                        onSelect={() =>
-                          move(moveDocumentQuestion(document, question.id, -1))
-                        }
+                        variant="danger"
+                        icon={<TrashIcon aria-hidden />}
+                        onSelect={requestDelete}
                       >
-                        Flytt spørsmål opp
+                        Slett spørsmål
                       </ActionMenu.Item>
-                      <ActionMenu.Item
-                        disabled={indexOnPage === page.questions.length - 1}
-                        onSelect={() =>
-                          move(moveDocumentQuestion(document, question.id, 1))
-                        }
-                      >
-                        Flytt spørsmål ned
-                      </ActionMenu.Item>
-                    </ActionMenu.Group>
-                  )}
-                  <ActionMenu.Item
-                    variant="danger"
-                    icon={<TrashIcon aria-hidden />}
-                    onSelect={requestDelete}
-                  >
-                    Slett spørsmål
-                  </ActionMenu.Item>
-                </ActionMenu.Content>
-              </ActionMenu>
+                    )}
+                  </ActionMenu.Content>
+                </ActionMenu>
+              )}
             </HStack>
+            <FixedQuestionNotice
+              surveyType={document.type}
+              questionId={question.id}
+            />
             <Textarea
+              id={questionPromptId(question.id)}
               label="Spørsmålstekst"
+              description="Skriv spørsmålet slik brukeren skal se det."
               minRows={2}
               value={question.prompt}
               onChange={(e) =>
                 update({ ...question, prompt: e.target.value }, "prompt")
               }
             />
-            {locked ? (
-              <Detail>
-                Svartype og påkrevde innstillinger brukes av analyseoppsettet.
-                Spørsmålsteksten kan redigeres.
-              </Detail>
-            ) : (
+            {!locked && (
               <Select
-                label="Hvordan skal de svare?"
+                label="Hvordan skal brukeren svare?"
                 value={question.type}
                 onChange={(e) => setType(e.target.value as QuestionTypeId)}
               >
@@ -682,7 +708,7 @@ export function QuestionEditor({
             )}
             <Checkbox
               checked={Boolean(question.required)}
-              disabled={locked}
+              readOnly={locked}
               onChange={(e) =>
                 update({ ...question, required: e.target.checked })
               }
@@ -729,6 +755,11 @@ export function QuestionEditor({
                   Et oppfølgingsspørsmål vises bare når svaret det hører til, er
                   valgt.
                 </BodyShort>
+                {optionsLocked && (
+                  <BodyShort size="small">
+                    Svarene er faste. Du kan endre teksten på dem.
+                  </BodyShort>
+                )}
                 {question.options.map((option, oi) => (
                   <div className={styles.optionRow} key={option.value}>
                     <Textarea
@@ -832,11 +863,11 @@ export function QuestionEditor({
                 )}
                 {question.type === "multiChoice" && (
                   <TextField
-                    label="Hvor mange svar kan de velge?"
+                    label="Hvor mange svar kan brukeren velge?"
                     description={
                       locked
-                        ? "Velg hvor mange oppgaver de kan velge."
-                        : "La stå tomt hvis de kan velge så mange de vil."
+                        ? "Skriv hvor mange oppgaver brukeren kan velge."
+                        : "La feltet stå tomt hvis det ikke skal være noen grense."
                     }
                     type="number"
                     min={1}
@@ -844,7 +875,7 @@ export function QuestionEditor({
                     value={question.maxSelections ?? ""}
                     error={
                       locked && question.maxSelections === undefined
-                        ? "Velg hvor mange oppgaver de kan velge."
+                        ? "Skriv hvor mange oppgaver brukeren kan velge."
                         : question.maxSelections !== undefined &&
                             (!Number.isInteger(question.maxSelections) ||
                               question.maxSelections < 1 ||
@@ -906,7 +937,7 @@ export function QuestionEditor({
                   try {
                     commit(placeQuestion(document, question.id, v === "same"));
                     setNotice(
-                      "Sideplasseringen er endret. Svarregelen er beholdt.",
+                      "Spørsmålet er flyttet. Hvem som får det, er ikke endret.",
                     );
                   } catch (e) {
                     setError(
@@ -1020,29 +1051,59 @@ export function QuestionEditor({
         <HStack justify="space-between" gap="space-8">
           <Heading size="small" level="2">
             {mode === "try"
-              ? "Prøv som respondent"
+              ? "Slik møter brukeren surveyen"
               : selectedScreen
                 ? "Forhåndsvisning"
                 : document.pages.length === 1
                   ? "Forhåndsvis siden"
                   : "Forhåndsvis sidene"}
           </Heading>
-          {(mode === "try" || (!selectedScreen && !previewError)) && (
-            <Button
-              size="small"
-              variant="tertiary"
-              onClick={() => {
-                if (mode === "build") {
-                  buildRun.restart();
-                  return;
-                }
-                setSkipIntro(false);
-                setRestart((n) => n + 1);
-              }}
-            >
-              Start på nytt
-            </Button>
-          )}
+          <HStack gap="space-4">
+            {(mode === "try" || (!selectedScreen && !previewError)) && (
+              <Button
+                size="small"
+                variant="tertiary"
+                onClick={() => {
+                  if (mode === "build") {
+                    buildRun.restart();
+                    return;
+                  }
+                  setSkipIntro(false);
+                  setRestart((n) => n + 1);
+                }}
+              >
+                Start på nytt
+              </Button>
+            )}
+            {mode === "try" &&
+              (previewHref ? (
+                <Button
+                  as="a"
+                  href={previewHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  size="small"
+                  variant="tertiary"
+                  icon={<ExternalLinkIcon aria-hidden />}
+                >
+                  Åpne i egen fane
+                </Button>
+              ) : (
+                <Tooltip
+                  content="Tilgjengelig når utkastet er lagret"
+                  describesChild
+                >
+                  <Button
+                    size="small"
+                    variant="tertiary"
+                    icon={<ExternalLinkIcon aria-hidden />}
+                    disabled
+                  >
+                    Åpne i egen fane
+                  </Button>
+                </Tooltip>
+              ))}
+          </HStack>
         </HStack>
         <Detail>
           {mode === "try"
@@ -1050,8 +1111,8 @@ export function QuestionEditor({
             : selectedScreen
               ? "Slik blir teksten på siden."
               : document.pages.length === 1
-                ? "Viser alle spørsmålene på siden. Prøv hele undersøkelsen for å se hvem som får hva."
-                : "Starter på valgt side og viser alle spørsmålene på hver side. Prøv hele undersøkelsen for å se hvem som får hva."}
+                ? "Viser alle spørsmålene på siden. Velg «Prøv surveyen» for å se hvem som får hva."
+                : "Starter på valgt side og viser alle spørsmålene på hver side. Velg «Prøv surveyen» for å se hvem som får hva."}
         </Detail>
         {/* The text of the welcome and thank-you pages is shown as text, not
             in the widget, so the choice of display would change nothing. */}
@@ -1078,9 +1139,9 @@ export function QuestionEditor({
             {selectedScreen === "$intro" && document.intro && (
               <Button
                 onClick={() => {
-                  setMode("try");
                   setSkipIntro(true);
                   setRestart((n) => n + 1);
+                  onModeChange("try");
                 }}
               >
                 {document.intro.startLabel?.trim() || "Start"}
@@ -1123,37 +1184,18 @@ export function QuestionEditor({
         editSession.current = null;
       }}
     >
-      <HStack gap="space-12" justify="space-between" align="center">
-        <BodyShort>
-          {questions.length} spørsmål · {document.pages.length}{" "}
-          {document.pages.length === 1 ? "side" : "sider"} i oppsettet ·
-          Respondenten får bare relevante sider
-        </BodyShort>
-        <HStack gap="space-8">
+      {mode === "build" && (
+        <HStack gap="space-12" justify="space-between" align="center">
+          <BodyShort>
+            {questions.length} spørsmål på {document.pages.length}{" "}
+            {document.pages.length === 1 ? "side" : "sider"} · Sider uten
+            spørsmål til brukeren hoppes over
+          </BodyShort>
           <Button variant="tertiary" disabled={!history.length} onClick={undo}>
             Angre
           </Button>
-          <Button
-            variant="secondary"
-            icon={
-              mode === "build" ? (
-                <EyeIcon aria-hidden />
-              ) : (
-                <ArrowLeftIcon aria-hidden />
-              )
-            }
-            onClick={() => {
-              setMode(mode === "build" ? "try" : "build");
-              setSkipIntro(false);
-              setRestart((n) => n + 1);
-            }}
-          >
-            {mode === "build"
-              ? "Prøv hele undersøkelsen"
-              : "Tilbake til bygging"}
-          </Button>
         </HStack>
-      </HStack>
+      )}
       {error && (
         <Alert variant="warning" role="alert">
           {error}
@@ -1211,47 +1253,82 @@ export function QuestionEditor({
           {preview}
         </div>
       )}
-      <details>
-        <summary>Avanserte innstillinger</summary>
-        <BodyShort size="small">
-          Her kan du redigere tekniske verdier og øvrige innstillinger som ikke
-          vises i den enkle editoren.
-        </BodyShort>
-        <Button variant="secondary" onClick={onAdvanced}>
-          Åpne avansert redigering
-        </Button>
-      </details>
+      {mode === "build" && (
+        <details>
+          <summary>Avanserte innstillinger</summary>
+          <BodyShort size="small">
+            Her kan du redigere tekniske verdier og øvrige innstillinger som
+            ikke vises i den enkle editoren.
+          </BodyShort>
+          <Button variant="secondary" onClick={onAdvanced}>
+            Åpne avansert redigering
+          </Button>
+        </details>
+      )}
       <Modal
         open={Boolean(deleteId)}
         onClose={() => setDeleteId(null)}
         width="medium"
-        header={{ heading: "Slett spørsmål med oppfølginger?" }}
+        header={{
+          heading:
+            fixedQuestionToDelete || plan?.blockers.length
+              ? "Spørsmålet kan ikke slettes"
+              : plan?.dependents.length === 1
+                ? "Slett spørsmålet og oppfølgingsspørsmålet?"
+                : "Slett spørsmålet og oppfølgingsspørsmålene?",
+        }}
       >
         <Modal.Body>
           <VStack gap="space-16">
-            <BodyLong>
-              {questions.find((q) => q.id === deleteId)?.prompt}
+            <BodyLong weight="semibold">
+              {questions.find((q) => q.id === deleteId)?.prompt.trim()
+                ? `«${questions.find((q) => q.id === deleteId)?.prompt.trim()}»`
+                : "Spørsmål uten tekst"}
             </BodyLong>
-            <BodyLong>Disse oppfølgingsspørsmålene berøres:</BodyLong>
-            <ul>
-              {plan?.dependents.map((q) => (
-                <li key={q.id}>
-                  Spørsmål {questions.indexOf(q) + 1} ·{" "}
-                  {q.prompt || "Uten spørsmålstekst"}
-                </li>
-              ))}
-            </ul>
-            {protectedDeletion || plan?.blockers.length ? (
+            {Boolean(plan?.dependents.length) && (
+              <>
+                <BodyLong>
+                  {plan?.dependents.length === 1
+                    ? "Dette oppfølgingsspørsmålet slettes også:"
+                    : "Disse oppfølgingsspørsmålene slettes også:"}
+                </BodyLong>
+                <ul>
+                  {plan?.dependents.map((q) => (
+                    <li key={q.id}>
+                      Spørsmål {questions.indexOf(q) + 1} ·{" "}
+                      {q.prompt || "Uten spørsmålstekst"}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {fixedQuestionToDelete ? (
               <Alert variant="warning">
-                Spørsmålene brukes av analyseoppsettet eller har flere kilder
-                eller en tilpasset svarregel. Tilpass dem i avansert redigering
-                før du sletter. Ingen spørsmål er slettet.
+                Spørsmål {questions.indexOf(fixedQuestionToDelete) + 1} er et
+                fast spørsmål i {surveyTypeName(document.type)} og kan ikke
+                slettes.
+                {fixedQuestionToDelete.id !== deleteId &&
+                  " Fjern koblingen til spørsmålet du vil slette, i avansert redigering."}
+              </Alert>
+            ) : plan?.blockers.length ? (
+              <Alert variant="warning">
+                Disse spørsmålene følger opp spørsmålet du vil slette. Endre
+                hvem de skal vises til før du sletter:
+                <ul>
+                  {plan.blockers.map((q) => (
+                    <li key={q.id}>
+                      Spørsmål {questions.indexOf(q) + 1} ·{" "}
+                      {q.prompt || "Uten spørsmålstekst"}
+                      <BodyShort size="small">{summaries.get(q.id)}</BodyShort>
+                    </li>
+                  ))}
+                </ul>
               </Alert>
             ) : (
               <BodyLong>
-                Oppfølgingsspørsmålene slettes sammen med spørsmålet. Du kan
-                angre etterpå. Hvis alle spørsmål slettes, får du et tomt første
-                spørsmål å begynne på.
+                Du kan angre etterpå.
+                {plan?.affected.size === questions.length &&
+                  " Alle spørsmålene slettes, og du får et tomt spørsmål å begynne på."}
               </BodyLong>
             )}
           </VStack>
@@ -1260,7 +1337,7 @@ export function QuestionEditor({
           <Button variant="secondary" onClick={() => setDeleteId(null)}>
             Avbryt
           </Button>
-          {!protectedDeletion && !plan?.blockers.length && (
+          {!fixedQuestionToDelete && !plan?.blockers.length && (
             <Button
               data-color="danger"
               onClick={() => deleteId && remove(deleteId)}

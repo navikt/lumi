@@ -113,7 +113,7 @@ export const PreviewStage = memo(function PreviewStage({
       <div className={styles.stageHeader}>
         <div>
           <Detail as="p" className={styles.eyebrow}>
-            SLIK MØTER RESPONDENTEN DEN
+            SLIK MØTER BRUKEREN DEN
           </Detail>
           <Tag variant="info" size="xsmall">
             Ingen svar sendes
@@ -219,11 +219,11 @@ export const PreviewStage = memo(function PreviewStage({
             size="xsmall"
             icon={<ExternalLinkIcon aria-hidden />}
           >
-            Åpne i eget vindu
+            Åpne i egen fane
           </Button>
         ) : (
           <Detail as="span" className={styles.stageStats}>
-            Eget vindu er klart når utkastet er lagret
+            Egen fane er klar når utkastet er lagret
           </Detail>
         )}
       </div>

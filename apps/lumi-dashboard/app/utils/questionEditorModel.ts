@@ -3,7 +3,7 @@ import type {
   SurveyPageV1,
   SurveyQuestionV1,
 } from "@navikt/lumi-survey";
-import { followUpBranches } from "./surveyDocument";
+import { leafConditionIssues } from "./surveyDocument";
 
 type Question = SurveyQuestionV1;
 export type QuestionPages = Question[][];
@@ -66,57 +66,44 @@ export function orderConflict(pages: QuestionPages) {
 
 export function deletionPlan(questions: Question[], id: string) {
   const affected = new Set([id]);
+  const questionById = new Map(
+    questions.map((question) => [question.id, question]),
+  );
+  const followups = questions.filter(
+    (question) => question.visibleIf && question.id !== id,
+  );
+  const candidates = followups.filter((question) => {
+    const leaves = ruleLeaves(question);
+    return (
+      leaves.length > 0 &&
+      leaves.every(
+        (leaf) => leaf.field !== "METADATA" && Boolean(leaf.questionId),
+      ) &&
+      leafConditionIssues(question, questionById).length === 0
+    );
+  });
+  // A question can join the cascade only after all its sources have joined.
+  // A mixed rule stays intact, including any questions that depend on it.
   let changed = true;
   while (changed) {
     changed = false;
-    for (const question of questions) {
+    for (const question of candidates) {
       if (
         !affected.has(question.id) &&
-        sources(question).some((source) => affected.has(source))
+        sources(question).every((source) => affected.has(source))
       ) {
         affected.add(question.id);
         changed = true;
       }
     }
   }
-  const dependents = questions.filter(
-    (question) => question.id !== id && affected.has(question.id),
-  );
-  // Only offer cascading deletion for the simple follow-ups this editor creates.
-  // Other conditions may also be meaningful independently of the deleted source.
-  const blockers = dependents.filter(
+  const dependents = followups.filter((question) => affected.has(question.id));
+  const blockers = followups.filter(
     (question) =>
-      !isSimpleCondition(question, questions) &&
-      !isRatingShortcut(question, questions),
+      !affected.has(question.id) &&
+      sources(question).some((source) => affected.has(source)),
   );
   return { affected, dependents, blockers };
-}
-
-// Rating shortcuts use numeric comparisons and still need the full condition
-// editor. Recognizing a single catalog leaf here only makes deletion safe;
-// it does not make numeric rules editable as choice-answer conditions.
-function isRatingShortcut(question: Question, questions: Question[]) {
-  const condition = question.visibleIf;
-  if (
-    !condition ||
-    "any" in condition ||
-    "all" in condition ||
-    condition.field === "METADATA"
-  )
-    return false;
-  const source = questions.find(
-    (candidate) => candidate.id === condition.questionId,
-  );
-  if (source?.type !== "rating") return false;
-  return followUpBranches(source).some((branch) => {
-    const shortcut = branch.condition(source.id);
-    return (
-      !("any" in shortcut) &&
-      !("all" in shortcut) &&
-      shortcut.operator === condition.operator &&
-      shortcut.value === condition.value
-    );
-  });
 }
 
 export function joinedQuestions(pages: QuestionPages) {

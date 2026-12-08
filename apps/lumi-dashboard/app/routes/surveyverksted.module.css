@@ -1,30 +1,25 @@
 .masthead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--ax-space-24);
-  padding-block-end: var(--ax-space-24);
-  border-bottom: 1px solid var(--ax-border-neutral-subtle);
-}
-
-.mastheadText {
-  max-width: 46rem;
-}
-
-.mastheadMark {
-  color: var(--ax-text-neutral-subtle);
-  font-size: clamp(3rem, 9vw, 7rem);
-  font-weight: 700;
-  line-height: 0.8;
-  letter-spacing: -0.08em;
-  opacity: 0.25;
+  align-items: end;
+  gap: var(--ax-space-16);
 }
 
 .workshopGrid {
   display: grid;
-  grid-template-columns: minmax(17rem, 0.8fr) minmax(20rem, 1.2fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(19rem, 1fr);
   gap: var(--ax-space-32);
   align-items: start;
+}
+
+/* The question and the type's tag share the label; the tag drops below on narrow cards. */
+.typeChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ax-space-4) var(--ax-space-16);
 }
 
 .projectList {
@@ -45,6 +40,7 @@
 
 .projectLink {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--ax-space-16);
   padding: var(--ax-space-16);
@@ -64,11 +60,8 @@
   transform: translateX(2px);
 }
 
-.projectLink {
-  align-items: center;
-}
-
 .projectId {
+  overflow-wrap: anywhere;
   font-family: var(--ax-font-family-mono, ui-monospace, monospace);
   font-size: var(--ax-font-size-small);
 }
@@ -110,9 +103,5 @@
 @media (max-width: 48rem) {
   .workshopGrid {
     grid-template-columns: 1fr;
-  }
-
-  .mastheadMark {
-    display: none;
   }
 }

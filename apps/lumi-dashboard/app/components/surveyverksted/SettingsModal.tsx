@@ -27,7 +27,7 @@ export function SettingsModal({
         <VStack gap="space-20">
           <TextField
             label="Foreslått survey-ID"
-            description="Identiteten utvikleren tar stilling til i kode. Endring her endrer ikke noe som allerede er delt."
+            description="Svarene samles under denne ID-en i dashboardet. Det du endrer her, endrer ikke versjoner som allerede er delt."
             value={surveyId}
             error={surveyId.trim() ? undefined : "Survey-ID er påkrevd"}
             onChange={(event) => onChangeSurveyId(event.target.value)}
@@ -38,7 +38,7 @@ export function SettingsModal({
             </Detail>
             <BodyShort>{team}</BodyShort>
             <BodyShort size="small" textColor="subtle">
-              Utkastet er delt med alle i teamet via prosjektlenken.
+              Alle i teamet kan åpne og redigere utkastet.
             </BodyShort>
           </div>
         </VStack>

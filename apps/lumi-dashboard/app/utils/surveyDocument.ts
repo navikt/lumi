@@ -12,6 +12,8 @@ import {
   type SurveySuccessV1,
 } from "@navikt/lumi-survey";
 
+import { surveyTypeName } from "./surveyType";
+
 export type QuestionTypeId = "rating" | "text" | "singleChoice" | "multiChoice";
 export type MoveDirection = "up" | "down";
 export type IdFactory = () => string;
@@ -50,6 +52,43 @@ export function isRequiredSpecializedQuestion(
   );
 }
 
+/** The questions the document's survey type cannot do without. */
+export function fixedQuestions(document: SurveyDocumentV1): SurveyQuestionV1[] {
+  return document.pages
+    .flatMap((page) => page.questions)
+    .filter((question) =>
+      isRequiredSpecializedQuestion(document.type, question.id),
+    );
+}
+
+/**
+ * What a fixed question is to its survey type: what the dashboard uses the
+ * answers for, worded to follow "bruker svarene til å", and what the author
+ * can still change, worded to follow "kan du bare endre".
+ */
+export function fixedQuestionRole(
+  surveyType: SurveyDocumentV1["type"],
+  questionId: string,
+): { purpose: string; editable: string } | undefined {
+  if (!isRequiredSpecializedQuestion(surveyType, questionId)) return undefined;
+  if (questionId === SPECIALIZED_SURVEY_FIELD_IDS.success) {
+    return {
+      purpose: "vise hvor mange som fikk gjort det de kom for",
+      editable: "ordlyden på spørsmålet og svarene",
+    };
+  }
+  if (surveyType === "discovery") {
+    return { purpose: "finne oppgavene som går igjen", editable: "ordlyden" };
+  }
+  return {
+    purpose:
+      surveyType === "taskPriority"
+        ? "rangere oppgavene"
+        : "vise hvor mange som fikk gjort hver oppgave",
+    editable: "ordlyden og oppgavene på listen",
+  };
+}
+
 export function getSpecializedAuthoringContractIssues(
   document: SurveyDocumentV1,
 ) {
@@ -68,12 +107,52 @@ export function getSpecializedAuthoringContractIssues(
     ) {
       issues.push({
         fieldId: success.id,
+        message: `Svarene Ja, Delvis og Nei må vises i fast rekkefølge i ${surveyTypeName(document.type)}.`,
+      });
+    }
+  }
+  if (document.type === "topTasks") {
+    const task = questions.find(
+      (question) => question.id === SPECIALIZED_SURVEY_FIELD_IDS.task,
+    );
+    if (
+      task?.type === "singleChoice" &&
+      task.options.every((option) => option.value === "other")
+    ) {
+      issues.push({
+        fieldId: task.id,
         message:
-          "Svarene Ja, Delvis og Nei må vises i fast rekkefølge for dette analyseoppsettet.",
+          "Legg til minst én kjent oppgave som brukeren kan velge mellom.",
       });
     }
   }
   return issues;
+}
+
+const typesWithFixedQuestions = [
+  "discovery",
+  "topTasks",
+  "taskPriority",
+] as const;
+
+export type SurveyTypeChange =
+  | (typeof typesWithFixedQuestions)[number]
+  | "custom";
+
+/**
+ * The survey types the draft can change to without losing or adding
+ * questions: to Custom from a type with fixed questions, and back while those
+ * questions still fit.
+ */
+export function availableTypeChanges(
+  document: SurveyDocumentV1,
+): SurveyTypeChange[] {
+  if (document.type === "rating") return [];
+  if (document.type && document.type !== "custom") return ["custom"];
+  return typesWithFixedQuestions.filter(
+    (type) =>
+      getSpecializedAuthoringContractIssues({ ...document, type }).length === 0,
+  );
 }
 
 export function isSpecializedQuestionContractValid(
@@ -148,13 +227,18 @@ export function repairSpecializedSurveyDocument(
       isRequiredSpecializedQuestion(document.type, id),
     ),
   );
+  const fieldsToRepair = new Set(
+    getSpecializedAuthoringContractIssues(document).map(
+      (issue) => issue.fieldId,
+    ),
+  );
   const seen = new Set<string>();
   const repairQuestion = (current: SurveyQuestionV1): SurveyQuestionV1 => {
     const fallback = templateQuestions.get(current.id);
-    if (!fallback) return current;
+    if (!fallback || !fieldsToRepair.has(current.id)) return current;
     const common = {
-      ...fallback,
-      prompt: current.prompt.trim() ? current.prompt : fallback.prompt,
+      ...(current.type === fallback.type ? current : fallback),
+      prompt: current.prompt,
       description: current.description,
       analyticsId: current.analyticsId,
     };
@@ -198,30 +282,49 @@ export function repairSpecializedSurveyDocument(
         required: true,
         visibleIf: undefined,
         maxSelections:
-          current.maxSelections && current.maxSelections <= options.length
+          Number.isInteger(current.maxSelections) &&
+          current.maxSelections !== undefined &&
+          current.maxSelections >= 1 &&
+          current.maxSelections <= options.length
             ? current.maxSelections
             : Math.min(5, options.length),
       };
     }
     if (current.id === SPECIALIZED_SURVEY_FIELD_IDS.success) {
-      const currentOptions =
-        current.type === "singleChoice"
-          ? new Map(current.options.map((option) => [option.value, option]))
-          : new Map<string, never>();
       if (fallback.type !== "singleChoice") return common;
+      const seenValues = new Set<string>();
+      const options = (
+        current.type === "singleChoice" ? current.options : []
+      ).filter((option) => {
+        if (
+          seenValues.has(option.value) ||
+          !fallback.options.some((expected) => expected.value === option.value)
+        )
+          return false;
+        seenValues.add(option.value);
+        return true;
+      });
+      for (const expected of fallback.options) {
+        if (!seenValues.has(expected.value)) options.push(expected);
+      }
+      const base = current.type === "singleChoice" ? current : fallback;
+      const fixedOrder = { ...base };
+      if (fixedOrder.randomize) delete fixedOrder.randomize;
       return {
-        ...fallback,
-        prompt: current.prompt.trim() ? current.prompt : fallback.prompt,
-        description: current.description,
-        analyticsId: current.analyticsId,
-        options: fallback.options.map((option) => ({
-          ...option,
-          ...currentOptions.get(option.value),
-          value: option.value,
-          label: currentOptions.get(option.value)?.label.trim() || option.label,
-        })),
+        ...fixedOrder,
+        prompt: common.prompt,
+        description: common.description,
+        analyticsId: common.analyticsId,
+        options,
         required: true,
         visibleIf: undefined,
+      };
+    }
+    if (!requiredIds.has(current.id)) {
+      return {
+        ...common,
+        required: current.required,
+        visibleIf: current.visibleIf,
       };
     }
     return { ...common, required: true, visibleIf: undefined };
@@ -291,10 +394,11 @@ export function repairSpecializedSurveyDocument(
       seen.add(question.id);
     }
   }
-  return {
-    ...document,
-    pages: pages as SurveyDocumentV1["pages"],
-  };
+  const repaired = { ...document, pages: pages as SurveyDocumentV1["pages"] };
+  // In particular, resolving an older alias would remove or repurpose authored content.
+  return getSpecializedAuthoringContractIssues(repaired).length === 0
+    ? repaired
+    : document;
 }
 
 type PageList = SurveyDocumentV1["pages"];
@@ -911,7 +1015,7 @@ export interface HandoffIssue {
  * adds the semantic bar a handoff deserves. Deliberately NOT part of the
  * widget's structural validator, so drafts remain editable until handoff.
  */
-function leafConditionIssues(
+export function leafConditionIssues(
   question: SurveyQuestionV1,
   questionById: Map<string, SurveyQuestionV1>,
 ): HandoffIssue[] {
@@ -935,7 +1039,7 @@ function leafConditionIssues(
           questionId: question.id,
           message: withLeaf(
             index,
-            "Betingelsen peker på metadata, men har også en spørsmålsreferanse — fjern «questionId» eller sett field til ANSWER.",
+            "Betingelsen peker på metadata, men har også en spørsmålsreferanse. Fjern «questionId», eller sett field til ANSWER.",
           ),
         });
       }
@@ -949,7 +1053,7 @@ function leafConditionIssues(
         questionId: question.id,
         message: withLeaf(
           index,
-          "Betingelsen peker på et spørsmål, men har også en metadata-nøkkel — fjern «key» eller sett field til METADATA.",
+          "Betingelsen peker på et spørsmål, men har også en metadata-nøkkel. Fjern «key», eller sett field til METADATA.",
         ),
       });
     }
@@ -1030,7 +1134,7 @@ export function findHandoffIssues(document: SurveyDocumentV1): HandoffIssue[] {
   if (document.success && document.success.title.trim().length === 0) {
     issues.push({
       questionId: null,
-      message: "Bekreftelsen etter innsending mangler tittel.",
+      message: "Takkesiden mangler tittel.",
     });
   }
   const questionById = new Map<string, SurveyQuestionV1>();
@@ -1072,17 +1176,6 @@ export function findHandoffIssues(document: SurveyDocumentV1): HandoffIssue[] {
             message: "Spørsmålet må ha minst ett svaralternativ.",
           });
         }
-        if (
-          document.type === "topTasks" &&
-          question.id === "task" &&
-          question.options.every((option) => option.value === "other")
-        ) {
-          issues.push({
-            questionId: question.id,
-            message:
-              "Legg til minst én kjent oppgave som brukeren kan velge mellom.",
-          });
-        }
         question.options.forEach((option, index) => {
           if (
             isSurveyTemplatePlaceholderValue(option.value) ||
@@ -1090,7 +1183,7 @@ export function findHandoffIssues(document: SurveyDocumentV1): HandoffIssue[] {
           ) {
             issues.push({
               questionId: question.id,
-              message: `Bytt ut eksempeloppgaven i alternativ ${index + 1} med en oppgave dere vil ${
+              message: `Bytt ut eksempeloppgaven i alternativ ${index + 1} med en oppgave du vil ${
                 document.type === "taskPriority" ? "prioritere" : "måle"
               }.`,
             });
@@ -1338,13 +1431,13 @@ export function followUpBranches(question: SurveyQuestionV1): FollowUpBranch[] {
       return [
         {
           key: "nps-critics",
-          label: "Ved kritikere (0–6)",
+          label: "Ved lavt svar (0–6)",
           prompt: "Hva må bli bedre?",
           condition: (id) => ({ questionId: id, operator: "LT", value: 7 }),
         },
         {
           key: "nps-passives",
-          label: "Ved passive (7–8)",
+          label: "Ved middels svar (7–8)",
           prompt: "Hva skal til for en enda bedre opplevelse?",
           condition: (id) => ({
             all: [
@@ -1355,7 +1448,7 @@ export function followUpBranches(question: SurveyQuestionV1): FollowUpBranch[] {
         },
         {
           key: "nps-promoters",
-          label: "Ved ambassadører (9–10)",
+          label: "Ved høyt svar (9–10)",
           prompt: "Hva setter du mest pris på?",
           condition: (id) => ({ questionId: id, operator: "GT", value: 8 }),
         },

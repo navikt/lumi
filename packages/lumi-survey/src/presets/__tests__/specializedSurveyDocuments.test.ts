@@ -306,9 +306,7 @@ describe("specialized survey contracts", () => {
         undefined,
         "2026-08-20T12:00:00Z",
       ),
-    ).toThrow(
-      "Lumi: Oppsettet «Hva kom brukeren for å gjøre?» trenger spørsmålet «success».",
-    );
+    ).toThrow("Lumi: Discovery trenger spørsmålet om brukeren fikk gjort det.");
   });
 
   it("refuses an extra outcome and a repurposed blocker field", () => {
@@ -350,7 +348,7 @@ describe("specialized survey contracts", () => {
         undefined,
         "2026-08-20T12:00:00Z",
       ),
-    ).toThrow("Spørsmålet «blocker» har feil type");
+    ).toThrow("Spørsmålet «Hva hindret deg?» har feil type");
   });
 
   it("requires contract questions to be mandatory, unconditional and unique", () => {

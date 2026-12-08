@@ -68,7 +68,7 @@ export function FlowOverview({
                 Velkomstside
               </Tag>
               <BodyShort as="span" size="small">
-                «{document.intro.title}» — respondenten klikker{" "}
+                «{document.intro.title}» — brukeren klikker{" "}
                 {document.intro.startLabel?.trim() || "Start"}
               </BodyShort>
             </div>

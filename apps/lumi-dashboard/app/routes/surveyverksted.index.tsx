@@ -6,7 +6,6 @@ import {
 import {
   ActionMenu,
   Alert,
-  BodyLong,
   BodyShort,
   Box,
   Button,
@@ -18,6 +17,7 @@ import {
   TextField,
   VStack,
 } from "@navikt/ds-react";
+import { RadioCard, RadioCardGroup } from "@navikt/ds-react/PREVIEW";
 import {
   createDiscoverySurveyDocument,
   createTaskPrioritySurveyDocument,
@@ -26,8 +26,10 @@ import {
 } from "@navikt/lumi-survey";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { z } from "zod";
+import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
 import { DeleteDraftDialog } from "~/components/surveyverksted/DeleteDraftDialog";
 import { DemoReadOnlyNotice } from "~/components/surveyverksted/DemoReadOnlyNotice";
 import {
@@ -49,6 +51,11 @@ import {
   SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE,
   suggestSurveyId,
 } from "~/utils/surveyDocument";
+import {
+  SURVEY_TYPE_IDS,
+  type SurveyTypeId,
+  surveyTypes,
+} from "~/utils/surveyType";
 import styles from "./surveyverksted.module.css";
 
 const searchSchema = z.object({ team: z.string().optional() });
@@ -137,114 +144,77 @@ function ProjectCardBody({
   );
 }
 
-/*
- * Templates teach the supported analysis shapes without exposing field IDs
- * or transport details in the creation flow.
- */
-type SurveyTemplateId =
-  | "rating"
-  | "discovery"
-  | "topTasks"
-  | "taskPriority"
-  | "custom";
-
-export const surveyTemplates: Record<
-  SurveyTemplateId,
-  { label: string; description: string; create: () => SurveyDocumentV1 }
-> = {
-  rating: {
-    label: "Hvordan opplevde brukeren tjenesten?",
-    description:
-      "Starter med en vurdering og et valgfritt oppfølgingsspørsmål.",
-    create: () => ({
-      authoringSchemaVersion: 1,
-      type: "rating",
-      pages: [
+/** The document a new draft of each survey type starts from. */
+export const surveyTemplates: Record<SurveyTypeId, () => SurveyDocumentV1> = {
+  rating: () => ({
+    authoringSchemaVersion: 1,
+    type: "rating",
+    pages: [
+      {
+        id: "opplevelse",
+        questions: [
+          {
+            id: "rating",
+            type: "rating",
+            prompt: "Hvordan opplevde du tjenesten?",
+            required: true,
+          },
+          {
+            id: "kommentar",
+            type: "text",
+            prompt: "Hva kan vi gjøre bedre?",
+            required: false,
+            maxLength: 1000,
+            minRows: 4,
+            visibleIf: { questionId: "rating", operator: "EXISTS" },
+          },
+        ],
+      },
+    ],
+  }),
+  discovery: () => createDiscoverySurveyDocument(),
+  topTasks: () =>
+    createTopTasksSurveyDocument({
+      tasks: [
         {
-          id: "opplevelse",
-          questions: [
-            {
-              id: "rating",
-              type: "rating",
-              prompt: "Hvordan opplevde du tjenesten?",
-              required: true,
-            },
-            {
-              id: "kommentar",
-              type: "text",
-              prompt: "Hva kan vi gjøre bedre?",
-              required: false,
-              maxLength: 1000,
-              minRows: 4,
-              visibleIf: { questionId: "rating", operator: "EXISTS" },
-            },
-          ],
+          value: SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE,
+          label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[0],
+        },
+      ],
+      includeOtherTask: true,
+    }),
+  taskPriority: () =>
+    createTaskPrioritySurveyDocument({
+      tasks: [
+        {
+          value: `${SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE}-1`,
+          label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[1],
+        },
+        {
+          value: `${SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE}-2`,
+          label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[2],
         },
       ],
     }),
-  },
-  discovery: {
-    label: "Hva kom brukeren for å gjøre?",
-    description:
-      "Finner oppgaven, om brukeren lyktes og hva som eventuelt hindret hen.",
-    create: () => createDiscoverySurveyDocument(),
-  },
-  topTasks: {
-    label: "Lyktes brukeren med en kjent oppgave?",
-    description:
-      "Måler resultatet for en liste med oppgaver dere kjenner på forhånd.",
-    create: () =>
-      createTopTasksSurveyDocument({
-        tasks: [
+  custom: () => ({
+    authoringSchemaVersion: 1,
+    type: "custom",
+    pages: [
+      {
+        id: "sporsmal",
+        questions: [
           {
-            value: SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE,
-            label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[0],
+            id: "sporsmal",
+            type: "text",
+            prompt: "",
+            required: true,
+            maxLength: 1000,
+            minRows: 4,
           },
         ],
-        includeOtherTask: true,
-      }),
-  },
-  taskPriority: {
-    label: "Hvilke oppgaver er viktigst?",
-    description:
-      "Lar brukerne velge de viktigste oppgavene fra en liste dere lager.",
-    create: () =>
-      createTaskPrioritySurveyDocument({
-        tasks: [
-          {
-            value: `${SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE}-1`,
-            label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[1],
-          },
-          {
-            value: `${SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE}-2`,
-            label: SURVEY_TEMPLATE_PLACEHOLDER_LABELS[2],
-          },
-        ],
-      }),
-  },
-  custom: {
-    label: "Noe annet",
-    description: "Starter med ett åpent spørsmål uten en fast analyse.",
-    create: () => ({
-      authoringSchemaVersion: 1,
-      type: "custom",
-      pages: [
-        {
-          id: "sporsmal",
-          questions: [
-            {
-              id: "sporsmal",
-              type: "text",
-              prompt: "Hva vil dere spørre om?",
-              required: true,
-              maxLength: 1000,
-              minRows: 4,
-            },
-          ],
-        },
-      ],
-    }),
-  },
+      },
+    ],
+  }),
 };
 
 export const Route = createFileRoute("/surveyverksted/")({
@@ -259,7 +229,11 @@ function SurveyWorkshopIndex() {
   const [name, setName] = useState("");
   const [surveyId, setSurveyId] = useState("");
   const [surveyIdTouched, setSurveyIdTouched] = useState(false);
-  const [templateId, setTemplateId] = useState<SurveyTemplateId>("rating");
+  const [templateId, setTemplateId] = useState<SurveyTypeId | null>(null);
+  const [attemptedCreate, setAttemptedCreate] = useState(false);
+  const firstRadio = useRef<HTMLInputElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const idInput = useRef<HTMLInputElement>(null);
 
   const teamsQuery = useQuery({
     queryKey: ["teams"],
@@ -293,14 +267,14 @@ function SurveyWorkshopIndex() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (type: SurveyTypeId) => {
       if (!selectedTeam) throw new Error("No authorized team selected");
       return createSurveyAuthoringProjectServerFn({
         data: {
           team: selectedTeam,
           name,
           surveyId,
-          document: surveyTemplates[templateId].create(),
+          document: surveyTemplates[type](),
           // A new survey starts as the floating panel. The author chooses
           // where it is shown at the preview in the editor.
           presentation: FLOATING_PANEL_PRESENTATION,
@@ -309,17 +283,30 @@ function SurveyWorkshopIndex() {
     },
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({
-        queryKey: ["survey-authoring-projects", selectedTeam],
+        queryKey: ["survey-authoring-projects", project.team],
       });
       await navigate({
         to: "/surveyverksted/$projectId",
         params: { projectId: project.id },
-        search: { team: selectedTeam },
+        search: { team: project.team },
       });
     },
   });
 
-  const canCreate = Boolean(selectedTeam && name.trim() && surveyId.trim());
+  function createDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (readOnly || !selectedTeam || createMutation.isPending) return;
+
+    if (!templateId || !name.trim() || !surveyId.trim()) {
+      // Render the errors before moving focus so the control is announced with its description.
+      flushSync(() => setAttemptedCreate(true));
+      if (!templateId) firstRadio.current?.focus();
+      else if (!name.trim()) nameInput.current?.focus();
+      else idInput.current?.focus();
+      return;
+    }
+    createMutation.mutate(templateId);
+  }
 
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
@@ -373,33 +360,40 @@ function SurveyWorkshopIndex() {
     <Box
       as="main"
       paddingInline={{ xs: "space-12", sm: "space-16" }}
-      paddingBlock={{ xs: "space-24", md: "space-40" }}
+      paddingBlock="space-24"
       className="main-container"
     >
-      <VStack gap="space-32">
+      <VStack gap="space-20">
         <div className={styles.masthead}>
-          <VStack gap="space-8" className={styles.mastheadText}>
-            <div>
-              <Tag variant="info" size="small">
-                Survey as code
-              </Tag>
-            </div>
-            <Heading size="xlarge" level="1">
+          <VStack gap="space-4">
+            <Heading size="large" level="1">
               Surveyverksted
             </Heading>
-            <BodyLong size="large">
+            <BodyShort textColor="subtle">
               {readOnly
-                ? "Formuler og prøv ut en survey sammen. Utkastet blir ikke produksjonskonfigurasjon før koden senere tas inn i en app."
-                : "Formuler og prøv ut en survey sammen. Utkastet lagres for teamet, men blir ikke produksjonskonfigurasjon før koden senere tas inn i en app."}
-            </BodyLong>
+                ? "Utforsk surveytypene og prøv en survey i demoen."
+                : "Utkastet lagres for teamet. Når det er klart, kan dere dele det med en utvikler."}
+            </BodyShort>
           </VStack>
-          <div
-            aria-hidden
-            data-a11y-decorative="survey-workshop-masthead-mark"
-            className={styles.mastheadMark}
-          >
-            01
-          </div>
+          {selectedTeam && availableTeams.length > 1 && (
+            <Select
+              label="Team"
+              size="small"
+              value={selectedTeam}
+              onChange={(event) =>
+                navigate({
+                  search: { team: event.target.value },
+                  replace: true,
+                })
+              }
+            >
+              {availableTeams.map((team) => (
+                <option key={team} value={team}>
+                  {team}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
 
         {teamsQuery.isPending ? (
@@ -409,7 +403,7 @@ function SurveyWorkshopIndex() {
           </HStack>
         ) : teamsQuery.isError || availableTeams.length === 0 ? (
           <Alert variant="error">
-            Fant ingen team du kan opprette utkast for.
+            Fant ingen team dere kan opprette utkast for.
           </Alert>
         ) : (
           <div className={styles.workshopGrid}>
@@ -420,102 +414,109 @@ function SurveyWorkshopIndex() {
               borderColor="neutral-subtle"
               padding={{ xs: "space-16", md: "space-24" }}
             >
-              <VStack gap="space-20">
-                <div>
-                  <Heading size="medium" level="2" spacing>
-                    Start et utkast
-                  </Heading>
-                  <BodyShort textColor="subtle">
-                    Velg det dere vil finne ut. Dere kan tilpasse sider,
-                    spørsmål og tekst etterpå.
-                  </BodyShort>
-                </div>
-                <Select
-                  label="Team"
-                  value={selectedTeam}
-                  onChange={(event) =>
-                    navigate({
-                      search: { team: event.target.value },
-                      replace: true,
-                    })
-                  }
-                >
-                  {availableTeams.map((team) => (
-                    <option key={team} value={team}>
-                      {team}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label="Hva vil dere finne ut?"
-                  description={surveyTemplates[templateId].description}
-                  value={templateId}
-                  onChange={(event) =>
-                    setTemplateId(event.target.value as SurveyTemplateId)
-                  }
-                >
-                  {Object.entries(surveyTemplates).map(([value, template]) => (
-                    <option key={value} value={value}>
-                      {template.label}
-                    </option>
-                  ))}
-                </Select>
-                {readOnly ? (
-                  <DemoReadOnlyNotice />
-                ) : (
-                  <>
-                    <TextField
-                      label="Navn på utkastet"
-                      value={name}
-                      maxLength={120}
-                      onChange={(event) => {
-                        setName(event.target.value);
-                        if (!surveyIdTouched) {
-                          setSurveyId(suggestSurveyId(event.target.value));
+              <form noValidate onSubmit={createDraft}>
+                <VStack gap="space-24">
+                  <RadioCardGroup
+                    legend={
+                      <Heading size="medium" level="2">
+                        Hva vil dere finne ut?
+                      </Heading>
+                    }
+                    description="Surveytypen bestemmer hvilke spørsmål utkastet starter med, og hvordan dashboardet viser svarene."
+                    value={templateId}
+                    onChange={setTemplateId}
+                    aria-required={!readOnly}
+                    error={
+                      attemptedCreate &&
+                      !templateId &&
+                      "Velg en surveytype for å opprette utkastet."
+                    }
+                  >
+                    {SURVEY_TYPE_IDS.map((id, index) => (
+                      <RadioCard
+                        key={id}
+                        value={id}
+                        ref={index === 0 ? firstRadio : undefined}
+                        description={surveyTypes[id].asks}
+                      >
+                        <span className={styles.typeChoice}>
+                          <strong>{surveyTypes[id].question}</strong>{" "}
+                          <SurveyTypeTag type={id} />
+                        </span>
+                      </RadioCard>
+                    ))}
+                  </RadioCardGroup>
+                  {readOnly ? (
+                    <DemoReadOnlyNotice />
+                  ) : (
+                    <>
+                      <TextField
+                        label="Navn på utkastet"
+                        ref={nameInput}
+                        aria-required="true"
+                        error={
+                          attemptedCreate &&
+                          !name.trim() &&
+                          "Gi utkastet et navn."
                         }
-                      }}
-                      placeholder="For eksempel: Kvitteringsside høst 2026"
-                    />
-                    <TextField
-                      label="Foreslått survey-ID"
-                      description="Identiteten utvikleren senere tar stilling til i kode. Foreslås fra navnet."
-                      value={surveyId}
-                      maxLength={200}
-                      onChange={(event) => {
-                        setSurveyIdTouched(true);
-                        setSurveyId(event.target.value);
-                      }}
-                      placeholder="min-app-kvittering-v1"
-                    />
-                    {surveyId.trim() &&
-                    projectsQuery.data?.some(
-                      (project) => project.surveyId === surveyId.trim(),
-                    ) ? (
-                      <Alert variant="warning" size="small">
-                        En annen survey i teamet bruker allerede denne
-                        survey-ID-en.
-                      </Alert>
-                    ) : null}
-                    {createMutation.isError ? (
-                      isPublicDemoReadOnlyError(createMutation.error) ? (
-                        <DemoReadOnlyNotice />
-                      ) : (
-                        <Alert variant="error">
-                          Utkastet kunne ikke opprettes. Prøv igjen.
+                        value={name}
+                        maxLength={120}
+                        onChange={(event) => {
+                          setName(event.target.value);
+                          if (!surveyIdTouched) {
+                            setSurveyId(suggestSurveyId(event.target.value));
+                          }
+                        }}
+                        placeholder="For eksempel: Kvitteringsside høst 2026"
+                      />
+                      <TextField
+                        label="Foreslått survey-ID"
+                        ref={idInput}
+                        aria-required="true"
+                        error={
+                          attemptedCreate &&
+                          !surveyId.trim() &&
+                          "Skriv en survey-ID."
+                        }
+                        description="Svarene samles under denne ID-en i dashboardet. Forslaget lages fra navnet, og utvikleren kan endre det i koden."
+                        value={surveyId}
+                        maxLength={200}
+                        onChange={(event) => {
+                          setSurveyIdTouched(true);
+                          setSurveyId(event.target.value);
+                        }}
+                        placeholder="min-app-kvittering-v1"
+                      />
+                      {surveyId.trim() &&
+                      projectsQuery.data?.some(
+                        (project) => project.surveyId === surveyId.trim(),
+                      ) ? (
+                        <Alert variant="warning" size="small">
+                          En annen survey i teamet bruker allerede denne
+                          survey-ID-en.
                         </Alert>
-                      )
-                    ) : null}
-                    <Button
-                      type="button"
-                      disabled={!canCreate}
-                      loading={createMutation.isPending}
-                      onClick={() => createMutation.mutate()}
-                    >
-                      Opprett utkast
-                    </Button>
-                  </>
-                )}
-              </VStack>
+                      ) : null}
+                      {createMutation.isError ? (
+                        isPublicDemoReadOnlyError(createMutation.error) ? (
+                          <DemoReadOnlyNotice />
+                        ) : (
+                          <Alert variant="error">
+                            Utkastet kunne ikke opprettes. Prøv igjen.
+                          </Alert>
+                        )
+                      ) : null}
+                      <div>
+                        <Button
+                          type="submit"
+                          loading={createMutation.isPending}
+                        >
+                          Opprett utkast
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </VStack>
+              </form>
             </Box>
 
             <VStack gap="space-16">
@@ -527,19 +528,19 @@ function SurveyWorkshopIndex() {
                     ref={projectsHeadingRef}
                     tabIndex={-1}
                   >
-                    Teamets surveys
+                    Teamets surveyer
                   </Heading>
                   <BodyShort textColor="subtle">{selectedTeam}</BodyShort>
                 </div>
                 <Tag variant="neutral" size="small">
                   {projectsQuery.data?.length ?? 0}{" "}
-                  {projectsQuery.data?.length === 1 ? "survey" : "surveys"}
+                  {projectsQuery.data?.length === 1 ? "survey" : "surveyer"}
                 </Tag>
               </HStack>
 
               {projectsQuery.isPending ? (
                 <Box padding="space-24" className={styles.emptyState}>
-                  <Loader title="Henter surveys" />
+                  <Loader title="Henter surveyer" />
                 </Box>
               ) : projectsQuery.isError ? (
                 <Alert variant="error">Surveyene kunne ikke hentes.</Alert>
@@ -624,12 +625,12 @@ function SurveyWorkshopIndex() {
                   className={styles.emptyState}
                 >
                   <Heading size="small" level="3" spacing>
-                    Ingen surveys ennå
+                    Ingen surveyer ennå
                   </Heading>
                   <BodyShort textColor="subtle">
                     {readOnly
                       ? "Demoen har ingen utkast. Teamets surveyer vises her i Lumi-dashboardet."
-                      : "Start den første til venstre. Den blir tilgjengelig for teamet også neste gang dere fortsetter."}
+                      : "Opprett det første utkastet i skjemaet. Hele teamet finner det igjen her."}
                   </BodyShort>
                 </Box>
               )}

@@ -12,6 +12,7 @@ import {
   addPage,
   addQuestion,
   allowedConditionOperators,
+  availableTypeChanges,
   buildVisibleIf,
   changeQuestionType,
   commitOptionLabel,
@@ -23,6 +24,7 @@ import {
   duplicateQuestion,
   findHandoffIssues,
   followUpBranches,
+  getSpecializedAuthoringContractIssues,
   insertPageAt,
   insertQuestionAt,
   isMetadataCondition,
@@ -984,8 +986,7 @@ describe("findHandoffIssues", () => {
 
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: null,
-      message:
-        "Oppsettet «Hva kom brukeren for å gjøre?» trenger spørsmålet «success».",
+      message: "Discovery trenger spørsmålet om brukeren fikk gjort det.",
     });
   });
 
@@ -1004,7 +1005,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "success",
       message:
-        "Spørsmålet «success» må ha nøyaktig svarene Ja, Delvis og Nei for oppsettet «Lyktes brukeren med en kjent oppgave?».",
+        "Spørsmålet «Klarte du det?» må ha nøyaktig svarene Ja, Delvis og Nei for Top Tasks.",
     });
   });
 
@@ -1021,7 +1022,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "success",
       message:
-        "Svarene Ja, Delvis og Nei må vises i fast rekkefølge for dette analyseoppsettet.",
+        "Svarene Ja, Delvis og Nei må vises i fast rekkefølge i Discovery.",
     });
     expect(isSpecializedQuestionContractValid("discovery", success)).toBe(
       false,
@@ -1067,12 +1068,11 @@ describe("findHandoffIssues", () => {
         {
           questionId: "success",
           message:
-            "Spørsmålet «success» må ha nøyaktig svarene Ja, Delvis og Nei for oppsettet «Lyktes brukeren med en kjent oppgave?».",
+            "Spørsmålet «Klarte du det?» må ha nøyaktig svarene Ja, Delvis og Nei for Top Tasks.",
         },
         {
           questionId: "blocker",
-          message:
-            "Spørsmålet «blocker» har feil type for oppsettet «Lyktes brukeren med en kjent oppgave?».",
+          message: "Spørsmålet «Hva hindret deg?» har feil type for Top Tasks.",
         },
       ]),
     );
@@ -1091,7 +1091,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "task",
       message:
-        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave dere vil måle.",
+        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave du vil måle.",
     });
   });
 
@@ -1107,7 +1107,7 @@ describe("findHandoffIssues", () => {
     expect(findHandoffIssues(document)).toContainEqual({
       questionId: "task",
       message:
-        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave dere vil måle.",
+        "Bytt ut eksempeloppgaven i alternativ 1 med en oppgave du vil måle.",
     });
   });
 
@@ -1273,6 +1273,140 @@ describe("findHandoffIssues", () => {
   });
 });
 
+describe("availableTypeChanges", () => {
+  const discovery = createDiscoverySurveyDocument();
+  const topTasks = createTopTasksSurveyDocument({
+    tasks: [
+      {
+        value: SURVEY_TEMPLATE_PLACEHOLDER_OPTION_VALUE,
+        label: "Bytt ut med en oppgave dere vil måle",
+      },
+    ],
+  });
+  const priority = createTaskPrioritySurveyDocument({
+    tasks: [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ],
+  });
+
+  it.each([discovery, topTasks, priority])(
+    "offers the original type from a saved Custom draft",
+    (template) => {
+      const custom: SurveyDocumentV1 = JSON.parse(
+        JSON.stringify({ ...template, type: "custom" }),
+      );
+      expect(availableTypeChanges(template)).toEqual(["custom"]);
+      expect(availableTypeChanges(custom)).toEqual([template.type]);
+      expect(custom).toEqual({ ...template, type: "custom" });
+    },
+  );
+
+  it("offers every type the questions fit without selecting one", () => {
+    const custom: SurveyDocumentV1 = {
+      ...discovery,
+      type: "custom",
+      pages: [
+        discovery.pages[0],
+        ...discovery.pages.slice(1),
+        ...priority.pages,
+      ],
+    };
+    expect(availableTypeChanges(custom)).toEqual(["discovery", "taskPriority"]);
+  });
+
+  it("offers no type change for a rating draft", () => {
+    expect(availableTypeChanges({ ...discovery, type: "rating" })).toEqual([]);
+  });
+
+  it("recognizes the extra authoring constraints before offering a type", () => {
+    const custom = structuredClone(discovery);
+    custom.type = "custom";
+    const success = custom.pages
+      .flatMap((page) => page.questions)
+      .find((q) => q.id === "success");
+    if (success?.type !== "singleChoice") throw new Error("missing outcome");
+    success.randomize = true;
+    expect(availableTypeChanges(custom)).toEqual([]);
+    delete success.randomize;
+    success.options.push({ value: "unknown", label: "Vet ikke" });
+    expect(availableTypeChanges(custom)).toEqual([]);
+
+    const onlyOther = structuredClone(topTasks);
+    onlyOther.type = "custom";
+    const task = onlyOther.pages[0].questions[0];
+    if (task.type !== "singleChoice") throw new Error("missing task");
+    task.options = [{ value: "other", label: "Annet" }];
+    expect(availableTypeChanges(onlyOther)).toEqual([]);
+  });
+
+  it.each([
+    [discovery, "discoveredTask"],
+    [discovery, "taskSuccess"],
+    [topTasks, "taskSuccess"],
+    [priority, "priorities"],
+  ] as const)(
+    "keeps ambiguous older fields in Custom and names the field to remove",
+    (template, alias) => {
+      const ambiguous = structuredClone(template);
+      ambiguous.pages[0].questions.push({
+        id: alias,
+        type: "text",
+        prompt: "Eldre spørsmål",
+      });
+      expect(
+        availableTypeChanges({ ...ambiguous, type: "custom" }),
+      ).not.toContain(template.type);
+      expect(getSpecializedAuthoringContractIssues(ambiguous)).toContainEqual({
+        fieldId: alias,
+        message: expect.stringMatching(
+          /Spørsmål 2 «Eldre spørsmål» bruker en eldre ID/,
+        ),
+      });
+      expect(repairSpecializedSurveyDocument(ambiguous)).toBe(ambiguous);
+    },
+  );
+
+  it("does not qualify an older, alias-only document for authoring", () => {
+    const older = structuredClone(discovery);
+    older.pages[0].questions[0].id = "discoveredTask";
+    older.pages[1].questions[0].id = "taskSuccess";
+    expect(availableTypeChanges({ ...older, type: "custom" })).toEqual([]);
+    expect(repairSpecializedSurveyDocument(older)).toBe(older);
+  });
+
+  it("only repairs a fixed question that has the correct answer type", () => {
+    const broken = structuredClone(discovery);
+    const task = broken.pages[0].questions[0];
+    if (task.type !== "text") throw new Error("missing text question");
+    Object.assign(task, {
+      required: false,
+      minRows: 5,
+      maxLength: 142,
+      placeholder: "Beskriv oppgaven her",
+    });
+    const success = broken.pages[1].questions[0];
+    if (success.type !== "singleChoice") throw new Error("missing outcome");
+    success.required = false;
+    success.options.reverse();
+    const repaired = repairSpecializedSurveyDocument(broken);
+    expect(repaired.pages[0].questions[0]).toEqual({ ...task, required: true });
+    expect(repaired.pages[1].questions[0]).toEqual({
+      ...success,
+      required: true,
+    });
+  });
+
+  it("keeps the original follow-up rule when repairing a different question", () => {
+    const broken = structuredClone(discovery);
+    const [taskPage, , followUpPage] = broken.pages;
+    broken.pages = [taskPage, followUpPage];
+    const repaired = repairSpecializedSurveyDocument(broken);
+    expect(repaired.pages.at(-1)).toEqual(followUpPage);
+    expect(findHandoffIssues(repaired)).toEqual([]);
+  });
+});
+
 describe("documentNeedsWideDock", () => {
   it("is false without NPS questions", () => {
     expect(documentNeedsWideDock(makeDocument())).toBe(false);
@@ -1428,7 +1562,7 @@ describe("survey screen content", () => {
       issues.some((issue) => /velkomst.*tittel/i.test(issue.message)),
     ).toBe(true);
     expect(
-      issues.some((issue) => /bekreftelse.*tittel/i.test(issue.message)),
+      issues.some((issue) => /takkesiden.*tittel/i.test(issue.message)),
     ).toBe(true);
 
     const valid = setSurveySuccess(

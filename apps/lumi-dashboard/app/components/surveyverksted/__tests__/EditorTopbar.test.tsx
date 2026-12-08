@@ -13,7 +13,6 @@ function renderTopbar(saveState: SaveState) {
       surveyId="test-v1"
       team="team-esyfo"
       saveState={saveState}
-      previewHref={null}
       onRename={noop}
       onBack={noop}
       onOpenSettings={noop}
@@ -33,7 +32,6 @@ function rerenderTopbar(
       surveyId="test-v1"
       team="team-esyfo"
       saveState={saveState}
-      previewHref={null}
       onRename={noop}
       onBack={noop}
       onOpenSettings={noop}

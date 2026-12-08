@@ -22,10 +22,6 @@ import type {
   ReferenceableQuestion,
   VisibleIfConditionV1,
 } from "~/utils/surveyDocument";
-import {
-  isRequiredSpecializedQuestion,
-  isSpecializedQuestionContractValid,
-} from "~/utils/surveyDocument";
 import type { OptionsEditorProps } from "./OptionsEditor";
 import { PageGroupHeader } from "./PageGroupHeader";
 import { QuestionCard } from "./QuestionCard";
@@ -71,6 +67,7 @@ export interface QuestionCanvasProps {
   onChangeType: (questionId: string, type: QuestionTypeId) => void;
   onDuplicate: (questionId: string) => void;
   onDelete: (questionId: string) => void;
+  onOpenSimpleEditor?: (questionId: string) => void;
   onMoveQuestion: (questionId: string, direction: MoveDirection) => void;
   onReorderQuestion: (questionId: string, toIndex: number) => void;
   intro: SurveyDocumentV1["intro"];
@@ -111,6 +108,7 @@ export const QuestionCanvas = memo(function QuestionCanvas({
   onChangeType,
   onDuplicate,
   onDelete,
+  onOpenSimpleEditor,
   onMoveQuestion,
   onReorderQuestion,
   intro,
@@ -227,14 +225,8 @@ export const QuestionCanvas = memo(function QuestionCanvas({
                 expanded={expandedIds.has(question.id)}
                 focusOnMount={focusQuestionId === question.id}
                 focusNonce={focusNonce}
-                canDelete={
-                  page.questions.length > 1 &&
-                  !isRequiredSpecializedQuestion(surveyType, question.id)
-                }
-                contractLocked={isSpecializedQuestionContractValid(
-                  surveyType,
-                  question,
-                )}
+                onlyQuestionOnPage={page.questions.length === 1}
+                surveyType={surveyType}
                 minOptions={
                   surveyType === "taskPriority" &&
                   question.id === SPECIALIZED_SURVEY_FIELD_IDS.priority
@@ -249,6 +241,7 @@ export const QuestionCanvas = memo(function QuestionCanvas({
                 onChangeType={onChangeType}
                 onDuplicate={onDuplicate}
                 onDelete={onDelete}
+                onOpenSimpleEditor={onOpenSimpleEditor}
                 onMoveQuestion={onMoveQuestion}
                 optionHandlersFor={optionHandlersFor}
                 referenceable={
@@ -312,8 +305,8 @@ const CanvasQuestion = memo(function CanvasQuestion({
   expanded,
   focusOnMount,
   focusNonce,
-  canDelete,
-  contractLocked,
+  onlyQuestionOnPage,
+  surveyType,
   minOptions,
   canMoveUp,
   canMoveDown,
@@ -323,6 +316,7 @@ const CanvasQuestion = memo(function CanvasQuestion({
   onChangeType,
   onDuplicate,
   onDelete,
+  onOpenSimpleEditor,
   onMoveQuestion,
   optionHandlersFor,
   referenceable,
@@ -339,8 +333,8 @@ const CanvasQuestion = memo(function CanvasQuestion({
   expanded: boolean;
   focusOnMount: boolean;
   focusNonce: number;
-  canDelete: boolean;
-  contractLocked: boolean;
+  onlyQuestionOnPage: boolean;
+  surveyType: SurveyDocumentV1["type"];
   minOptions: number;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -350,6 +344,7 @@ const CanvasQuestion = memo(function CanvasQuestion({
   onChangeType: (questionId: string, type: QuestionTypeId) => void;
   onDuplicate: (questionId: string) => void;
   onDelete: (questionId: string) => void;
+  onOpenSimpleEditor?: (questionId: string) => void;
   onMoveQuestion: (questionId: string, direction: MoveDirection) => void;
   optionHandlersFor: (questionId: string) => OptionHandlers;
   referenceable: ReferenceableQuestion[] | undefined;
@@ -455,8 +450,8 @@ const CanvasQuestion = memo(function CanvasQuestion({
         expanded={expanded}
         focusOnMount={focusOnMount}
         focusNonce={focusNonce}
-        canDelete={canDelete}
-        contractLocked={contractLocked}
+        onlyQuestionOnPage={onlyQuestionOnPage}
+        surveyType={surveyType}
         minOptions={minOptions}
         canMoveUp={canMoveUp}
         canMoveDown={canMoveDown}
@@ -466,6 +461,7 @@ const CanvasQuestion = memo(function CanvasQuestion({
         onChangeType={handleChangeType}
         onDuplicate={handleDuplicate}
         onDelete={handleDelete}
+        onOpenSimpleEditor={onOpenSimpleEditor}
         onMove={handleMove}
         optionHandlers={optionHandlers}
         referenceable={referenceable}

@@ -24,20 +24,18 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
+import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
 import {
   DISPLAY_MODE_LABELS,
   type InlinePreviewWidth,
   PresentationControls,
 } from "~/components/surveyverksted/PresentationControls";
 import { StageSurface } from "~/components/surveyverksted/StageSurface";
-import {
-  fetchSurveyAuthoringRevisionServerFn,
-  fetchSurveyAuthoringRevisionsServerFn,
-} from "~/server/actions";
-import {
-  type InlineButtonVariant,
-  type SurveyAuthoringRevisionDetail,
-  withPresentation,
+import { useSurveyAuthoringRevision } from "~/hooks/useSurveyAuthoringRevision";
+import { fetchSurveyAuthoringRevisionsServerFn } from "~/server/actions";
+import type {
+  InlineButtonVariant,
+  SurveyAuthoringRevisionDetail,
 } from "~/types/surveyAuthoring";
 import {
   createRevisionMarkdown,
@@ -64,20 +62,7 @@ export const Route = createFileRoute("/surveyverksted/revisions/$revisionId")({
 function SurveyRevisionRoute() {
   const { revisionId } = Route.useParams();
   const { team, button } = Route.useSearch();
-  const revisionQuery = useQuery({
-    queryKey: ["survey-authoring-revision", team, revisionId],
-    // A server from before the display choice existed can answer while a
-    // new version is rolled out. Its answer has no presentation.
-    queryFn: () =>
-      fetchSurveyAuthoringRevisionServerFn({ data: { team, revisionId } }).then(
-        ({ revision, previousRevision }) => ({
-          revision: withPresentation(revision),
-          previousRevision: previousRevision
-            ? withPresentation(previousRevision)
-            : null,
-        }),
-      ),
-  });
+  const revisionQuery = useSurveyAuthoringRevision(team, revisionId);
 
   if (revisionQuery.isPending) {
     return (
@@ -91,7 +76,8 @@ function SurveyRevisionRoute() {
     return (
       <Box as="main" padding="space-32" className="main-container">
         <Alert variant="error">
-          Den delte versjonen finnes ikke, eller du har ikke tilgang til teamet.
+          Den delte versjonen finnes ikke, eller dere har ikke tilgang til
+          teamet.
         </Alert>
       </Box>
     );
@@ -230,7 +216,7 @@ function SurveyRevision({
           search={{ team }}
           className={styles.backLink}
         >
-          Til teamets surveys
+          Til teamets surveyer
         </Link>
         <Tag variant="success" size="small">
           Delt versjon
@@ -254,8 +240,8 @@ function SurveyRevision({
             {revision.name}
           </Heading>
           <BodyLong size="large">
-            Dette er en lagret versjon som kan prøves, gjennomgås og deles med
-            utvikleren. Endringer i utkastet påvirker den ikke.
+            Denne versjonen endres ikke, selv om dere redigerer utkastet. Prøv
+            den her, og del lenken med utvikleren.
           </BodyLong>
           <dl className={styles.heroStats} aria-label="Innhold i versjonen">
             <div>
@@ -292,8 +278,7 @@ function SurveyRevision({
                     Klar til bruk
                   </Heading>
                   <BodyShort size="small">
-                    Denne versjonen kan forhåndsvises og tas i bruk av
-                    utvikleren.
+                    Utvikleren kan hente spørsmålene og kodeeksempelet her.
                   </BodyShort>
                 </div>
               </div>
@@ -348,8 +333,8 @@ function SurveyRevision({
                   presentation={revision.presentation}
                   inlineWidth={inlineWidth}
                   inlineButtonVariant={button}
-                  successTitle="Du har fullført forhåndsvisningen"
-                  successBody="Dette var bare en forhåndsvisning. Ingen svar ble sendt inn."
+                  successTitle="Takk for svaret"
+                  successBody="Ingen svar ble sendt."
                 />
               </div>
             ) : null}
@@ -374,7 +359,7 @@ function SurveyRevision({
               Ta surveyen inn i appen
             </Heading>
             <BodyShort textColor="subtle" spacing>
-              Utvikleren kan kopiere TypeScript eller laste ned hele oppsettet
+              Utvikleren kan kopiere TypeScript eller laste ned hele surveyen
               som JSON.
             </BodyShort>
             {presentationUnknown ? (
@@ -438,7 +423,7 @@ function SurveyRevision({
                     JSON-dokument
                   </Heading>
                   <BodyShort size="small" textColor="subtle">
-                    Inneholder hele oppsettet for surveyen.
+                    Inneholder hele surveyen.
                   </BodyShort>
                 </div>
                 <Button
@@ -454,15 +439,16 @@ function SurveyRevision({
             </div>
             <div className={styles.shareRow}>
               <div>
-                <BodyShort weight="semibold">Del i oppgaven</BodyShort>
+                <BodyShort weight="semibold">Del lenken</BodyShort>
                 <BodyShort size="small" textColor="subtle">
-                  Kopierer et ferdig sammendrag med lenke til denne versjonen.
+                  Kopierer en Markdown-lenke med navnet på surveyen og
+                  versjonsnummeret.
                 </BodyShort>
               </div>
               <CopyButton
                 copyText={markdown}
-                text="Kopier lenke og sammendrag"
-                activeText="Sammendrag kopiert"
+                text="Kopier lenke"
+                activeText="Lenken er kopiert"
                 disabled={!revisionUrl}
               />
             </div>
@@ -516,10 +502,6 @@ function SurveyRevision({
           <Heading id="metadata-heading" size="medium" level="2" spacing>
             Om versjonen
           </Heading>
-          <BodyShort size="small" textColor="subtle" spacing>
-            Innholdet i versjon {revision.revisionNumber} endres ikke. Dere kan
-            derfor alltid se nøyaktig hva som ble delt.
-          </BodyShort>
           <dl>
             <div>
               <dt>Versjon</dt>
@@ -528,6 +510,12 @@ function SurveyRevision({
             <div>
               <dt>Survey-ID</dt>
               <dd>{revision.surveyId}</dd>
+            </div>
+            <div>
+              <dt>Surveytype</dt>
+              <dd>
+                <SurveyTypeTag type={revision.document.type} />
+              </dd>
             </div>
             <div>
               <dt>Visning</dt>
@@ -577,8 +565,7 @@ function SurveyRevision({
             Rediger utkastet
           </Button>
           <BodyShort size="small" textColor="subtle" spacing>
-            Endringer i utkastet rører ikke denne versjonen. Del en ny versjon
-            fra utkastet når dere er klare.
+            Vil dere endre noe, redigerer dere utkastet og deler en ny versjon.
           </BodyShort>
           {revisionsQuery.isError ? (
             <BodyShort size="small" textColor="subtle" spacing>
@@ -630,8 +617,7 @@ function SurveyRevision({
             </div>
           </details>
           <Alert variant="info" size="small">
-            Surveyen publiseres ikke fra denne siden. Utvikleren må fortsatt
-            legge den inn i appen.
+            Brukerne ser ikke surveyen før utvikleren har lagt den inn i appen.
           </Alert>
         </aside>
       </div>

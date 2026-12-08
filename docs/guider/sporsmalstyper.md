@@ -159,7 +159,7 @@ Brukeren velger ett eller flere alternativer. Det finnes to varianter:
 
 ### Combobox med `maxSelections`
 
-Med mange alternativer passer `combobox` bedre. Et typisk eksempel er oppgavelisten i **Hvilke oppgaver er viktigst?**
+Med mange alternativer passer `combobox` bedre. Et typisk eksempel er oppgavelisten i **Task Priority**
 
 ```tsx
 {

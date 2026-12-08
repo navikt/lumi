@@ -7,8 +7,10 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createSurveyAuthoringProjectServerFn,
   fetchSurveyAuthoringAccessServerFn,
   fetchSurveyAuthoringProjectsServerFn,
   fetchTeamsServerFn,
@@ -54,7 +56,7 @@ async function renderIndex(canSave: boolean) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByText("Ingen surveys ennå");
+  await screen.findByText("Ingen surveyer ennå");
 }
 
 afterEach(() => {
@@ -62,7 +64,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Surveyverksted index in the public demo", () => {
+describe("starting a survey draft", () => {
   it("explains the demo inside the form instead of offering a create button", async () => {
     await renderIndex(false);
 
@@ -70,9 +72,11 @@ describe("Surveyverksted index in the public demo", () => {
       screen.getAllByRole("link", { name: "Logg inn i Lumi-dashboardet" }),
     ).toHaveLength(1);
     expect(screen.getByText(/Demoen lagrer ikke utkast/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("combobox", { name: /Hva vil dere finne ut/ }),
-    ).toBeInTheDocument();
+    const choices = screen.getAllByRole("radio");
+    expect(choices).toHaveLength(5);
+    await userEvent.click(screen.getByRole("radio", { name: /Top Tasks/ }));
+    expect(screen.getByRole("radio", { name: /Top Tasks/ })).toBeChecked();
+    expect(createSurveyAuthoringProjectServerFn).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("textbox", { name: "Navn på utkastet" }),
     ).not.toBeInTheDocument();
@@ -87,6 +91,32 @@ describe("Surveyverksted index in the public demo", () => {
     expect(
       screen.queryByText(/Utkastet lagres for teamet/),
     ).not.toBeInTheDocument();
+  });
+
+  it("explains missing fields and focuses the first missing answer", async () => {
+    const user = userEvent.setup();
+    await renderIndex(true);
+    const submit = screen.getByRole("button", { name: "Opprett utkast" });
+    await user.click(submit);
+    const firstType = screen.getByRole("radio", {
+      name: /Hva synes brukerne om tjenesten\?/,
+    });
+    expect(firstType).toHaveFocus();
+    expect(firstType).toHaveAccessibleDescription(
+      /Velg en surveytype for å opprette utkastet/,
+    );
+    await user.click(firstType);
+    await user.click(submit);
+    expect(
+      screen.getByRole("textbox", { name: "Navn på utkastet" }),
+    ).toHaveFocus();
+    await user.type(screen.getByLabelText("Navn på utkastet"), "Opplevelsen");
+    const id = screen.getByLabelText("Foreslått survey-ID");
+    await user.clear(id);
+    await user.click(submit);
+    expect(id).toHaveFocus();
+    expect(id).toHaveAccessibleDescription(/Skriv en survey-ID/);
+    expect(createSurveyAuthoringProjectServerFn).not.toHaveBeenCalled();
   });
 
   it("keeps the full form where drafts can be saved", async () => {

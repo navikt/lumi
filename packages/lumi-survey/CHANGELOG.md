@@ -4,7 +4,14 @@ All notable changes to `@navikt/lumi-survey` will be documented in this file.
 
 This project follows SemVer.
 
-## [2.7.0] - Unreleased
+## [2.7.1] - Unreleased
+
+### Fixed
+
+- Validation messages for Discovery, Top Tasks and Task Priority identify the
+  question by its prompt or purpose and name the report that requires it.
+
+## [2.7.0] - 2026-12-04
 
 ### Added
 

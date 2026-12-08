@@ -1,5 +1,4 @@
-import type { TagProps } from "@navikt/ds-react";
-import { Box, Heading, HStack, Tag, Tooltip, VStack } from "@navikt/ds-react";
+import { Box, Heading, HStack, Tooltip, VStack } from "@navikt/ds-react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { ComparisonPeriodControl } from "~/components/dashboard/sections/FieldStats/PeriodComparison/ComparisonPeriodControl";
@@ -15,6 +14,7 @@ import { FilterBar } from "~/components/shared/FilterBar";
 import { GetStartedEmptyState } from "~/components/shared/GetStartedEmptyState";
 import { Header } from "~/components/shared/Header";
 import { PrivacyMaskedNotice } from "~/components/shared/PrivacyMaskedNotice";
+import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
 import { useFilterBootstrap } from "~/hooks/useFilterBootstrap";
 import { useSearchParams } from "~/hooks/useSearchParams";
 import { useStats } from "~/hooks/useStats";
@@ -22,43 +22,22 @@ import { useTeamAccessDenied } from "~/hooks/useTeamAccessDenied";
 import { searchSchema } from "~/schemas/searchSchema";
 import type { SurveyType } from "~/types/api";
 import { applyDashboardSearchDefaults } from "~/utils/dashboardSearchDefaults";
+import { surveyTypes } from "~/utils/surveyType";
 import styles from "./index.module.css";
 
 /**
- * Survey type descriptions - educates users about each methodology
- */
-const SURVEY_DESCRIPTIONS: Record<SurveyType, string> = {
-  rating:
-    "Måler brukertilfredshet og sentiment. Brukes for å ta pulsen på løsningen over tid.",
-  topTasks:
-    "Måler suksessraten på brukernes kjerneoppgaver. Brukes for å finne tekniske eller designmessige hindringer.",
-  taskPriority:
-    "Lar brukerne stemme på hva som er viktigst for dem. Brukes strategisk for å prioritere utvikling ('Long Neck').",
-  discovery:
-    "Åpne spørsmål for å avdekke ukjente behov. Brukes i utforskningsfasen for å finne 'unknown unknowns'.",
-  custom:
-    "Egendefinert undersøkelse med fritt valg av spørsmålstyper. Brukes når standardtypene ikke dekker behovet.",
-};
-
-/**
- * Survey type configuration - centralizes labels, variants, and dashboards
+ * Survey type configuration - centralizes the dashboard of each type
  */
 const SURVEY_CONFIG: Record<
   SurveyType,
   {
-    label: string;
-    variant: TagProps["variant"];
     dashboard: (hasSurveyFilter: boolean, isRatingSurvey: boolean) => ReactNode;
   }
 > = {
   topTasks: {
-    label: "Top Tasks",
-    variant: "info",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <TopTasksOverview />,
   },
   rating: {
-    label: "Vurdering",
-    variant: "success",
     dashboard: (hasSurveyFilter, isRatingSurvey) => (
       <RatingDashboard
         hasSurveyFilter={hasSurveyFilter}
@@ -67,18 +46,12 @@ const SURVEY_CONFIG: Record<
     ),
   },
   discovery: {
-    label: "Discovery",
-    variant: "warning",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <DiscoveryDashboard />,
   },
   taskPriority: {
-    label: "Task Priority",
-    variant: "alt1",
     dashboard: (_hasSurveyFilter, _isRatingSurvey) => <TaskPriorityDashboard />,
   },
   custom: {
-    label: "Custom",
-    variant: "neutral",
     dashboard: (hasSurveyFilter, isRatingSurvey) => (
       <RatingDashboard
         hasSurveyFilter={hasSurveyFilter}
@@ -190,14 +163,13 @@ function DashboardPage() {
                 Dashboard
               </Heading>
               {hasSurveyFilter && config && surveyType && (
-                <Tooltip content={SURVEY_DESCRIPTIONS[surveyType]}>
-                  <Tag
-                    variant={config.variant}
-                    size="small"
+                <Tooltip
+                  content={`${surveyTypes[surveyType].asks} ${surveyTypes[surveyType].shows}`}
+                >
+                  <SurveyTypeTag
+                    type={surveyType}
                     className={styles.surveyTypeTag}
-                  >
-                    {config.label}
-                  </Tag>
+                  />
                 </Tooltip>
               )}
             </HStack>

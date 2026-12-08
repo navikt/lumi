@@ -124,7 +124,7 @@ Lumi API gjør om `surveyType` til disse enum-verdiene:
 
 ### Faste felt i spesialiserte analyser
 
-Bruk de ferdige oppsettene i Surveyverksted eller funksjonene som er beskrevet under [Velg hva dere vil måle](/guider/surveytyper). API-et avviser en spesialisert survey som mangler feltene analysen trenger.
+Bruk surveytypene i Surveyverksted eller funksjonene som er beskrevet under [Velg hva dere vil måle](/guider/surveytyper). API-et avviser en spesialisert survey som mangler feltene analysen trenger.
 
 | Type | Felt | Spørsmålstype | Svar som har fast betydning |
 | :--- | :--- | :--- | :--- |

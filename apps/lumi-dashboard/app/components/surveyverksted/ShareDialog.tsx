@@ -10,9 +10,16 @@ import {
   Modal,
   VStack,
 } from "@navikt/ds-react";
+import type { SurveyDocumentV1 } from "@navikt/lumi-survey";
 import { Link } from "@tanstack/react-router";
-import type { SurveyAuthoringRevisionSummary } from "~/types/surveyAuthoring";
+import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
+import type {
+  SurveyAuthoringRevision,
+  SurveyAuthoringRevisionSummary,
+} from "~/types/surveyAuthoring";
 import { LUMI_API_WRITE_TIMEOUT_MESSAGE } from "~/utils/apiErrorMessages";
+import { analyticalStructure } from "~/utils/surveyRevision";
+import { surveyTypeName } from "~/utils/surveyType";
 import styles from "./verksted.module.css";
 
 export type ShareStatus =
@@ -33,7 +40,11 @@ export interface ShareDialogProps {
   nextRevisionNumber: number | null;
   stats: { pages: number; questions: number };
   revisions: SurveyAuthoringRevisionSummary[];
+  document: SurveyDocumentV1;
+  surveyId: string;
   team: string;
+  comparisonStatus: "ready" | "loading" | "unavailable";
+  previousRevision: SurveyAuthoringRevision | undefined;
   freezing: boolean;
   freezeError: string | null;
   onFreeze: () => void;
@@ -67,6 +78,10 @@ export function ShareDialog({
   validationMessage,
   validationLocation,
   nextRevisionNumber,
+  comparisonStatus,
+  previousRevision,
+  document,
+  surveyId,
   stats,
   revisions,
   team,
@@ -98,9 +113,9 @@ export function ShareDialog({
           ) : status === "save-error" ? (
             <Alert variant="error">
               <BodyShort spacing>
-                Utkastet får ikke lagret
-                {saveErrorMessage ? `: ${saveErrorMessage}` : ""}. Deling krever
-                at endringene er lagret.
+                Utkastet ble ikke lagret
+                {saveErrorMessage ? `: ${saveErrorMessage}` : ""}. Du kan dele
+                når endringene er lagret.
               </BodyShort>
               <Button
                 type="button"
@@ -141,7 +156,7 @@ export function ShareDialog({
             <HStack gap="space-8" align="center">
               <Loader size="small" title="Lagrer utkastet" />
               <BodyShort size="small">
-                Lagrer utkastet … Delingen fortsetter når alt er lagret.
+                Lagrer utkastet … Du kan dele når alt er lagret.
               </BodyShort>
             </HStack>
           ) : (
@@ -153,18 +168,30 @@ export function ShareDialog({
                     ? "Klar til å dele en ny versjon"
                     : `Klar til å dele versjon ${nextRevisionNumber}`}
                 </BodyShort>
-                <BodyShort size="small" textColor="subtle">
-                  {stats.pages} {stats.pages === 1 ? "side" : "sider"} ·{" "}
-                  {stats.questions} spørsmål · klar til bruk
-                </BodyShort>
+                <HStack gap="space-8" align="center">
+                  <SurveyTypeTag type={document.type} size="xsmall" />
+                  <BodyShort size="small" textColor="subtle">
+                    {stats.questions} spørsmål på {stats.pages}{" "}
+                    {stats.pages === 1 ? "side" : "sider"}
+                  </BodyShort>
+                </HStack>
               </div>
             </div>
           )}
 
+          {open && status === "ready" && (
+            <SurveyIdGuidance
+              document={document}
+              surveyId={surveyId}
+              revisions={revisions}
+              comparisonStatus={comparisonStatus}
+              previousRevision={previousRevision}
+              onOpenSettings={onOpenSettings}
+            />
+          )}
           <BodyShort size="small" textColor="subtle">
-            Du får en lenke som viser akkurat denne versjonen. Bare teamet har
-            tilgang. Lim lenken inn i GitHub-saken eller oppgaven. Surveyen
-            publiseres ikke — utvikleren legger den inn i appen.
+            Teamet får en fast lenke til denne versjonen. Brukerne ser
+            endringene når utvikleren tar versjonen i bruk i appen.
           </BodyShort>
 
           {freezeError ? <Alert variant="error">{freezeError}</Alert> : null}
@@ -211,7 +238,7 @@ export function ShareDialog({
       <Modal.Footer>
         <Button
           type="button"
-          disabled={status !== "ready"}
+          disabled={status !== "ready" || comparisonStatus === "loading"}
           loading={freezing}
           onClick={onFreeze}
         >
@@ -224,5 +251,75 @@ export function ShareDialog({
         </Button>
       </Modal.Footer>
     </Modal>
+  );
+}
+
+function SurveyIdGuidance({
+  document,
+  surveyId,
+  revisions,
+  previousRevision: before,
+  comparisonStatus,
+  onOpenSettings,
+}: Pick<
+  ShareDialogProps,
+  | "document"
+  | "surveyId"
+  | "revisions"
+  | "previousRevision"
+  | "comparisonStatus"
+  | "onOpenSettings"
+>) {
+  const latest = revisions[0];
+  const changed =
+    before &&
+    analyticalStructure(before.document) !== analyticalStructure(document);
+  const previousType = before && surveyTypeName(before.document.type);
+  const type = surveyTypeName(document.type);
+  return (
+    <VStack gap="space-4" align="start">
+      <BodyShort size="small" weight="semibold">
+        Survey-ID i kodeeksempelet
+      </BodyShort>
+      <BodyShort size="small">
+        <code>{surveyId}</code>
+      </BodyShort>
+      {latest && latest.surveyId !== surveyId && (
+        <BodyShort size="small">
+          Versjon {latest.revisionNumber} brukte <code>{latest.surveyId}</code>.
+          Svar under de to ID-ene vises hver for seg i dashboardet.
+        </BodyShort>
+      )}
+      <div role="status">
+        {changed ? (
+          <Alert variant="warning" size="small">
+            {previousType !== type
+              ? `Surveytypen er endret fra ${previousType} i versjon ${before.revisionNumber} til ${type}.`
+              : `Spørsmålene eller måten de besvares på, er endret siden versjon ${before.revisionNumber} med denne ID-en.`}{" "}
+            Har appen fått svar med den forrige versjonen, må den bruke en ny
+            survey-ID. Svarene som finnes, blir liggende på den gamle ID-en.
+          </Alert>
+        ) : (
+          <BodyShort size="small" textColor="subtle">
+            {comparisonStatus === "loading"
+              ? "Sammenligner med tidligere delt versjon. "
+              : ""}
+            {comparisonStatus === "unavailable"
+              ? "Kunne ikke hente tidligere delt versjon. "
+              : ""}
+            Sjekk hvilken ID appen bruker. Har appen fått svar, må den bruke en
+            ny survey-ID hvis du endrer spørsmålene eller måten de besvares på.
+          </BodyShort>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="tertiary"
+        size="small"
+        onClick={onOpenSettings}
+      >
+        Endre survey-ID
+      </Button>
+    </VStack>
   );
 }

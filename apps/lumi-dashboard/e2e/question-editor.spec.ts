@@ -3,9 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 async function createDraft(page: Page, name: string) {
   await page.goto("/surveyverksted");
-  await page
-    .getByLabel("Hva vil dere finne ut?")
-    .selectOption({ label: "Noe annet" });
+  await page.getByRole("radio", { name: /Noe annet/ }).check();
   await page.getByLabel("Navn på utkastet").fill(name);
   await page
     .getByRole("button", { name: "Opprett utkast", exact: true })
@@ -22,7 +20,7 @@ const preview = (page: Page) =>
 
 async function chooseType(page: Page, label: string) {
   await editor(page)
-    .getByLabel("Hvordan skal de svare?")
+    .getByLabel("Hvordan skal brukeren svare?")
     .selectOption({ label });
 }
 
@@ -105,7 +103,7 @@ test("builds, saves, tries and shares questions with answer-dependent pages", as
   ).toHaveValue("Dine erfaringer med dialogmøte");
 
   await page
-    .getByRole("button", { name: "Prøv hele undersøkelsen", exact: true })
+    .getByRole("button", { name: "Prøv surveyen", exact: true })
     .click();
   await preview(page)
     .getByRole("button", { name: "Start", exact: true })
@@ -160,7 +158,7 @@ test("builds, saves, tries and shares questions with answer-dependent pages", as
     preview(page).getByRole("heading", { name: "Takk for erfaringene dine" }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Tilbake til bygging", exact: true })
+    .getByRole("button", { name: "Tilbake til redigeringen", exact: true })
     .click();
   await noAxeViolations(page);
   await page
@@ -199,7 +197,7 @@ test("previews every page while building and keeps the outline on the page shown
 
   const outlineQuestion = (name: string) =>
     page
-      .getByRole("navigation", { name: "Spørsmål og sider i undersøkelsen" })
+      .getByRole("navigation", { name: "Spørsmål og sider i surveyen" })
       .getByRole("button", { name })
       .last();
   const prompt = () =>

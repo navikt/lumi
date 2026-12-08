@@ -65,8 +65,8 @@ function MissingSearchParams({
           Forhåndsvisningen kan ikke vises
         </Heading>
         <BodyShort>
-          Adressen mangler {missing}. Åpne surveyen i Surveyverksted og velg
-          «Prøv i egen fane».
+          Adressen mangler {missing}. Åpne utkastet i Surveyverksted, velg «Prøv
+          surveyen» og deretter «Åpne i egen fane».
         </BodyShort>
       </Alert>
     </Box>

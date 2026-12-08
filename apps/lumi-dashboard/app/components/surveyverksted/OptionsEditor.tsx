@@ -153,10 +153,7 @@ export function OptionsEditor({
         ))}
       </ol>
       {lockStructure ? (
-        <Detail>
-          Svarene brukes i analysen. Du kan endre teksten, men ikke legge til
-          eller fjerne svar.
-        </Detail>
+        <Detail>Svarene er faste. Du kan endre teksten på dem.</Detail>
       ) : (
         <Button
           type="button"

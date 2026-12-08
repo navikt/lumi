@@ -13,7 +13,7 @@ import "./verksted.css";
 
 /**
  * «Hva vil dere finne ut?» in Surveyverksted, as a line with one numbered
- * stop per setup (verbatim from the menu), so the room can answer with a
+ * stop per survey type (verbatim from the menu), so the room can answer with a
  * number. On the first click the other setups fall away, and the first one,
  * the one used in production, turns the team's green and is marked as an
  * example. Its line carries on through the questions the user gets: the
@@ -30,10 +30,10 @@ const GAP = 104;
 const rowY = (index: number) => FIRST_Y + index * GAP;
 
 const CHOICES = [
-  "Hvordan opplevde brukeren tjenesten?",
-  "Hva kom brukeren for å gjøre?",
-  "Lyktes brukeren med en kjent oppgave?",
-  "Hvilke oppgaver er viktigst?",
+  "Hva synes brukerne om tjenesten?",
+  "Hva kommer brukerne for å gjøre?",
+  "Får brukerne gjort de vanligste oppgavene?",
+  "Hvilke oppgaver er viktigst for brukerne?",
   "Noe annet",
 ] as const;
 const CHOSEN = 0;
@@ -88,7 +88,7 @@ function HvaVilDereVite({ step }: SlideProps) {
       <h2 className="finne-ut__title">Hva vil dere finne ut?</h2>
       <p className="finne-ut__hvor">Det første dere velger i Surveyverksted</p>
 
-      <LineMap label="Menyen «Hva vil dere finne ut?» i Surveyverksted, med fem nummererte valg: 1 Hvordan opplevde brukeren tjenesten? 2 Hva kom brukeren for å gjøre? 3 Lyktes brukeren med en kjent oppgave? 4 Hvilke oppgaver er viktigst? 5 Noe annet. Et eksempel, valg 1: brukeren får spørsmålet «Hvordan opplevde du tjenesten?» med emoji fra 1 til 5, og så det valgfrie spørsmålet «Hva kan vi gjøre bedre?» med fritekst. Fra slutten går svaret til dashboardet, som viser vurderingen over tid og fritekstsvarene.">
+      <LineMap label="Menyen «Hva vil dere finne ut?» i Surveyverksted, med fem nummererte valg: 1 Hva synes brukerne om tjenesten? 2 Hva kommer brukerne for å gjøre? 3 Får brukerne gjort de vanligste oppgavene? 4 Hvilke oppgaver er viktigst for brukerne? 5 Noe annet. Et eksempel, valg 1: brukeren får spørsmålet «Hvordan opplevde du tjenesten?» med emoji fra 1 til 5, og så det valgfrie spørsmålet «Hva kan vi gjøre bedre?» med fritekst. Fra slutten går svaret til dashboardet, som viser vurderingen over tid og fritekstsvarene.">
         {/* The menu line. It leaves with the other setups. */}
         <g className="finne-ut__bort" style={cssVars({ "--rad": 0 })}>
           <Line

@@ -151,11 +151,14 @@ describe("QuestionCanvas specialized contracts", () => {
       screen.getByRole("checkbox", { name: "Må besvares" }),
     ).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Slett spørsmålet" }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Slett spørsmålet" }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/må være med for at analysen skal virke/i),
-    ).toBeInTheDocument();
+      screen.getByRole("heading", { name: "Fast spørsmål i Discovery" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/bruker svarene til å finne oppgavene som går igjen/),
+    ).toBeVisible();
   });
 
   it("keeps a template option value hidden until its instruction is replaced", () => {
