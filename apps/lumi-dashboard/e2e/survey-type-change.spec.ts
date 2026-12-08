@@ -190,7 +190,7 @@ test("keeps the saved type when another tab changes an older draft", async ({
     .getByLabel("Spørsmålstekst")
     .fill("En endring i en eldre fane");
   await expect(
-    otherTab.getByText(/Utkastet ble ikke lagret.*annen fane/),
+    otherTab.getByText(/En nyere versjon av utkastet er lagret/),
   ).toBeVisible();
   await page.reload();
   await expect(typeButton(page, "Custom")).toBeVisible();

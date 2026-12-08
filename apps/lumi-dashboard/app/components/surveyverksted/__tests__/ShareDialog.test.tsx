@@ -44,12 +44,12 @@ describe("ShareDialog", () => {
       <ShareDialog
         {...props}
         status="save-error"
-        saveErrorMessage="Survey project not found"
+        saveErrorMessage="Too many requests"
         onRetrySave={onRetrySave}
       />,
     );
     expect(
-      screen.getByText(/Utkastet ble ikke lagret: Survey project not found/),
+      screen.getByText(/Utkastet ble ikke lagret: Too many requests/),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(/Du kan dele når alt er lagret/),

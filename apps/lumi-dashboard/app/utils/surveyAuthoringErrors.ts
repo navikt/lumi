@@ -26,15 +26,19 @@ export class PresentationNotSavedError extends Error {
   }
 }
 
-/**
- * Distinguishes an optimistic-locking conflict from other failures. Both the
- * API ("Draft changed since it was loaded. Reload before saving again.") and
- * the mock ("Draft changed since it was loaded") signal the conflict in the
- * message, the only shape that survives the server-function serialization
- * boundary. It holds for sharing too.
- */
-export function isDraftConflictError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes("Draft changed");
+export type DraftBlockReason = "conflict" | "deleted";
+
+/** Lumi API returns a typed error. In mock mode only the message survives. */
+export function draftBlockReason(error: unknown): DraftBlockReason | null {
+  if (error instanceof ApiErrorException) {
+    if (error.error.status === 404) return "deleted";
+    if (error.error.status === 409) return "conflict";
+    return null;
+  }
+  if (!(error instanceof Error)) return null;
+  if (error.message === "Survey project not found") return "deleted";
+  if (error.message.startsWith("Draft changed since ")) return "conflict";
+  return null;
 }
 
 /**
@@ -42,6 +46,7 @@ export function isDraftConflictError(error: unknown): boolean {
  *
  * - `conflict`: the server holds a newer draft. Nothing more is saved before
  *   the page is loaded again.
+ * - `deleted`: the draft no longer exists.
  * - `uncertain`: the draft may be saved, and the answer does not say. Nothing
  *   more is saved before the page is loaded again.
  * - `partial`: the draft is saved, but not its display choice.
@@ -57,7 +62,7 @@ export function isDraftConflictError(error: unknown): boolean {
  * Another try can save the draft after `partial`, `unknown` and `refused`.
  */
 export type SaveFailure =
-  | "conflict"
+  | DraftBlockReason
   | "uncertain"
   | "partial"
   | "unknown"
@@ -78,7 +83,8 @@ const UNCERTAIN_MESSAGES = new Set([
 export function saveFailureOf(error: unknown): SaveFailure {
   if (error instanceof PresentationNotSavedError) return "partial";
   if (!(error instanceof Error)) return "rejected";
-  if (isDraftConflictError(error)) return "conflict";
+  const blocked = draftBlockReason(error);
+  if (blocked) return blocked;
   if (UNCERTAIN_MESSAGES.has(error.message)) return "uncertain";
   if (REFUSED_PATTERN.test(error.message)) return "refused";
   if (UNKNOWN_PATTERN.test(error.message)) return "unknown";
