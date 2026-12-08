@@ -28,8 +28,9 @@ export function useSearchParams() {
   );
 
   const setParams = useCallback(
-    (newParams: Partial<SearchParams>) => {
+    (newParams: Partial<SearchParams>, { keepHash = false } = {}) => {
       return navigate({
+        hash: keepHash || undefined,
         // @ts-expect-error -- shared hook used across routes; strict typing not feasible
         search: (prev: Record<string, string | undefined>) => {
           const next = { ...prev };

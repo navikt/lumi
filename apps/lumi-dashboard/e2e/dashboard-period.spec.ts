@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { serverFunction } from "./serverFunction";
+
 const HISTORICAL_SURVEY_ID = "survey-historical";
 const HISTORICAL_FROM_DATE = "2024-02-10";
 const HISTORICAL_TO_DATE = "2024-02-18";
@@ -23,6 +25,38 @@ async function expectSearchParams(
 }
 
 test.describe("Dashboard response period", () => {
+  for (const path of ["/", "/feedback", "/export"]) {
+    test(`loads a historical bookmark in a single data request on ${path}`, async ({
+      page,
+    }) => {
+      const stats: string[] = [];
+      const feedback: string[] = [];
+      page.on("request", (request) => {
+        const fn = serverFunction(request.url());
+        if (fn.startsWith("fetchStatsServerFn"))
+          stats.push(decodeURIComponent(request.url()));
+        if (fn.startsWith("fetchFeedbackServerFn"))
+          feedback.push(decodeURIComponent(request.url()));
+      });
+      await page.goto(
+        `${path}?surveyId=${HISTORICAL_SURVEY_ID}&compare=none#svar`,
+      );
+      await expectSearchParams(page, {
+        surveyId: HISTORICAL_SURVEY_ID,
+        fromDate: HISTORICAL_FROM_DATE,
+        toDate: HISTORICAL_TO_DATE,
+      });
+      await page.waitForLoadState("networkidle");
+      expect(new URL(page.url()).hash).toBe("#svar");
+      expect(stats).toHaveLength(1);
+      expect(feedback).toHaveLength(path === "/feedback" ? 1 : 0);
+      for (const call of [...stats, ...feedback]) {
+        expect(call).toContain(HISTORICAL_FROM_DATE);
+        expect(call).toContain(HISTORICAL_TO_DATE);
+      }
+    });
+  }
+
   test("selecting an old survey finds its responses and keeps the automatic period across routes", async ({
     page,
   }) => {

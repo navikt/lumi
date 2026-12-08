@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DashboardDataBoundary } from "~/components/shared/DashboardDataBoundary";
 import { resolveDashboardPeriod } from "~/utils/dashboardPeriod";
 import { FilterBar } from "../index";
 import { SEARCH_QUERY_DEBOUNCE_MS } from "../useDebouncedSearchQuery";
@@ -50,11 +51,13 @@ vi.mock("~/hooks/useOsloToday", () => ({
   useOsloToday: () => mockToday.value,
 }));
 
+vi.mock("~/components/shared/Header", () => ({ Header: () => null }));
+
 vi.mock("~/hooks/useSearchParams", () => ({
   useSearchParams: () => ({
-    params: mockParams,
+    params: { ...mockParams },
     setParam: vi.fn(),
-    setParams: mockSetParams,
+    setParams: (changes: unknown) => mockSetParams(changes),
     resetParams: mockResetParams,
   }),
 }));
@@ -63,6 +66,14 @@ vi.mock("~/hooks/useFilterBootstrap", () => ({
   useFilterBootstrap: () => mockBootstrap,
   useCachedFilterBootstrap: () => mockBootstrap,
 }));
+
+function DashboardFilters() {
+  return (
+    <DashboardDataBoundary>
+      <FilterBar />
+    </DashboardDataBoundary>
+  );
+}
 
 function loadedBootstrapData() {
   return {
@@ -206,7 +217,7 @@ describe("FilterBar archive state", () => {
     mockBootstrap.data = undefined;
     mockBootstrap.isPending = true;
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     expect(mockSetParams).not.toHaveBeenCalled();
   });
@@ -214,7 +225,7 @@ describe("FilterBar archive state", () => {
   it("hides and clears a selected archived survey while the toggle is off", async () => {
     const automaticPeriod = resolveDashboardPeriod({ dateMode: "auto" });
     mockParams.task = "task-1";
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     expect(
       screen.queryByRole("option", { name: "survey-archived" }),
@@ -375,7 +386,7 @@ describe("FilterBar archive state", () => {
 
   it("resolves an automatic period for a survey opened from a direct URL", async () => {
     mockParams.surveyId = "survey-active";
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({
@@ -392,7 +403,7 @@ describe("FilterBar archive state", () => {
     mockParams.app = "app-archived";
     mockParams.surveyId = "survey-only-archived";
     mockParams.task = "task-1";
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({
@@ -524,7 +535,7 @@ describe("FilterBar archive state", () => {
     mockParams.surveyId = "shared-survey";
     mockBootstrap.data = sharedSurveyBootstrapData();
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({
@@ -563,7 +574,7 @@ describe("FilterBar archive state", () => {
     mockParams.surveyId = "survey-active";
     mockBootstrap.data = loadedBootstrapData();
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({
@@ -587,7 +598,7 @@ describe("FilterBar archive state", () => {
       },
     };
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({
@@ -599,14 +610,14 @@ describe("FilterBar archive state", () => {
     );
   });
 
-  it("reanchors a shared survey when switching to another app", async () => {
+  it("reanchors a shared survey when switching to another app", () => {
     mockParams.app = "app-a";
     mockParams.surveyId = "shared-survey";
     mockParams.fromDate = "2024-01-20";
     mockParams.toDate = "2024-02-18";
     mockBootstrap.data = sharedSurveyBootstrapData();
 
-    const { rerender } = render(<FilterBar />);
+    render(<DashboardFilters />);
     expect(mockSetParams).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getAllByRole("combobox", { name: "App" })[0], {
@@ -618,20 +629,11 @@ describe("FilterBar archive state", () => {
       phrase: undefined,
       choice: undefined,
       rating: undefined,
+      dateMode: "auto",
+      fromDate: "2024-05-01",
+      toDate: "2024-05-30",
     });
-
-    mockSetParams.mockClear();
-    mockParams.app = "app-b";
-    rerender(<FilterBar />);
-
-    await waitFor(() =>
-      expect(mockSetParams).toHaveBeenCalledWith({
-        dateMode: "auto",
-        fromDate: "2024-05-01",
-        toDate: "2024-05-30",
-        page: "1",
-      }),
-    );
+    expect(mockSetParams).toHaveBeenCalledOnce();
   });
 
   describe("with «Fra første svar»", () => {
@@ -654,7 +656,7 @@ describe("FilterBar archive state", () => {
     }
 
     it("names the period with the first answer and leaves it in the address", () => {
-      render(<FilterBar />);
+      render(<DashboardFilters />);
 
       expect(
         screen.getAllByRole("button", {
@@ -680,7 +682,7 @@ describe("FilterBar archive state", () => {
           "survey-third": { archivedAt: null },
         },
       };
-      render(<FilterBar />);
+      render(<DashboardFilters />);
       mockSetParams.mockClear();
 
       fireEvent.change(screen.getAllByRole("combobox", { name: "Survey" })[0], {
@@ -699,7 +701,7 @@ describe("FilterBar archive state", () => {
         ...loadedBootstrapData(),
         availableTeams: ["team-test", "team-other"],
       };
-      render(<FilterBar />);
+      render(<DashboardFilters />);
       mockSetParams.mockClear();
 
       fireEvent.change(screen.getAllByRole("combobox", { name: "Team" })[0], {
@@ -714,7 +716,7 @@ describe("FilterBar archive state", () => {
     it("moves the end to today after midnight and keeps the page", () => {
       mockParams.toDate = "2026-08-20";
 
-      render(<FilterBar />);
+      render(<DashboardFilters />);
 
       expect(mockSetParams).toHaveBeenCalledWith({ toDate: "2026-08-21" });
     });
@@ -723,7 +725,7 @@ describe("FilterBar archive state", () => {
       // The address got tomorrow from a clock that is ahead of this one.
       mockParams.toDate = "2026-08-22";
 
-      render(<FilterBar />);
+      render(<DashboardFilters />);
 
       expect(mockSetParams).not.toHaveBeenCalledWith({ toDate: "2026-08-21" });
     });
@@ -734,7 +736,7 @@ describe("FilterBar archive state", () => {
       mockParams.fromDate = "2026-08-01";
       mockParams.toDate = "2026-08-20";
 
-      render(<FilterBar />);
+      render(<DashboardFilters />);
 
       expect(mockSetParams).not.toHaveBeenCalledWith({ toDate: "2026-08-21" });
     });
@@ -766,7 +768,7 @@ describe("FilterBar team in the URL", () => {
   });
 
   it("writes the default team into the URL for users in several teams", async () => {
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     await waitFor(() =>
       expect(mockSetParams).toHaveBeenCalledWith({ team: "team-test" }),
@@ -777,7 +779,7 @@ describe("FilterBar team in the URL", () => {
   it("writes the team for users in one team as well", async () => {
     mockBootstrap.data = loadedBootstrapData();
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     // A recipient in several teams would otherwise open their own default team.
     await waitFor(() =>
@@ -788,7 +790,7 @@ describe("FilterBar team in the URL", () => {
   it("keeps a team that is already in the URL", () => {
     mockParams.team = "team-other";
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     expect(mockSetParams).not.toHaveBeenCalled();
   });
@@ -797,7 +799,7 @@ describe("FilterBar team in the URL", () => {
     mockBootstrap.data = undefined;
     mockBootstrap.isPending = true;
 
-    render(<FilterBar />);
+    render(<DashboardFilters />);
 
     expect(mockSetParams).not.toHaveBeenCalled();
   });
