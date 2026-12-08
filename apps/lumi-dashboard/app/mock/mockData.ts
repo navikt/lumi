@@ -48,6 +48,7 @@ import {
   textRedactionHash,
 } from "~/utils/textRedaction";
 import { calculateQuestionTrend } from "./questionTrend";
+import { REDACTION_FIXTURE_NAMES } from "./redactionFixtures";
 import { calculateStats } from "./stats";
 import {
   getMockBlockerStats as calculateBlockerStats,
@@ -300,7 +301,11 @@ function generateE2eFixtureData(): FeedbackDto[] {
     ...generateHistoricalSurveyData(),
     ...generateSharedSurveyData(),
     ...generateAnalysisBudgetSurveyData(),
-    ...["Ola Nordmann", "Kari Hansen"].map((name, index) => ({
+    ...[
+      REDACTION_FIXTURE_NAMES.unmasked,
+      ...REDACTION_FIXTURE_NAMES.desktop,
+      ...REDACTION_FIXTURE_NAMES.mobile,
+    ].map((name, index) => ({
       id: `redaction-${index}`,
       submittedAt: new Date().toISOString(),
       app: "syfo-oppfolgingsplan-frontend",
