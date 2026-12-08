@@ -1,9 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type JSHandle, type Page, test } from "@playwright/test";
+import { REDACTION_FIXTURE_NAMES } from "../app/mock/redactionFixtures";
 
 const surveyUrl = "/feedback?team=team-esyfo&surveyId=survey-redaction";
+const UNMASKED = REDACTION_FIXTURE_NAMES.unmasked;
 test.use({ screenshot: "only-on-failure" });
 
+/**
+ * Holds a request until the test releases it. What the test waits for, such
+ * as the request arriving, is polled instead of awaited. A request that never
+ * comes then fails at that step and says so, instead of as a test timeout.
+ */
 function gate() {
   let release = () => {};
   const promise = new Promise<void>((resolve) => {
@@ -141,8 +148,8 @@ async function selectName(page: Page, name: string) {
 test("cancellation restores keyboard focus to the masking trigger", async ({
   page,
 }) => {
-  await openMasking(page, "Ola Nordmann");
-  await selectName(page, "Ola Nordmann");
+  await openMasking(page, UNMASKED);
+  await selectName(page, UNMASKED);
   const trigger = page.getByRole("button", {
     name: "Masker tekst",
     exact: true,
@@ -157,11 +164,11 @@ test("cancellation restores keyboard focus to the masking trigger", async ({
 
   await trigger.press("Enter");
   await expect(dialog).toBeVisible();
-  await selectName(page, "Ola Nordmann");
+  await selectName(page, UNMASKED);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(page.getByRole("table")).toContainText("Ola Nordmann");
+  await expect(page.getByRole("table")).toContainText(UNMASKED);
 });
 
 test("preparation stays mounted through repeated Escape and native close without a write", async ({
@@ -175,8 +182,8 @@ test("preparation stays mounted through repeated Escape and native close without
     )
       writes += 1;
   });
-  await openMasking(page, "Ola Nordmann");
-  await selectName(page, "Ola Nordmann");
+  await openMasking(page, UNMASKED);
+  await selectName(page, UNMASKED);
   const nativeState = await observeNativeDialog(page);
   const preparation = await page.evaluateHandle(() => {
     const digest = crypto.subtle.digest;
@@ -223,10 +230,9 @@ test("preparation stays mounted through repeated Escape and native close without
 test("repeated Escape preserves a held masking request and its unknown outcome until refresh", async ({
   page,
 }, testInfo) => {
-  const requestStarted = gate();
   const releaseRequest = gate();
-  const requestHandled = gate();
-  const refreshStarted = gate();
+  let handled = false;
+  let refreshHeld = false;
   const releaseRefresh = gate();
   let holdRefresh = false;
   let writes = 0;
@@ -237,31 +243,30 @@ test("repeated Escape preserves a held masking request and its unknown outcome u
       (request.postData() ?? "").includes('"expectedTextHash"')
     ) {
       writes += 1;
-      requestStarted.release();
       try {
         await releaseRequest.promise;
         await route.abort("connectionreset");
       } finally {
-        requestHandled.release();
+        handled = true;
       }
       return;
     }
     if (holdRefresh && request.method() === "GET") {
-      refreshStarted.release();
+      refreshHeld = true;
       await releaseRefresh.promise;
     }
     await route.continue();
   });
 
-  await openMasking(page, "Ola Nordmann");
-  await selectName(page, "Ola Nordmann");
+  await openMasking(page, UNMASKED);
+  await selectName(page, UNMASKED);
   const dialog = maskingDialog(page);
   const nativeState = await observeNativeDialog(page);
   try {
     await page
       .getByRole("button", { name: "Masker permanent", exact: true })
       .press("Enter");
-    await requestStarted.promise;
+    await expect.poll(() => writes).toBe(1);
     await expectDisabledActions(page);
     await repeatEscape(page);
     await expectNativeOpen(nativeState);
@@ -285,7 +290,7 @@ test("repeated Escape preserves a held masking request and its unknown outcome u
     expect(writes).toBe(1);
     holdRefresh = true;
     await page.getByRole("button", { name: "Lukk og oppdater" }).press("Enter");
-    await refreshStarted.promise;
+    await expect.poll(() => refreshHeld).toBe(true);
     await expectDisabledActions(page);
     await repeatEscape(page);
     await expectNativeOpen(nativeState);
@@ -301,12 +306,12 @@ test("repeated Escape preserves a held masking request and its unknown outcome u
         .getByRole("status")
         .filter({ hasText: "Åpne svaret på nytt før du maskerer igjen." }),
     ).toBeFocused();
-    await expect(page.getByRole("table")).toContainText("Ola Nordmann");
+    await expect(page.getByRole("table")).toContainText(UNMASKED);
     expect(writes).toBe(1);
   } finally {
     releaseRequest.release();
     releaseRefresh.release();
-    if (writes > 0) await requestHandled.promise;
+    if (writes > 0) await expect.poll(() => handled).toBe(true);
     await testInfo.attach("native-dialog-events", {
       body: JSON.stringify(
         await nativeState.evaluate(
@@ -326,8 +331,9 @@ test("repeated Escape preserves a held masking request and its unknown outcome u
 test("desktop masking previews, cancels and removes the name from search and reload", async ({
   page,
 }, testInfo) => {
-  await openMasking(page, "Ola Nordmann");
-  await selectName(page, "Ola Nordmann");
+  const name = REDACTION_FIXTURE_NAMES.desktop[testInfo.retry];
+  await openMasking(page, name);
+  await selectName(page, name);
   const accessibility = await new AxeBuilder({ page })
     .include("dialog")
     .analyze();
@@ -335,12 +341,12 @@ test("desktop masking previews, cancels and removes the name from search and rel
   await page.screenshot({ path: testInfo.outputPath("masking-desktop.png") });
   await page.getByRole("button", { name: "Avbryt", exact: true }).click();
   await expect(maskingDialog(page)).toHaveCount(0);
-  await expect(page.getByRole("table")).toContainText("Ola Nordmann");
+  await expect(page.getByRole("table")).toContainText(name);
 
   await page
     .getByRole("button", { name: "Masker tekst", exact: true })
     .press("Enter");
-  await selectName(page, "Ola Nordmann");
+  await selectName(page, name);
   await page
     .getByRole("textbox", { name: "Marker teksten som skal fjernes" })
     .press("Tab");
@@ -351,9 +357,8 @@ test("desktop masking previews, cancels and removes the name from search and rel
   await expect(
     page.getByRole("button", { name: "Masker permanent", exact: true }),
   ).toBeFocused();
-  const requestStarted = gate();
   const releaseRequest = gate();
-  const requestHandled = gate();
+  let handled = false;
   const nativeState = await observeNativeDialog(page);
   let writes = 0;
   await page.route("**/_serverFn/**", async (route) => {
@@ -363,12 +368,11 @@ test("desktop masking previews, cancels and removes the name from search and rel
       (request.postData() ?? "").includes('"expectedTextHash"')
     ) {
       writes += 1;
-      requestStarted.release();
       try {
         await releaseRequest.promise;
         await route.continue();
       } finally {
-        requestHandled.release();
+        handled = true;
       }
       return;
     }
@@ -376,7 +380,7 @@ test("desktop masking previews, cancels and removes the name from search and rel
   });
   try {
     await page.keyboard.press("Enter");
-    await requestStarted.promise;
+    await expect.poll(() => writes).toBe(1);
     await expectDisabledActions(page);
     await repeatEscape(page);
     await expectNativeOpen(nativeState);
@@ -392,15 +396,15 @@ test("desktop masking previews, cancels and removes the name from search and rel
     expect(writes).toBe(1);
   } finally {
     releaseRequest.release();
-    if (writes > 0) await requestHandled.promise;
+    if (writes > 0) await expect.poll(() => handled).toBe(true);
     await page.unroute("**/_serverFn/**");
   }
 
   await page.goto(surveyUrl);
   await expect(page.getByRole("table")).toContainText("[TEKST FJERNET]");
-  await expect(page.getByRole("table")).not.toContainText("Ola Nordmann");
+  await expect(page.getByRole("table")).not.toContainText(name);
   await page.reload();
-  await expect(page.getByRole("table")).not.toContainText("Ola Nordmann");
+  await expect(page.getByRole("table")).not.toContainText(name);
   await expect(page.getByRole("table")).toContainText(
     "Skjemaet var enkelt å bruke.",
   );
@@ -410,12 +414,13 @@ test("mobile masking rejects an old selection in another tab and refreshes it", 
   page,
   context,
 }, testInfo) => {
+  const name = REDACTION_FIXTURE_NAMES.mobile[testInfo.retry];
   await page.setViewportSize({ width: 390, height: 844 });
   const other = await context.newPage();
-  await openMasking(other, "Kari Hansen");
-  await selectName(other, "Kari Hansen");
-  await openMasking(page, "Kari Hansen", true);
-  await selectName(page, "Kari Hansen");
+  await openMasking(other, name);
+  await selectName(other, name);
+  await openMasking(page, name, true);
+  await selectName(page, name);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -430,9 +435,8 @@ test("mobile masking rejects an old selection in another tab and refreshes it", 
     .getByRole("button", { name: "Masker permanent", exact: true })
     .click();
   await expect(maskingDialog(page)).toHaveCount(0);
-  const requestStarted = gate();
   const releaseRequest = gate();
-  const requestHandled = gate();
+  let handled = false;
   const nativeState = await observeNativeDialog(other);
   let writes = 0;
   await other.route("**/_serverFn/**", async (route) => {
@@ -442,12 +446,11 @@ test("mobile masking rejects an old selection in another tab and refreshes it", 
       (request.postData() ?? "").includes('"expectedTextHash"')
     ) {
       writes += 1;
-      requestStarted.release();
       try {
         await releaseRequest.promise;
         await route.continue();
       } finally {
-        requestHandled.release();
+        handled = true;
       }
       return;
     }
@@ -457,7 +460,7 @@ test("mobile masking rejects an old selection in another tab and refreshes it", 
     await other
       .getByRole("button", { name: "Masker permanent", exact: true })
       .press("Enter");
-    await requestStarted.promise;
+    await expect.poll(() => writes).toBe(1);
     await expectDisabledActions(other);
     await repeatEscape(other);
     await expectNativeOpen(nativeState);
@@ -484,11 +487,11 @@ test("mobile masking rejects an old selection in another tab and refreshes it", 
     expect(writes).toBe(1);
   } finally {
     releaseRequest.release();
-    if (writes > 0) await requestHandled.promise;
+    if (writes > 0) await expect.poll(() => handled).toBe(true);
     await other.unroute("**/_serverFn/**");
   }
   await page.goto(surveyUrl);
-  await expect(page.getByText("Kari Hansen", { exact: false })).toHaveCount(0);
+  await expect(page.getByText(name, { exact: false })).toHaveCount(0);
   await expect(
     page
       .getByText(/Hilsen \[TEKST FJERNET\]/)
