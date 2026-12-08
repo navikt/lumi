@@ -817,8 +817,11 @@ describe("BigQueryExportView", () => {
       client.invalidateQueries({ queryKey: ["bigquery-export", team] }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Eksporten er stoppet.",
+    // The status region is always in the page, so wait for its text.
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Eksporten er stoppet.",
+      ),
     );
     expect(elsewhere).toHaveFocus();
     elsewhere.remove();
