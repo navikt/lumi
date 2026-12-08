@@ -86,3 +86,26 @@ test.describe("Field filters", () => {
     await expect(removeButtons).toHaveCount(2);
   });
 });
+
+test("searches tags across surveys and keeps question labels out of the results", async ({
+  page,
+}) => {
+  await page.goto("/feedback?dateMode=relative&periodPreset=sinceFirst");
+  const search = page.getByRole("textbox", { name: "Søk" });
+  await expect(search).toHaveAttribute(
+    "placeholder",
+    "Søk i svartekst og tags",
+  );
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: "Lav score" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await search.fill("Er oppfølgingsplanen til hjelp for deg?");
+  await expect(
+    page.getByText("Ingen treff med gjeldende filtre"),
+  ).toBeVisible();
+  await search.fill("📱 Mobil/Tablet");
+  await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
+});

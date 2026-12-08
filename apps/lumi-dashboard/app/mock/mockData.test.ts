@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  createTextAnswer,
+  filterFeedback,
   generateSurveyData,
   getMockBlockerStats,
   getMockDiscoveryStats,
@@ -11,6 +13,7 @@ import {
   getMockTopTasksStats,
   MOCK_EMPTY_TEAM,
 } from "~/mock/mockData";
+import type { FeedbackDto } from "~/types/api";
 
 const { mockServerEnv } = vi.hoisted(() => ({
   mockServerEnv: { NAIS_CLUSTER_NAME: undefined as string | undefined },
@@ -79,6 +82,25 @@ describe("Mock Data Generation", () => {
     expect(getMockStats(activeOnly).totalCount).toBe(0);
     expect(getMockFeedback(withArchived).totalElements).toBeGreaterThan(0);
     expect(getMockStats(withArchived).totalCount).toBeGreaterThan(0);
+  });
+
+  it("searches answer text and feedback tags, including partial words", () => {
+    const feedback: FeedbackDto = {
+      id: "with-text",
+      app: "an-app",
+      surveyId: "survey-id",
+      submittedAt: "2026-01-10T10:00:00Z",
+      answers: [createTextAnswer("q1", "Question-only", "First answer")],
+      tags: ["needs-followup"],
+      context: { pathname: "/context-only" },
+      sensitiveDataRedacted: false,
+    };
+    const search = (query: string) =>
+      filterFeedback([feedback], new URLSearchParams({ query })).totalElements;
+    expect(search("IRST ANS")).toBe(1);
+    expect(search("FOLLOWUP")).toBe(1);
+    expect(search("question-only")).toBe(0);
+    expect(search("context-only")).toBe(0);
   });
 
   it("returns no feedback for a deleted theme in the server mock path", () => {

@@ -125,7 +125,13 @@ function FilterBarContent({
       onCommit: commitSearchQuery,
     });
 
-  const features = getSurveyFeatures(stats?.surveyType);
+  const features = getSurveyFeatures({
+    surveyId: params.surveyId,
+    stats,
+    hasTags: Boolean(bootstrap?.tags.length),
+    query: queryDraft,
+    lowRating: params.lowRating,
+  });
   const menuFeatures = showDetails
     ? features
     : { ...features, showRatingFilter: false, showTagsFilter: false };
@@ -539,7 +545,7 @@ function FilterBarContent({
                   size="small"
                   value={queryDraft}
                   onChange={(e) => updateQueryDraft(e.target.value)}
-                  placeholder="Søk i tekst..."
+                  placeholder="Søk i svartekst og tags"
                   className={styles.desktopSearch}
                 />
               )}
@@ -665,7 +671,7 @@ function FilterBarContent({
                 size="small"
                 value={queryDraft}
                 onChange={(e) => updateQueryDraft(e.target.value)}
-                placeholder="Søk i tekst..."
+                placeholder="Søk i svartekst og tags"
                 className={styles.mobileSearch}
               />
             )}

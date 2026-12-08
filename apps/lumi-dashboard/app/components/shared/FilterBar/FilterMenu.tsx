@@ -79,7 +79,7 @@ export function FilterMenu({
   const showAnswerFilters =
     !!params.surveyId && (visibleFields?.length ?? 0) > 0;
   const hasRatingAnswerFilter =
-    visibleFields?.some((f) => isRatingField(f)) ?? false;
+    showAnswerFilters && visibleFields?.some((f) => isRatingField(f));
   const hasActiveChartFilters = Boolean(params.task || params.theme);
 
   const activeCount =

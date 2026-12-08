@@ -4,7 +4,7 @@ title: Filtrering
 
 # Filtrering
 
-Filterlinjen øverst på **Dashboard**, **Tilbakemeldinger** og **Eksporter** har team, app, survey, periode og knappen **Filter**. De felles filtrene følger med når dere bytter mellom disse sidene. Til **Surveyverksted** følger bare teamet med. **Søk i tekst**, **Lav score** og **Tags** gjelder på **Tilbakemeldinger** og **Eksporter**.
+Filterlinjen øverst på **Dashboard**, **Tilbakemeldinger** og **Eksporter** har team, app, survey, periode og knappen **Filter**. De felles filtrene følger med når dere bytter mellom disse sidene. Til **Surveyverksted** følger bare teamet med. **Søk i svartekst og tags**, **Lav score** og **Tags** gjelder på **Tilbakemeldinger** og **Eksporter**.
 
 ## Hvor filtrene ligger {#hvor}
 
@@ -63,7 +63,7 @@ En periode dere har valgt selv, beholdes når dere bytter survey. Ligger periode
 
 ## Tekstsvar, søk og lav score {#sok}
 
-På **Tilbakemeldinger** og **Eksporter** har filterlinjen søkefeltet **Søk i tekst...**. Søket leter i hele det lagrede svaret, også i spørsmålsteksten og i teknisk kontekst som adressen til siden, og i tagsene. Søker dere etter et ord som står i et spørsmål, kan dere derfor få treff på alle svarene på surveyen. Søket skiller ikke mellom store og små bokstaver. Søkefeltet vises ikke når den valgte surveyen er **Top Tasks** eller **Task Priority**.
+På **Tilbakemeldinger** og **Eksporter** kan dere bruke **Søk i svartekst og tags** for å finne ord eller deler av ord i fritekstsvar og tags som teamet har lagt på svarene. Store og små bokstaver gir samme treff. Med **Alle surveys** valgt vises søkefeltet når utvalget har fritekstsvar eller teamet har tags. Når dere velger én survey, vises søkefeltet for **Vurdering**, **Discovery** og **Custom**.
 
 Fritekst som så ut som personopplysninger, er maskert før svaret ble lagret, så søket treffer den maskerte teksten. Hva som maskeres, står under [PII-maskering](/referanse/sikkerhet#pii-maskering).
 
@@ -73,7 +73,7 @@ For å lese fritekstsvarene om hindringer i Top Tasks klikker dere på et uttryk
 
 **Lav score** ligger under **Vis kun** på **Tilbakemeldinger** og **Eksporter**. Filteret bruker det første vurderingsspørsmålet. Det viser 1–2 for emoji og stjerner, 0–2 for NPS og tommel ned for tommel.
 
-**Lav score** er for oversikten over flere surveyer. Når dere har valgt én survey med et vurderingsspørsmål, filtrerer dere i stedet på vurderingen under **Svar-filtre**. For **Top Tasks**, **Discovery** og **Task Priority** vises filteret ikke. Er filteret på, står merkelappen **Vis kun: Lav score** over resultatene, også når valget ikke vises i **Filter**. Krysset på merkelappen fjerner filteret.
+**Lav score** vises ved **Alle surveys** når utvalget inneholder vurderingssvar. Når dere har valgt én survey med et vurderingsspørsmål, filtrerer dere i stedet på vurderingen under **Svar-filtre**. For **Top Tasks**, **Discovery** og **Task Priority** vises filteret ikke. Er filteret på, står merkelappen **Vis kun: Lav score** over resultatene, også når valget ikke vises i **Filter**. Krysset på merkelappen fjerner filteret.
 
 ## Tags {#tags}
 
