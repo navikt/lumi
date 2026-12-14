@@ -1,0 +1,24 @@
+name: Dependency submission (Submission Proxy)
+
+# Each Gradle build needs a distinct workflow name to keep its own snapshot.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    uses: navikt/teamesyfo-github-actions-workflows/.github/workflows/gradle-dependency-submission.yaml@346177fbc99eea4ecbbe64dad6542ab656370316 # v1.5.0
+    permissions:
+      contents: write # Dependency submission API
+    with:
+      java-version: "21"
+      build-root-directory: "apps/lumi-submission-proxy"
