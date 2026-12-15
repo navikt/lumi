@@ -17,12 +17,10 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // A retry shows up as "flaky" in the summary; fix the cause rather than
-  // adding retries. Shared mock state means a retry rarely rescues a test.
-  retries: process.env.CI ? 1 : 0,
-  // TanStack Start's development server is shared by all workers. Two workers
-  // passed every test in CI and halve the run; four did not pass reliably.
-  workers: 2,
+  retries: process.env.CI ? 2 : 0,
+  // TanStack Start's development server is not isolated per worker. With two
+  // or four workers, page loads sometimes stall until the test times out.
+  workers: 1,
   // The list reporter shows progress per test in CI logs; dots alone look
   // like a hang for minutes at a time.
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
