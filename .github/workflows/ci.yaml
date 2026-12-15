@@ -267,13 +267,22 @@ jobs:
         timeout-minutes: 10
         uses: ./.github/actions/install-playwright
       - name: E2E tests
+        timeout-minutes: 20
         run: pnpm run e2e
         env:
           USE_MOCK_DATA: 'true'
+      - name: Upload E2E report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: apps/lumi-dashboard/playwright-report/
+          retention-days: 7
       # Measures the widget's layout in the Chromium installed above. The
       # dashboard and the widget resolve @playwright/test to the same version
       # in the lockfile, so they use the same browser build.
       - name: Survey layout tests
+        timeout-minutes: 10
         run: pnpm run e2e:survey
 
   release-guards:

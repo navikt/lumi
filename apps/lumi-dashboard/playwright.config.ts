@@ -17,22 +17,15 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.E2E_RETRIES
-    ? Number(process.env.E2E_RETRIES)
-    : process.env.CI
-      ? 2
-      : 0,
-  // TanStack Start's development server is not isolated per worker. Parallel
-  // server-function requests can crash the shared Vite process and leave an
-  // error overlay that makes otherwise unrelated tests fail or pass falsely.
-  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 1,
-  reporter: process.env.CI
-    ? [
-        ["list"],
-        ["json", { outputFile: "e2e-results.json" }],
-        ["html", { open: "never" }],
-      ]
-    : "html",
+  // A retry shows up as "flaky" in the summary; fix the cause rather than
+  // adding retries. Shared mock state means a retry rarely rescues a test.
+  retries: process.env.CI ? 1 : 0,
+  // TanStack Start's development server is shared by all workers. Two workers
+  // passed every test in CI and halve the run; four did not pass reliably.
+  workers: 2,
+  // The list reporter shows progress per test in CI logs; dots alone look
+  // like a hang for minutes at a time.
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     trace: "on-first-retry",
@@ -51,7 +44,7 @@ export default defineConfig({
     // Avoid depending on SSR route readiness: Vite always serves this when the dev server is up.
     url: `http://localhost:${E2E_PORT}/${productionBuild ? "" : "@vite/client"}`,
     reuseExistingServer: !process.env.CI && !productionBuild,
-    timeout: 300000,
+    timeout: 120000,
     env: {
       USE_MOCK_DATA: "true",
       LUMI_E2E_FIXTURES: "true",
