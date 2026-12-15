@@ -24,23 +24,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: dev-w1
-            production: "false"
-            workers: "1"
-          - variant: dev-w2
+          - variant: dev-w2-a
             production: "false"
             workers: "2"
-          - variant: prod-w1
-            production: "true"
-            workers: "1"
-          - variant: prod-w2
-            production: "true"
-            workers: "2"
-          - variant: prod-w4
-            production: "true"
+          - variant: dev-w3
+            production: "false"
+            workers: "3"
+          - variant: dev-w4-a
+            production: "false"
             workers: "4"
-          - variant: prod-w4-b
-            production: "true"
+          - variant: dev-w4-b
+            production: "false"
+            workers: "4"
+          - variant: dev-w4-c
+            production: "false"
+            workers: "4"
+          - variant: dev-w4-d
+            production: "false"
             workers: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

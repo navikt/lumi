@@ -543,7 +543,10 @@ test("authors intro and confirmation screens that render in the real widget", as
   await page.getByRole("button", { name: "Legg til velkomstside" }).click();
   const introCard = page.getByRole("region", { name: "Velkomstside" });
   await expect(introCard).toBeVisible();
-  await page.clock.pauseAt(Date.now());
+  // Pause from the page's own clock, which runs on while this command travels
+  // to the browser. Pausing at the test runner's now could lie in its past.
+  const pageNow = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(pageNow + 1_000);
   await introCard.getByLabel("Tittel").fill("Velkommen");
   await introCard.getByLabel("Tekst (valgfri)").fill("To korte spørsmål.");
   await introCard.getByLabel(/Tekst på startknappen/).fill("Kom i gang");
