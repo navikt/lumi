@@ -186,4 +186,5 @@ updates:
         patterns:
           - "*"
         exclude-patterns:
+          - "navikt/dependenator*"
           - "navikt/teamesyfo-github-actions-workflows*"
