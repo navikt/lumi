@@ -1,6 +1,6 @@
 # Local-only image: build the proxy jar inside Docker, then run it on a public
-# Chainguard JRE. The deployed image keeps NAV's private versioned JRE.
-FROM eclipse-temurin:21-jdk AS build
+# Temurin JRE. The deployed image keeps NAV's private versioned JRE.
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew gradlew.bat settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle ./gradle
@@ -8,8 +8,9 @@ RUN ./gradlew --no-daemon dependencies --configuration runtimeClasspath -q
 COPY . .
 RUN ./gradlew --no-daemon clean shadowJar
 
-# Public Chainguard keeps the local demo independent of NAV registry access.
-FROM cgr.dev/chainguard/jre:latest
+# Public Temurin keeps the local demo independent of NAV registry access.
+FROM eclipse-temurin:25-jre
+USER 65532:65532
 WORKDIR /app
 COPY --from=build /src/build/libs/app.jar app.jar
 ENV TZ="Europe/Oslo"

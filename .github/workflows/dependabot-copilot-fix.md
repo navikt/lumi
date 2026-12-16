@@ -74,7 +74,7 @@ runtimes:
   node:
     version: "24"
   java:
-    version: "21"
+    version: "25"
 
 network:
   allowed:

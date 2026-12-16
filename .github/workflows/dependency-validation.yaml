@@ -45,7 +45,7 @@ jobs:
       profile: pnpm
       command: pnpm run lint && pnpm run typecheck && pnpm test && (cd apps/lumi-api && ./gradlew test) && (cd apps/lumi-submission-proxy && ./gradlew test)
       gradle-directory: apps/lumi-api
-      java-version: '21'
+      java-version: '25'
 
   report:
     needs: validate
