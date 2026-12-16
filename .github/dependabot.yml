@@ -171,6 +171,8 @@ updates:
           - "*"
   - package-ecosystem: "github-actions"
     directory: "/"
+    # Only gh aw compile updates these files together with the pinned imports.
+    exclude-paths: [".github/workflows/*.lock.yml"]
     schedule:
       interval: "weekly"
       time: "06:00"
