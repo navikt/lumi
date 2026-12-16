@@ -112,11 +112,11 @@ updates:
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     ignore:
-      # CodeQL supports Kotlin < 2.2.30; keep Kotlin pinned until support lands.
+      # CodeQL supports Kotlin through 2.4.2x. Revisit when it supports 2.5.
       - dependency-name: "org.jetbrains.kotlin.jvm"
-        versions: [">=2.2.30"]
+        versions: [">=2.5.0"]
       - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
-        versions: [">=2.2.30"]
+        versions: [">=2.5.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -130,11 +130,11 @@ updates:
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     ignore:
-      # CodeQL supports Kotlin < 2.2.30; keep Kotlin pinned until support lands.
+      # CodeQL supports Kotlin through 2.4.2x. Revisit when it supports 2.5.
       - dependency-name: "org.jetbrains.kotlin.jvm"
-        versions: [">=2.2.30"]
+        versions: [">=2.5.0"]
       - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
-        versions: [">=2.2.30"]
+        versions: [">=2.5.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
