@@ -24,7 +24,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec storybook dev --port ${PORT} --exact-port --ci --no-open`,
+    command: `pnpm exec storybook dev --port ${PORT} --exact-port --ci`,
     url: `http://localhost:${PORT}/iframe.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
