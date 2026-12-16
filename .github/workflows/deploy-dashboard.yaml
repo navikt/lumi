@@ -104,17 +104,9 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm test
-      - name: Set up Node 22 for Playwright install
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 22
       - name: Install Playwright
         timeout-minutes: 10
         uses: ./.github/actions/install-playwright
-      - name: Restore Node from package.json
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: package.json
       - name: Run E2E tests
         run: pnpm run e2e
         env:

@@ -141,7 +141,7 @@ updates:
         patterns:
           - "*"
   # Base images in the deployed Dockerfiles and the local Dockerfile.local
-  # files. The tags name only a major version (node:24-slim, jre:openjdk-21,
+  # files. The tags name only a major version (node:26-slim, jre:openjdk-21,
   # eclipse-temurin:21-jdk) or latest. With the majors ignored below,
   # Dependabot proposes updates here only for tags with a minor version or
   # a digest.
