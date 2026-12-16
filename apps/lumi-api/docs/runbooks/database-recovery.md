@@ -10,7 +10,7 @@ Den operasjonelle beslutningen og de aksepterte målene er dokumentert i
 - Mål-RPO er høyst 24 timer fra siste vellykkede planlagte backup.
 - Mål-RTO er høyst én arbeidsdag fra beslutningen om restore.
 - Målene er interne og ikke en garanti fra NAIS eller Google Cloud.
-- Uten PITR kan data skrevet etter valgt backup gå tapt.
+- Bruk PITR for å begrense tap av data mellom planlagte sikkerhetskopier.
 - Restore til en eksisterende instans overskriver data og bryter aktive
   forbindelser. Ikke start en restore før kilde, mål og recovery-tidspunkt er
   kontrollert av to personer.
@@ -75,12 +75,33 @@ svarer igjen.
    den samme UTC-grensen som i
    [retention-runbooken](./automatic-retention.md).
 
+## Gjenopprett til valgt tidspunkt
+
+1. Finn tidspunktet rett før første feil. Bruk UTC og kontroller tidssonen
+   mot hendelsesloggen. Bekreft at riktig instans har automatiske kopier og
+   `pointInTimeRecoveryEnabled` i Cloud SQL. Sjekk det faktiske tidsintervallet
+   for gjenoppretting. Sju dagers logglagring gir ikke sju dagers historikk
+   rett etter aktivering.
+2. Følg [Cloud SQL for PostgreSQL](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/pitr).
+   Velg en ny, isolert instans. Registrer tidspunkt, kilde, mål og varighet.
+   Hvis loggene ikke dekker tidspunktet, velg siste verifiserte kopi fra før
+   feilen og beregn hvor mange svar som kan gå tapt.
+3. Følg kontrollene under før dere flytter trafikk. Sjekk hvilke slettinger
+   som må gjentas for at data slettet etter gjenopprettingstidspunktet ikke
+   skal bli tilgjengelige igjen.
+
+Ved tilbakerulling av en appversjon, sammenlign databasedelen av manifestet
+med det som kjører. Velg en ny commit med tidligere appkode og dagens
+databasemanifest hvis gammel konfigurasjon ville slått av PITR eller endret
+PostgreSQL-versjonen. [Aktivering av PITR på en eksisterende instans krever
+omstart](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/configure-pitr).
+
 ## Velg recovery-strategi
 
 | Situasjon | Foretrukket handling |
 | --- | --- |
 | Kortvarig Cloud SQL-/nettverksutfall uten tegn til datatap | Vent på eller eskaler plattformfeilen; ikke restore |
-| Mistanke om korrupsjon eller feilaktig sletting | Restore valgt backup til en ny instans og valider før eventuell cutover |
+| Mistanke om korrupsjon eller feilaktig sletting | Gjenopprett til siste verifiserte tidspunkt før feilen i en ny instans og valider før eventuell overgang |
 | Kjent omfattende datatap der produksjonsinstansen må tilbakeføres | Overskriv eksisterende instans først etter to-personers kontroll og eksplisitt hendelsesbeslutning |
 | Katastrofe der vanlige GCP-backups ikke er tilgjengelige | Eskaler til NAIS for bruk av katastrofekopien |
 
@@ -129,7 +150,7 @@ Dokumenter:
 - faktisk RPO og RTO
 - antall tapte eller gjenopprettede rader, uten surveyinnhold
 - om målene i ADR 0005 ble brutt
-- om PITR, HA, ny tier, kø/buffering eller endret retention-begrensning skal
+- om loggperioden, HA, ny tier, kø/buffering eller endret retention-begrensning skal
   vurderes
 
 Aktivering av retention etter en recovery skal skje som en separat, reviewet
