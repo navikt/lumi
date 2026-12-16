@@ -96,7 +96,8 @@ fun SurveyDefinition.withMissingMaxSelectionsFrom(incoming: SurveyDefinition): S
 
 data class FieldChange(
     val fieldId: String,
-    val change: String
+    val change: String,
+    val reasons: Set<DefinitionChange>,
 )
 
 data class DefinitionDiff(
@@ -191,7 +192,7 @@ fun diff(stored: SurveyDefinition, incoming: SurveyDefinition): DefinitionDiff {
 
     val changedFields = buildList {
         if (stored.surveyType != incoming.surveyType) {
-            add(FieldChange("_surveyType", "${stored.surveyType} -> ${incoming.surveyType}"))
+            add(FieldChange("_surveyType", "${stored.surveyType} -> ${incoming.surveyType}", setOf(DefinitionChange.SURVEY_TYPE)))
         }
 
         val commonIds = storedFieldsById.keys.intersect(incomingFieldsById.keys)
@@ -199,26 +200,36 @@ fun diff(stored: SurveyDefinition, incoming: SurveyDefinition): DefinitionDiff {
             val storedField = storedFieldsById.getValue(fieldId)
             val incomingField = incomingFieldsById.getValue(fieldId)
 
+            val reasons = mutableSetOf<DefinitionChange>()
             val changes = buildList {
                 if (storedField.fieldType != incomingField.fieldType) {
+                    reasons += DefinitionChange.FIELD_TYPE
                     add("fieldType ${storedField.fieldType} -> ${incomingField.fieldType}")
                 }
                 if (storedField.ratingVariant != incomingField.ratingVariant) {
+                    reasons += DefinitionChange.RATING
                     add("ratingVariant ${storedField.ratingVariant} -> ${incomingField.ratingVariant}")
                 }
                 if (storedField.ratingScale != incomingField.ratingScale) {
+                    reasons += DefinitionChange.RATING
                     add("ratingScale ${storedField.ratingScale} -> ${incomingField.ratingScale}")
                 }
                 if (storedField.optionIds != incomingField.optionIds) {
+                    reasons += if (storedField.optionIds?.toSet() == incomingField.optionIds?.toSet()) {
+                        DefinitionChange.OPTION_ORDER
+                    } else {
+                        DefinitionChange.OPTIONS
+                    }
                     add("optionIds ${storedField.optionIds} -> ${incomingField.optionIds}")
                 }
                 if (storedField.maxSelections != incomingField.maxSelections) {
+                    reasons += DefinitionChange.MAX_SELECTIONS
                     add("maxSelections ${storedField.maxSelections} -> ${incomingField.maxSelections}")
                 }
             }
 
             if (changes.isNotEmpty()) {
-                add(FieldChange(fieldId, changes.joinToString(", ")))
+                add(FieldChange(fieldId, changes.joinToString(", "), reasons))
             }
         }
     }

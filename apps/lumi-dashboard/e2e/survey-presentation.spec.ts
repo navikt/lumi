@@ -374,12 +374,9 @@ test("says so in its own tab, and holds sharing back, when another tab has saved
   await expect(inlineSurvey(ownTab)).toBeVisible();
   await ownTab.close();
 
-  // Sharing meets the newer draft, and the editor holds back until reload.
+  // The ID check sees the newer draft before we can create a revision.
   await page
     .getByRole("button", { name: "Del med utvikler", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Redigeringen er stoppet" }),
@@ -679,7 +676,14 @@ test("opens what the server holds after a conflict when sharing that comes after
     .fill(QUESTION);
   await saved(page);
 
-  // Another tab chooses the content.
+  // The other tab saves after the ID check, so the final write still needs
+  // to enforce the draft version.
+  await page
+    .getByRole("button", { name: "Del med utvikler", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Del versjon 1", exact: true }),
+  ).toBeEnabled();
   const other = await context.newPage();
   await other.goto(page.url());
   await preview(other).getByRole("radio", { name: "Ved innholdet" }).click();
@@ -702,9 +706,6 @@ test("opens what the server holds after a conflict when sharing that comes after
     await route.fulfill({ response });
     shared = true;
   });
-  await page
-    .getByRole("button", { name: "Del med utvikler", exact: true })
-    .click();
   await page
     .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
@@ -916,9 +917,6 @@ test("sends nothing after sharing met a newer draft, and opens what the server h
   // Sharing meets the newer draft.
   await page
     .getByRole("button", { name: "Del med utvikler", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Del versjon 1", exact: true })
     .click();
   await expect(
     page.getByText(/En nyere versjon av utkastet er lagret/),

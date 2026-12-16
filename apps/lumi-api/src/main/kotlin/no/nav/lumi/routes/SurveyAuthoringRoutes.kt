@@ -23,6 +23,8 @@ import no.nav.lumi.domain.UpdateSurveyAuthoringDraftRequest
 import no.nav.lumi.repository.CreateSurveyAuthoringRevisionResult
 import no.nav.lumi.repository.SurveyAuthoringProjectRepository
 import no.nav.lumi.repository.SurveyAuthoringRevisionRepository
+import no.nav.lumi.service.SurveyDefinitionService
+import no.nav.lumi.validation.SurveyAuthoringDocumentValidator
 import java.util.UUID
 
 private val defaultSurveyAuthoringProjectRepository = SurveyAuthoringProjectRepository()
@@ -37,6 +39,7 @@ private const val MAX_REVISIONS_PER_PROJECT = 500L
 fun Route.surveyAuthoringRoutes(
     repository: SurveyAuthoringProjectRepository = defaultSurveyAuthoringProjectRepository,
     revisionRepository: SurveyAuthoringRevisionRepository = defaultSurveyAuthoringRevisionRepository,
+    definitionService: SurveyDefinitionService = SurveyDefinitionService(),
 ) {
     get<ApiV1Intern.Authoring.Projects> {
         call.respond(repository.findByTeam(call.authorizedTeam))
@@ -114,6 +117,14 @@ fun Route.surveyAuthoringRoutes(
         }
 
         call.respond(project)
+    }
+
+    get<ApiV1Intern.Authoring.Projects.Id.SurveyIdCheck> { params ->
+        val team = call.authorizedTeam
+        val project = repository.findById(team, parseProjectId(params.parent.projectId))
+            ?: throw ApiErrorException.NotFoundException("Survey project not found")
+        val draft = SurveyAuthoringDocumentValidator.validate(project.document, project.surveyId, releaseGate = true)
+        call.respond(definitionService.checkSurveyId(team, project.draftVersion, draft.definition))
     }
 
     get<ApiV1Intern.Authoring.Projects.Id.ProjectRevisions> { params ->

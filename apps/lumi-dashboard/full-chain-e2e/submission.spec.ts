@@ -376,6 +376,44 @@ const MATRIX_SCENARIOS: MatrixScenario[] = [
   },
 ];
 
+test("the first share checks an ID already registered by a real submission", async ({
+  page,
+}) => {
+  for (const url of [DEMO_URL, DASHBOARD_URL]) {
+    expect(["127.0.0.1", "localhost"]).toContain(new URL(url).hostname);
+  }
+  const scenario = MATRIX_SCENARIOS.find(({ id }) => id === "rating-stars");
+  if (!scenario) throw new Error("Missing rating-stars scenario");
+  const widget = await openAndFillScenario(page, scenario, "Sjekk før deling");
+  await submitCurrentWidget(page, widget);
+
+  await page.goto(`${DASHBOARD_URL}/surveyverksted?team=local-dev`);
+  await page
+    .getByRole("radio", { name: /Hva synes brukerne om tjenesten/ })
+    .check();
+  await page.getByLabel("Navn på utkastet").fill("Sjekk før deling");
+  await page.getByLabel("Foreslått survey-ID").fill(surveyIdFor(scenario));
+  await page.getByRole("button", { name: "Opprett utkast" }).click();
+
+  const open = page.getByRole("button", { name: "Del med utvikler" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Del med utvikler" });
+  await expect(
+    dialog.getByText("Velg en ny survey-ID før du deler"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Del versjon 1" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Endre survey-ID" }).click();
+  await page.getByLabel("Foreslått survey-ID").fill("ny-id-for-deling");
+  await page.keyboard.press("Escape");
+  await open.click();
+  await expect(
+    dialog.getByRole("button", { name: "Del versjon 1" }),
+  ).toBeEnabled();
+  await expect(dialog.getByText(/Kunne ikke sjekke/)).toHaveCount(0);
+});
+
 test("the full chain produces one terminal release-verification report", async ({
   page,
 }, testInfo) => {

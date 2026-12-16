@@ -41,6 +41,7 @@ import {
   createSurveyAuthoringRevisionServerFn,
   fetchSurveyAuthoringProjectServerFn,
   fetchSurveyAuthoringRevisionsServerFn,
+  fetchSurveyIdCheckServerFn,
   saveSurveyAuthoringDraftServerFn,
 } from "~/server/actions";
 import {
@@ -1264,6 +1265,26 @@ function SurveyWorkshopEditor({
     };
   }, [validationError, handoffIssues, draft.document]);
 
+  // A first submission can register the ID between two openings of the dialog.
+  const check = useQuery({
+    queryKey: ["survey-id-check", project.team, project.id, draftVersion],
+    enabled: shareOpen && shareStatus === "ready",
+    staleTime: 0,
+    retry: false,
+    queryFn: () =>
+      fetchSurveyIdCheckServerFn({
+        data: { team: project.team, projectId: project.id },
+      }),
+  });
+  const idCheck =
+    check.isFetching || check.isPending
+      ? "loading"
+      : check.isError
+        ? "unavailable"
+        : check.data.draftVersion !== draftVersion
+          ? "stale"
+          : check.data;
+
   const revisions = revisionsQuery.data ?? [];
   const surveyId = draft.surveyId.trim();
   // Both the API and the demo list the newest revision first. The draft can
@@ -1271,7 +1292,9 @@ function SurveyWorkshopEditor({
   const previous = revisions.find((revision) => revision.surveyId === surveyId);
   const comparison = useSurveyAuthoringRevision(
     project.team,
-    shareOpen ? previous?.id : undefined,
+    shareOpen && (typeof idCheck === "string" || !idCheck.registered)
+      ? previous?.id
+      : undefined,
   );
   const comparisonStatus =
     revisionsQuery.isLoading || (previous && comparison.isLoading)
@@ -1312,9 +1335,17 @@ function SurveyWorkshopEditor({
     [pages.length, totalQuestions],
   );
 
+  // A newer saved draft used to surface only on the final share request.
+  const newerDraft =
+    shareOpen && (check.data?.draftVersion ?? 0) > draftVersion;
+  useEffect(() => {
+    if (newerDraft) noteCacheMayBeStale();
+  }, [newerDraft, noteCacheMayBeStale]);
+
   const blocked =
     draftBlockReason(saveMutation.error) ??
-    draftBlockReason(revisionMutation.error);
+    draftBlockReason(revisionMutation.error) ??
+    (newerDraft ? "conflict" : null);
   if (blocked) {
     return (
       <DraftRecovery
@@ -1528,6 +1559,7 @@ function SurveyWorkshopEditor({
         validationLocation={shareIssue?.location ?? null}
         document={draft.document}
         surveyId={surveyId}
+        idCheck={idCheck}
         comparisonStatus={comparisonStatus}
         previousRevision={comparison.data?.revision}
         nextRevisionNumber={nextRevisionNumber}

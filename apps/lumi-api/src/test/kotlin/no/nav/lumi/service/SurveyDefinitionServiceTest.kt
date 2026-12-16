@@ -11,6 +11,8 @@ import no.nav.lumi.config.exception.ApiErrorException
 import no.nav.lumi.domain.Answer
 import no.nav.lumi.domain.AnswerValue
 import no.nav.lumi.domain.ChoiceOption
+import no.nav.lumi.domain.DefinitionChange
+import no.nav.lumi.domain.SurveyIdChange
 import no.nav.lumi.domain.FeedbackSubmissionV1
 import no.nav.lumi.domain.FeedbackSubmissionV2
 import no.nav.lumi.domain.FieldDefinition
@@ -28,6 +30,42 @@ import no.nav.lumi.repository.SurveyDefinitionSource
 import java.time.Instant
 
 class SurveyDefinitionServiceTest : FunSpec({
+    test("sharing reports structural changes but accepts reordered questions and legacy additions") {
+        val repository = mockk<SurveyDefinitionRepository>()
+        val service = SurveyDefinitionService(repository)
+        val choice = FieldDefinition("choice", FieldType.MULTI_CHOICE, null, null, listOf("a", "b"))
+        val text = FieldDefinition("text", FieldType.TEXT, null, null, null)
+        val definition = SurveyDefinition("survey", SurveyType.CUSTOM, listOf(choice, text))
+        val stored = StoredSurveyDefinition(
+            "team", "survey", definition.computeHash(), definition, SurveyDefinitionSource.API,
+            updatedAt = Instant.parse("2026-09-01T00:00:00Z"),
+        )
+        coEvery { repository.findByTeamAndSurveyId("team", "survey") } returns stored
+
+        suspend fun changes(vararg fields: FieldDefinition) =
+            service.checkSurveyId("team", 1, definition.copy(fields = fields.toList())).changes
+
+        changes(text, choice) shouldBe emptyList()
+        changes(choice) shouldBe listOf(SurveyIdChange(DefinitionChange.REMOVED))
+        changes(choice, text, text.copy(fieldId = "new")) shouldBe listOf(SurveyIdChange(DefinitionChange.ADDED, "new"))
+        changes(choice.copy(optionIds = listOf("b", "a")), text) shouldBe
+            listOf(SurveyIdChange(DefinitionChange.OPTION_ORDER, "choice"))
+        changes(choice.copy(optionIds = listOf("a", "c")), text) shouldBe
+            listOf(SurveyIdChange(DefinitionChange.OPTIONS, "choice"))
+        changes(choice.copy(maxSelections = 1), text) shouldBe
+            listOf(SurveyIdChange(DefinitionChange.MAX_SELECTIONS, "choice"))
+
+        coEvery { repository.findByTeamAndSurveyId("team", "survey") } returns
+            stored.copy(source = SurveyDefinitionSource.AUTO)
+        changes(choice.copy(maxSelections = 1), text, text.copy(fieldId = "new")) shouldBe emptyList()
+        changes(choice) shouldBe listOf(SurveyIdChange(DefinitionChange.REMOVED))
+
+        coEvery { repository.findByTeamAndSurveyId("team", "survey") } returns
+            stored.copy(definition = null, retiredAt = Instant.parse("2026-11-01T00:00:00Z"))
+        changes(choice, text) shouldBe emptyList()
+        changes(choice) shouldBe listOf(SurveyIdChange(DefinitionChange.RETIRED))
+    }
+
     test("legacy submission cannot reactivate a retired definition") {
         val repository = mockk<SurveyDefinitionRepository>()
         val service = SurveyDefinitionService(repository)

@@ -277,6 +277,29 @@ export const SaveSurveyAuthoringDraftSchema =
     expectedVersion: z.number().int().positive(),
   });
 
+export const SurveyIdCheckSchema = z.object({
+  draftVersion: z.number().int().positive(),
+  registered: z.boolean(),
+  changes: z.array(
+    z.object({
+      reason: z.enum([
+        "SURVEY_TYPE",
+        "ADDED",
+        "REMOVED",
+        "FIELD_TYPE",
+        "RATING",
+        "OPTIONS",
+        "OPTION_ORDER",
+        "MAX_SELECTIONS",
+        "RETIRED",
+      ]),
+      fieldId: z.string().nullish(),
+    }),
+  ),
+});
+
+export type SurveyIdCheck = z.infer<typeof SurveyIdCheckSchema>;
+
 export const CreateSurveyAuthoringRevisionSchema =
   SurveyAuthoringProjectIdSchema.extend({
     expectedDraftVersion: z.number().int().positive(),

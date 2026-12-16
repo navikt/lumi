@@ -62,6 +62,21 @@ data class UpdateSurveyAuthoringDraftRequest(
 )
 
 @Serializable
+enum class DefinitionChange {
+    SURVEY_TYPE, ADDED, REMOVED, FIELD_TYPE, RATING, OPTIONS, OPTION_ORDER, MAX_SELECTIONS, RETIRED,
+}
+
+@Serializable
+data class SurveyIdChange(val reason: DefinitionChange, val fieldId: String? = null)
+
+@Serializable
+data class SurveyIdCheck(
+    val draftVersion: Long,
+    val registered: Boolean,
+    val changes: List<SurveyIdChange>,
+)
+
+@Serializable
 data class CreateSurveyAuthoringRevisionRequest(
     val expectedDraftVersion: Long,
 )

@@ -51,7 +51,15 @@ når surveyen redigeres der.
 | Legge til, endre eller fjerne grensen for hvor mange svar brukeren kan velge | Fylle inn, endre eller tømme **Hvor mange svar kan brukeren velge?** | Nei | Endring av `maxSelections` gir 409, også når dere legger til en grense på et spørsmål som ikke hadde en. |
 | Gjenbruke en gammel ID til en ny survey | Skrive inn en ID som er brukt før, i **Foreslått survey-ID** | Nei | Nye svar blir enten avvist eller blandet med en historisk analyseserie. |
 
-Under **Del med utvikler** sammenligner verkstedet utkastet med den siste delte versjonen i prosjektet som brukte samme ID. Dere får beskjed hvis surveytypen, spørsmålene eller måten de besvares på, er endret. På versjonssiden viser **Hva er endret?** forskjellen fra forrige delte versjon. Sjekk med utvikleren hvilken versjon appen bruker i miljøet der dere skal samle inn svar.
+Når dere åpner **Del med utvikler**, sjekker Surveyverksted utkastet mot
+definisjonen som er registrert for teamet og ID-en i dette miljøet. Hvis
+strukturen ikke passer, ser dere hva som er endret. Velg **Endre survey-ID**
+eller rett opp endringene før dere deler.
+
+Hvis ID-en ikke er registrert, sammenligner Surveyverksted med den siste delte
+versjonen i prosjektet som brukte samme ID. Den versjonen kan være en annen
+enn den appen bruker. På versjonssiden viser **Hva er endret?** forskjellen
+fra forrige delte versjon.
 
 ### Tekster lagres sammen med svarene
 
