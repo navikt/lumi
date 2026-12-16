@@ -147,6 +147,37 @@ test("CI publishes dashboard deployment scope for the exact main push", () => {
   assert.equal(publishStep.with["retention-days"], 1);
 });
 
+test("every dashboard shard runs alongside the Node checks and counts towards the merge gate", () => {
+  const { node, required, "dashboard-e2e": browsers } = ciWorkflow.jobs;
+  assert.equal(browsers.if, node.if);
+  for (const job of [node, ciWorkflow.jobs.docs]) {
+    assert.match(job.if, /^!cancelled\(\) &&/);
+    assert.ok(job.if.includes("github.event_name == 'merge_group'"));
+  }
+  assert.equal(browsers.needs, "changes");
+  assert.equal(browsers.strategy["fail-fast"], false);
+  const shards = browsers.strategy.matrix.shard;
+  assert.ok(shards.length > 1);
+  assert.deepEqual(
+    shards,
+    Array.from(shards.keys(), (index) => index + 1),
+  );
+  const command = browsers.steps.find((step) => step.name === "E2E tests").run;
+  assert.ok(
+    command.includes(
+      `--shard=${expression("matrix.shard")}/${expression("strategy.job-total")}`,
+    ),
+  );
+  assert.ok(required.needs.includes("dashboard-e2e"));
+  assert.ok(
+    required.steps.some((step) =>
+      step.run?.includes(expression("needs.dashboard-e2e.result")),
+    ),
+  );
+  assert.ok(node.steps.some((step) => step.run === "pnpm run e2e:survey"));
+  assert.ok(!node.steps.some((step) => step.run === "pnpm run e2e"));
+});
+
 test("API-only and docs-only pushes classify as unrelated to the dashboard", () => {
   assert.equal(
     requiresDashboardDeploy([

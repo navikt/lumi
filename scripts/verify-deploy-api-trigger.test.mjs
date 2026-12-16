@@ -251,7 +251,7 @@ test("pull requests that only change app manifests skip Kotlin tests and full-ch
     assert.equal(
       normalizeExpression(ciWorkflow.jobs[jobName].if),
       normalizeExpression(`
-        always() && (
+        !cancelled() && (
           github.event_name == 'merge_group' ||
           (needs.changes.outputs.${output} == 'true' &&
             needs.changes.outputs.app_manifests_only != 'true')
@@ -323,7 +323,7 @@ test("Nais files read by these guards run the release guards in CI", () => {
   assert.equal(
     normalizeExpression(guardsJob.if),
     normalizeExpression(`
-      always() &&
+      !cancelled() &&
       needs.changes.outputs.release_guards == 'true' &&
       needs.changes.outputs.node != 'true'
     `),
