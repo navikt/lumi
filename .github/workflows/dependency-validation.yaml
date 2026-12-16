@@ -38,7 +38,7 @@ jobs:
       pull-requests: read
       security-events: read
       statuses: read
-    uses: navikt/dependenator/.github/workflows/dependency-validation.yaml@466c870af198bc3fcfcb7424ae07ddf0f1950e1e
+    uses: navikt/dependenator/.github/workflows/dependency-validation.yaml@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
     with:
       pr-number: ${{ inputs.pr-number }}
       head-sha: ${{ inputs.head-sha }}
@@ -58,7 +58,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: navikt/dependenator/actions/dependency-validation-report@466c870af198bc3fcfcb7424ae07ddf0f1950e1e
+      - uses: navikt/dependenator/actions/dependency-validation-report@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
         with:
           pr-number: ${{ inputs.pr-number }}
           head-sha: ${{ inputs.head-sha }}
