@@ -1,5 +1,5 @@
-# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"727c190c6b74d783fc31e6b8ef7035e38962d5e39020cc6743807725df2e9f09","body_hash":"0e5a791d4a746e39a90f300a6ef8b61d6c7b0108213ce8a6fcc11def5c33d860","compiler_version":"v1.2.2","strict":true,"agent_id":"copilot","agent_model":"claude-opus-5.5","engine_versions":{"copilot":"1.0.103"}}
-# gh-aw-manifest: {"version":1,"secrets":["GH_AW_DEFAULT_OTLP_ENDPOINT","GH_AW_DEFAULT_OTLP_HEADERS","GH_AW_GITHUB_MCP_SERVER_TOKEN","GH_AW_GITHUB_TOKEN","GITHUB_TOKEN"],"actions":[{"repo":"actions/checkout","sha":"3d3c42e5aac5ba805825da76410c181273ba90b1","version":"v7.0.1"},{"repo":"actions/download-artifact","sha":"9000827ccba6bdab643e8b6fd33ac0654aef8333","version":"v8.0.2"},{"repo":"actions/github-script","sha":"3a2844b7e9c422d3c10d287c895573f7108da1b3","version":"v9.0.0"},{"repo":"actions/setup-java","sha":"77dd5b2ce225ea11469928ac317850245a74ae78","version":"v6.2.0"},{"repo":"actions/setup-node","sha":"8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce","version":"v7.2.0"},{"repo":"actions/setup-node","sha":"949feb2413d6458794dcd2491c4babbbce0c15c1","version":"v7.1.0"},{"repo":"actions/upload-artifact","sha":"cf430e030ddbb5b0abf93d22962f4752f3646cd9","version":"v7.0.2"},{"repo":"github/gh-aw-actions/setup","sha":"53d0749e19424a918acd82b4d140264ce48f2f14","version":"v1.2.2"},{"repo":"navikt/dependenator/actions/automerge/selector","sha":"9d5cbaf8937da29744481af35f61e6fc2bd4f8fb","version":"9d5cbaf8937da29744481af35f61e6fc2bd4f8fb"},{"repo":"pnpm/action-setup","sha":"73e46992e05b19abd31f2f3c20e0e7370d762115","version":"v6.1.1"}],"plugins":["navikt/grillmester/plugin@ead689cb3e9fd22e0401e8b0cd53e7fdbfdbbd9d"],"containers":[{"image":"ghcr.io/github/gh-aw-firewall/agent:0.29.11","digest":"sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e","pinned_image":"ghcr.io/github/gh-aw-firewall/agent:0.29.11@sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e"},{"image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11","digest":"sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c","pinned_image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11@sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c"},{"image":"ghcr.io/github/gh-aw-firewall/squid:0.29.11","digest":"sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847","pinned_image":"ghcr.io/github/gh-aw-firewall/squid:0.29.11@sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847"},{"image":"ghcr.io/github/gh-aw-mcpg:v0.5.6","digest":"sha256:342cd624e1f179d91be2de7a146fc4f387092e62e6c8a47506d7932e113d2311","pinned_image":"ghcr.io/github/gh-aw-mcpg:v0.5.6@sha256:342cd624e1f179d91be2de7a146fc4f387092e62e6c8a47506d7932e113d2311"},{"image":"ghcr.io/github/gh-aw-node","digest":"sha256:8735428c2d4e602f90781ba0c571c400e8ff93c7ee1508a75d71f87e34e415cc","pinned_image":"ghcr.io/github/gh-aw-node@sha256:8735428c2d4e602f90781ba0c571c400e8ff93c7ee1508a75d71f87e34e415cc"},{"image":"ghcr.io/github/github-mcp-server:v2.1.0","digest":"sha256:f6056fc10bfffcc8c81a6417a2e9ca12808647e8dd6049642a4feaadee0e0f8a","pinned_image":"ghcr.io/github/github-mcp-server:v2.1.0@sha256:f6056fc10bfffcc8c81a6417a2e9ca12808647e8dd6049642a4feaadee0e0f8a"}],"mcp_servers":[{"name":"github","tools":["get_commit","get_file_contents","get_latest_release","get_release_by_tag","list_commits","list_releases","list_tags","pull_request_read"]},{"name":"safeoutputs","tools":["add_comment","noop","push_to_pull_request_branch"]}],"threat_detection":{"mode":"enabled"},"admission":false,"agent_metadata":{}}
+# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"890fca5e1df4a270869a30a1375b9919ab8b3889609680dcb9c63ffe61712838","body_hash":"0e5a791d4a746e39a90f300a6ef8b61d6c7b0108213ce8a6fcc11def5c33d860","compiler_version":"v1.2.2","strict":true,"agent_id":"copilot","agent_model":"claude-opus-5.5","engine_versions":{"copilot":"1.0.103"}}
+# gh-aw-manifest: {"version":1,"secrets":["GH_AW_DEFAULT_OTLP_ENDPOINT","GH_AW_DEFAULT_OTLP_HEADERS","GH_AW_GITHUB_MCP_SERVER_TOKEN","GH_AW_GITHUB_TOKEN","GITHUB_TOKEN"],"actions":[{"repo":"actions/checkout","sha":"3d3c42e5aac5ba805825da76410c181273ba90b1","version":"v7.0.1"},{"repo":"actions/download-artifact","sha":"9000827ccba6bdab643e8b6fd33ac0654aef8333","version":"v8.0.2"},{"repo":"actions/github-script","sha":"3a2844b7e9c422d3c10d287c895573f7108da1b3","version":"v9.0.0"},{"repo":"actions/setup-java","sha":"77dd5b2ce225ea11469928ac317850245a74ae78","version":"v6.2.0"},{"repo":"actions/setup-node","sha":"8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce","version":"v7.2.0"},{"repo":"actions/setup-node","sha":"949feb2413d6458794dcd2491c4babbbce0c15c1","version":"v7.1.0"},{"repo":"actions/upload-artifact","sha":"cf430e030ddbb5b0abf93d22962f4752f3646cd9","version":"v7.0.2"},{"repo":"github/gh-aw-actions/setup","sha":"53d0749e19424a918acd82b4d140264ce48f2f14","version":"v1.2.2"},{"repo":"navikt/dependenator/actions/automerge/selector","sha":"0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd","version":"0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd"},{"repo":"pnpm/action-setup","sha":"73e46992e05b19abd31f2f3c20e0e7370d762115","version":"v6.1.1"}],"plugins":["navikt/grillmester/plugin@ead689cb3e9fd22e0401e8b0cd53e7fdbfdbbd9d"],"containers":[{"image":"ghcr.io/github/gh-aw-firewall/agent:0.29.11","digest":"sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e","pinned_image":"ghcr.io/github/gh-aw-firewall/agent:0.29.11@sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e"},{"image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11","digest":"sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c","pinned_image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11@sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c"},{"image":"ghcr.io/github/gh-aw-firewall/squid:0.29.11","digest":"sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847","pinned_image":"ghcr.io/github/gh-aw-firewall/squid:0.29.11@sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847"},{"image":"ghcr.io/github/gh-aw-mcpg:v0.5.6","digest":"sha256:342cd624e1f179d91be2de7a146fc4f387092e62e6c8a47506d7932e113d2311","pinned_image":"ghcr.io/github/gh-aw-mcpg:v0.5.6@sha256:342cd624e1f179d91be2de7a146fc4f387092e62e6c8a47506d7932e113d2311"},{"image":"ghcr.io/github/gh-aw-node","digest":"sha256:8735428c2d4e602f90781ba0c571c400e8ff93c7ee1508a75d71f87e34e415cc","pinned_image":"ghcr.io/github/gh-aw-node@sha256:8735428c2d4e602f90781ba0c571c400e8ff93c7ee1508a75d71f87e34e415cc"},{"image":"ghcr.io/github/github-mcp-server:v2.1.0","digest":"sha256:f6056fc10bfffcc8c81a6417a2e9ca12808647e8dd6049642a4feaadee0e0f8a","pinned_image":"ghcr.io/github/github-mcp-server:v2.1.0@sha256:f6056fc10bfffcc8c81a6417a2e9ca12808647e8dd6049642a4feaadee0e0f8a"}],"mcp_servers":[{"name":"github","tools":["get_commit","get_file_contents","get_latest_release","get_release_by_tag","list_commits","list_releases","list_tags","pull_request_read"]},{"name":"safeoutputs","tools":["add_comment","noop","push_to_pull_request_branch"]}],"threat_detection":{"mode":"enabled"},"admission":false,"agent_metadata":{}}
 # This file was automatically generated by gh-aw (v1.2.2). DO NOT EDIT. To debug this workflow, load the skill at https://github.com/github/gh-aw/blob/main/debug.md
 #
 #    ___                   _   _
@@ -27,7 +27,7 @@
 #
 # Resolved workflow manifest:
 #   Imports:
-#     - navikt/dependenator/.github/workflows/shared/dependenator.md@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
+#     - navikt/dependenator/.github/workflows/shared/dependenator.md@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
 #
 # Secrets used:
 #   - GH_AW_DEFAULT_OTLP_ENDPOINT
@@ -45,7 +45,7 @@
 #   - actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
 #   - actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
 #   - github/gh-aw-actions/setup@53d0749e19424a918acd82b4d140264ce48f2f14 # v1.2.2
-#   - navikt/dependenator/actions/automerge/selector@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
+#   - navikt/dependenator/actions/automerge/selector@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
 #   - pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 #
 # Container images used:
@@ -75,7 +75,7 @@ on:
   # steps: # Steps injected into pre-activation job
   # - id: select
   # name: Velg Dependabot-PR
-  # uses: navikt/dependenator/actions/automerge/selector@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
+  # uses: navikt/dependenator/actions/automerge/selector@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
   # with:
   # allow-queue: "true"
   # instruction: ${{ github.event.inputs.instruction }}
@@ -333,7 +333,7 @@ jobs:
         with:
           github-token: no-authentication
           script: |
-            const promptEnvironment = new Set(["GH_AW_ACTIONS_DIR","GH_AW_EXPR_76DF9333","GH_AW_EXPR_77C1A4D2","GH_AW_EXPR_7C248226","GH_AW_EXPR_80FB632A","GH_AW_EXPR_C19C384F","GH_AW_GITHUB_ACTOR","GH_AW_GITHUB_EVENT_INPUTS_INSTRUCTION","GH_AW_GITHUB_REPOSITORY","GH_AW_GITHUB_RUN_ID","GH_AW_GITHUB_WORKSPACE","GH_AW_INCLUDE_PR_CONTEXT","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_REF","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_SHA","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_REVIEW_ID","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_TRIGGER","GH_AW_NEEDS_VALIDATED_OUTPUTS_CI_START","GH_AW_PROMPT","GH_AW_PROMPT_CONFIG","GH_AW_PROMPT_CONTENT_0000","GH_AW_PROMPT_CONTENT_0001","GH_AW_PROMPT_CONTENT_0002","GH_AW_PROMPT_CONTENT_0003","GH_AW_PROMPT_CONTENT_0004","GH_AW_PROMPT_CONTENT_0005","GH_AW_SAFE_OUTPUTS","GITHUB_ACTION","GITHUB_ACTOR","GITHUB_API_URL","GITHUB_EVENT_NAME","GITHUB_EVENT_PATH","GITHUB_GRAPHQL_URL","GITHUB_JOB","GITHUB_OUTPUT","GITHUB_REF","GITHUB_REPOSITORY","GITHUB_RUN_ATTEMPT","GITHUB_RUN_ID","GITHUB_RUN_NUMBER","GITHUB_SERVER_URL","GITHUB_SHA","GITHUB_STEP_SUMMARY","GITHUB_WORKFLOW","GITHUB_WORKSPACE","PATH","RUNNER_ARCH","RUNNER_OS","RUNNER_TEMP"]);
+            const promptEnvironment = new Set(["GH_AW_ACTIONS_DIR","GH_AW_EXPR_76DF9333","GH_AW_EXPR_77C1A4D2","GH_AW_EXPR_7C248226","GH_AW_EXPR_80FB632A","GH_AW_EXPR_C19C384F","GH_AW_GITHUB_ACTOR","GH_AW_GITHUB_EVENT_INPUTS_INSTRUCTION","GH_AW_GITHUB_REPOSITORY","GH_AW_GITHUB_RUN_ID","GH_AW_GITHUB_WORKSPACE","GH_AW_INCLUDE_PR_CONTEXT","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_REF","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_SHA","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_REVIEW_ID","GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_TRIGGER","GH_AW_NEEDS_VALIDATED_OUTPUTS_CI_START","GH_AW_PROMPT","GH_AW_PROMPT_CONFIG","GH_AW_PROMPT_CONTENT_0000","GH_AW_PROMPT_CONTENT_0001","GH_AW_PROMPT_CONTENT_0002","GH_AW_PROMPT_CONTENT_0003","GH_AW_PROMPT_CONTENT_0004","GH_AW_PROMPT_CONTENT_0005","GH_AW_PROMPT_CONTENT_0006","GH_AW_SAFE_OUTPUTS","GITHUB_ACTION","GITHUB_ACTOR","GITHUB_API_URL","GITHUB_EVENT_NAME","GITHUB_EVENT_PATH","GITHUB_GRAPHQL_URL","GITHUB_JOB","GITHUB_OUTPUT","GITHUB_REF","GITHUB_REPOSITORY","GITHUB_RUN_ATTEMPT","GITHUB_RUN_ID","GITHUB_RUN_NUMBER","GITHUB_SERVER_URL","GITHUB_SHA","GITHUB_STEP_SUMMARY","GITHUB_WORKFLOW","GITHUB_WORKSPACE","PATH","RUNNER_ARCH","RUNNER_OS","RUNNER_TEMP"]);
             for (const name of Object.keys(process.env)) {
               if (!promptEnvironment.has(name)) delete process.env[name];
             }
@@ -364,7 +364,7 @@ jobs:
           GH_AW_OTLP_LOGS_ENABLED: ""
           GH_AW_OTLP_LOGS_MAX_BYTES: ""
           GH_AW_PROMPT: ${{ runner.temp }}/gh-aw/aw-prompts/prompt.txt
-          GH_AW_PROMPT_CONFIG: "{\"items\":[{\"content_env\":\"GH_AW_PROMPT_CONTENT_0000\"},{\"file\":\"xpia.md\"},{\"file\":\"temp_folder_prompt.md\"},{\"file\":\"markdown.md\"},{\"file\":\"safe_outputs_mcp_transport_prompt.md\"},{\"file\":\"safe_outputs_prompt.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0001\"},{\"file\":\"safe_outputs_push_to_pr_branch.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0002\"},{\"file\":\"mcp_cli_tools_with_safeoutputs_prompt.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0003\"},{\"file\":\"github_mcp_tools_with_safeoutputs_prompt.md\"},{\"file\":\"pr_context_prompt.md\",\"condition_env\":\"GH_AW_INCLUDE_PR_CONTEXT\"},{\"file\":\"pr_context_push_to_pr_branch_guidance.md\",\"condition_env\":\"GH_AW_INCLUDE_PR_CONTEXT\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0004\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0005\"},{\"author_file\":\".github/workflows/dependenator.md\"}],\"system_item_count\":15,\"author_expressions\":{\"github.event.inputs.instruction\":\"GH_AW_GITHUB_EVENT_INPUTS_INSTRUCTION\",\"github.event.inputs.pr-number\":\"GH_AW_EXPR_80FB632A\",\"github.repository\":\"GH_AW_GITHUB_REPOSITORY\",\"needs.pre_activation.outputs.head_ref\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_REF\",\"needs.pre_activation.outputs.head_sha\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_SHA\",\"needs.pre_activation.outputs.review_id\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_REVIEW_ID\",\"needs.pre_activation.outputs.trigger\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_TRIGGER\",\"needs.validated.outputs.ci_start\":\"GH_AW_NEEDS_VALIDATED_OUTPUTS_CI_START\"}}"
+          GH_AW_PROMPT_CONFIG: "{\"items\":[{\"content_env\":\"GH_AW_PROMPT_CONTENT_0000\"},{\"file\":\"xpia.md\"},{\"file\":\"temp_folder_prompt.md\"},{\"file\":\"markdown.md\"},{\"file\":\"safe_outputs_mcp_transport_prompt.md\"},{\"file\":\"safe_outputs_prompt.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0001\"},{\"file\":\"safe_outputs_push_to_pr_branch.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0002\"},{\"file\":\"mcp_cli_tools_with_safeoutputs_prompt.md\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0003\"},{\"file\":\"github_mcp_tools_with_safeoutputs_prompt.md\"},{\"file\":\"pr_context_prompt.md\",\"condition_env\":\"GH_AW_INCLUDE_PR_CONTEXT\"},{\"file\":\"pr_context_push_to_pr_branch_guidance.md\",\"condition_env\":\"GH_AW_INCLUDE_PR_CONTEXT\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0004\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0005\"},{\"content_env\":\"GH_AW_PROMPT_CONTENT_0006\"},{\"author_file\":\".github/workflows/dependenator.md\"}],\"system_item_count\":15,\"author_expressions\":{\"github.event.inputs.instruction\":\"GH_AW_GITHUB_EVENT_INPUTS_INSTRUCTION\",\"github.event.inputs.pr-number\":\"GH_AW_EXPR_80FB632A\",\"github.repository\":\"GH_AW_GITHUB_REPOSITORY\",\"needs.pre_activation.outputs.head_ref\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_REF\",\"needs.pre_activation.outputs.head_sha\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_HEAD_SHA\",\"needs.pre_activation.outputs.review_id\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_REVIEW_ID\",\"needs.pre_activation.outputs.trigger\":\"GH_AW_NEEDS_PRE_ACTIVATION_OUTPUTS_TRIGGER\",\"needs.validated.outputs.ci_start\":\"GH_AW_NEEDS_VALIDATED_OUTPUTS_CI_START\"}}"
           GH_AW_PROMPT_CONTENT_0000: |
             <system>
           GH_AW_PROMPT_CONTENT_0001: |
@@ -415,7 +415,7 @@ jobs:
 
           GH_AW_PROMPT_CONTENT_0004: |
             </system>
-          GH_AW_PROMPT_CONTENT_0005: |
+          GH_AW_PROMPT_CONTENT_0005: |+
             # Rett Dependabot-PR #__GH_AW_EXPR_80FB632A__
 
             Du er utvikler i teamet som eier repoet. Dependabot-PR #__GH_AW_EXPR_80FB632A__
@@ -572,6 +572,9 @@ jobs:
                der det er mulig. Oppgi hvilken dokumentasjon som mangler, hva du faktisk
                kontrollerte og hvilken usikkerhet som gjenstår. Søk i repoet etter API-er,
                konfigurasjon og plugins som endringene rammer.
+               Skill nye API-er fra brudd. En ny offentlig metode endrer API-et selv om
+               appen ikke bruker den. Avgrens konklusjonen til kallene du har sjekket i
+               produksjonskode og tester. Ikke påstå at hele API-et er uendret.
             4. Bygg og test lokalt før du endrer noe, slik at du ser utgangspunktet.
                Følg «Bygg og verifiser» under.
             5. Rett det som oppdateringen krever: brudd og endret oppførsel som rammer
@@ -637,9 +640,10 @@ jobs:
               faktisk viste. Oppgi relevant bevis og lenke når tilgjengelig. Skill en
               miljøfeil fra en feil i appen. Unngå påstander om enkeltstående tester
               uten testresultat. La workflowen rapportere den etterfølgende valideringen.
-            - **Oppfølging** beskriver kun gjenværende risiko, manglende kilder eller
-              tester og hva et menneske bør gjøre. Utelat punktet når det er tomt.
-              I manuell profil gir du alltid ett konkret neste steg.
+            - **Oppfølging** beskriver gjenværende risiko, manglende kilder eller tester.
+              Be bare om det som gjenstår. Er jobben grønn, men testdekningen ukjent,
+              angi hvilke testresultater som mangler. Utelat tomme punkter. I manuell
+              profil gir du alltid ett konkret neste steg.
 
             Workflowen setter inn tittel, logo og status. Ikke gi en separat anbefaling
             om merge eller skriv at en push eller validering har lykkes på forhånd.
@@ -714,6 +718,7 @@ jobs:
 
             ### Svaret
 
+          GH_AW_PROMPT_CONTENT_0006: |
             Begynn svaret med nøyaktig én verdikt: `APPROVED`, `CONCERNS`,
             `CHANGES_REQUIRED` eller `MISSING_EVIDENCE`. List deretter funnene per linse,
             med fil og linje, og merk hvert funn `material` eller `minor`. Avslutt med hva
@@ -3521,7 +3526,7 @@ jobs:
             await main();
       - name: Velg Dependabot-PR
         id: select
-        uses: navikt/dependenator/actions/automerge/selector@9d5cbaf8937da29744481af35f61e6fc2bd4f8fb
+        uses: navikt/dependenator/actions/automerge/selector@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
         with:
           allow-queue: "true"
           instruction: ${{ github.event.inputs.instruction }}
