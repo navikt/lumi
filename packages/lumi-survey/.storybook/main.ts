@@ -18,6 +18,20 @@ const config: StorybookConfig = {
     "../src/stories/LumiSurveyDock.legacy.stories.tsx",
     "../src/**/*.stories.@(ts|tsx)",
   ],
+  storySorts: [
+    {
+      order: [
+        "Kom i gang",
+        "Plassering",
+        "Datamodell",
+        ["Pages og flyt", "Spørsmålstyper"],
+        "Surveytyper",
+        ["Rating", "Discovery og oppgaver"],
+        "Kompatibilitet",
+        "*",
+      ],
+    },
+  ],
   addons: [getAbsolutePath("@storybook/addon-a11y")],
 
   framework: {
