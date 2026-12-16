@@ -1,4 +1,5 @@
 [versions]
+kotlin = "2.4.21"
 ktor = "3.6.1"
 jackson3 = "3.3.0"
 logback = "1.6.8"
@@ -25,4 +26,6 @@ logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-enc
 netty-bom = { module = "io.netty:netty-bom", version.ref = "netty" }
 
 [plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

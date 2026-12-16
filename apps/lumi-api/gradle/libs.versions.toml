@@ -6,6 +6,7 @@ hikaricp = "7.1.0"
 jackson3 = "3.3.0"
 jedis = "8.1.0"
 kotest = "6.2.7"
+kotlin = "2.4.21"
 ktor = "3.6.2"
 log4j = "2.26.1"
 logback = "1.6.8"
@@ -60,6 +61,8 @@ testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
 
 [plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ben-manes-versions = { id = "com.github.ben-manes.versions", version.ref = "ben-manes-versions" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
