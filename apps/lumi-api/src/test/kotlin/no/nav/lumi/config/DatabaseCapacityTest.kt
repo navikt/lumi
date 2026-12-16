@@ -1,11 +1,13 @@
 package no.nav.lumi.config
 
+import com.zaxxer.hikari.HikariDataSource
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import kotlinx.coroutines.delay
 import no.nav.lumi.TestDatabase
 import java.sql.SQLException
 import javax.sql.DataSource
@@ -13,6 +15,24 @@ import javax.sql.DataSource
 class DatabaseCapacityTest : FunSpec({
     beforeSpec { TestDatabase.initialize() }
     beforeTest { TestDatabase.clearAllData() }
+
+    test("an idle connection validated by the application pool can start a read-only sample") {
+        val db = TestDatabase.dataSource as HikariDataSource
+        val config = ServerEnv.DatabaseEnv.forLocal(username = db.username, password = db.password)
+            .copy(jdbcUrl = db.jdbcUrl)
+        val pool = MAIN_POOL.copy(name = "capacity-test", maximumPoolSize = 1, minimumIdle = 1)
+        val registry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
+        val metrics = DatabaseCapacityMetrics(registry)
+
+        createDataSource(config, pool).use { source ->
+            source.connection.use { it.isValid(1) shouldBe true }
+            // Hikari skips validation for connections returned within the last 500 ms.
+            delay(750)
+            metrics.refresh(source)
+            registry.scrape() shouldContain "lumi_database_feedback_rows_capped 0.0"
+            source.connection.use { it.isReadOnly shouldBe false }
+        }
+    }
 
     test("scrapes serve a cached, unlabelled sample across teams and never issue queries") {
         val registry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
