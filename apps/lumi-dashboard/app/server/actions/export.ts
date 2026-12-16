@@ -9,15 +9,10 @@ import {
   mockFeedbackItems,
 } from "~/mock/mockData";
 import { applyFeedbackFilters } from "~/mock/utils/filters";
-import { LUMI_API_LONG_TIMEOUT_MS, lumiApiFetch } from "~/server/lumiApiFetch";
+import { LUMI_API_LONG_TIMEOUT_MS } from "~/server/lumiApiFetch";
 import { authMiddleware } from "~/server/middleware/auth";
-import {
-  type AuthContext,
-  buildUrl,
-  getHeaders,
-  isMockMode,
-  mockDelay,
-} from "~/server/utils";
+import { searchRequest } from "~/server/searchRequest";
+import { type AuthContext, isMockMode, mockDelay } from "~/server/utils";
 import { type ExportParams, ExportParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
 import { assertMockTeamAccess } from "./fetchFilterBootstrap";
@@ -237,8 +232,6 @@ export const exportServerFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(ExportParamsSchema)
   .handler(async ({ data, context }): Promise<ExportResult> => {
-    const { backendUrl, oboToken } = context as AuthContext;
-
     if (isMockMode()) {
       await mockDelay();
       assertMockTeamAccess(data.team);
@@ -292,12 +285,10 @@ export const exportServerFn = createServerFn({ method: "POST" })
     }
 
     const backendParams = transformToBackendParams(data);
-    const url = buildUrl(backendUrl, "/api/v1/intern/export", backendParams);
-    const response = await lumiApiFetch(
-      url,
-      {
-        headers: getHeaders(oboToken),
-      },
+    const response = await searchRequest(
+      context as AuthContext,
+      "/api/v1/intern/export",
+      backendParams,
       LUMI_API_LONG_TIMEOUT_MS,
     );
 

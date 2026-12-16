@@ -50,6 +50,7 @@ vi.mock("~/server/utils", async (importOriginal) => ({
  * belongs here only if it cannot change what other visitors see.
  */
 const ALLOWED_IN_DEMO: Record<string, string> = {
+  fetchFeedbackServerFn: "only reads answers, with search terms in the body",
   exportServerFn: "builds a file from the answers and stores nothing",
   submitReleaseVerificationServerFn:
     "already refuses in mock mode, which the demo always runs in",
