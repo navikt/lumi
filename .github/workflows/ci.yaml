@@ -304,6 +304,8 @@ jobs:
         uses: ./.github/actions/install-playwright
       - name: Survey layout tests
         run: pnpm run e2e:survey
+      - name: Verify dashboard asset integrity in Chromium
+        run: pnpm --filter lumi-dashboard run test:integrity
 
   # Each shard gets its own Vite server and mock data. Running several
   # workers against one server can mix state between tests.

@@ -1,9 +1,10 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { assetIntegrity } from "./assetIntegrity";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [assetIntegrity(), react()],
   resolve: {
     tsconfigPaths: true,
     alias: [

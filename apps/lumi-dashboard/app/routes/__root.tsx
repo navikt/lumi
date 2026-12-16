@@ -1,13 +1,15 @@
 // Import Aksel and global styles as regular CSS so they are emitted as manifest assets.
 import "@navikt/ds-css";
 import "@navikt/lumi-survey/styles.css";
+import integrity from "virtual:lumi-integrity";
 import { Theme } from "@navikt/ds-react/Theme";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  Asset,
   createRootRoute,
-  HeadContent,
   Scripts,
   useRouter,
+  useTags,
 } from "@tanstack/react-router";
 import type * as React from "react";
 import { useState } from "react";
@@ -85,6 +87,50 @@ declare global {
   }
 }
 
+// TanStack's default HeadContent omits integrity on module preloads.
+// Use the same route tags and nonce, with a digest for every script and style.
+function DocumentHead() {
+  const tags = useTags();
+  const nonce = useRouter().options.ssr?.nonce;
+  return (
+    <>
+      {integrity && (
+        <script
+          nonce={nonce}
+          id="lumi-integrity"
+          type="importmap"
+          suppressHydrationWarning
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON from the build, escaped for script data.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({ integrity }).replaceAll("<", "\\u003c"),
+          }}
+        />
+      )}
+      {tags.map((tag) => {
+        const attrs = tag.attrs;
+        if (
+          integrity &&
+          tag.tag === "link" &&
+          attrs?.href &&
+          (attrs.rel === "stylesheet" || attrs.rel === "modulepreload")
+        ) {
+          const hash = integrity[String(attrs.href)];
+          if (!hash) throw new Error("Missing integrity for " + attrs.href);
+          return (
+            <Asset
+              key={String(attrs.href)}
+              {...tag}
+              attrs={{ ...attrs, crossOrigin: "anonymous", integrity: hash }}
+              nonce={nonce}
+            />
+          );
+        }
+        return <Asset key={JSON.stringify(tag)} {...tag} nonce={nonce} />;
+      })}
+    </>
+  );
+}
+
 // The document does not read the theme. A value that changed after hydration
 // would reach the routes before React had hydrated them (see
 // context/ThemeContext.tsx). Aksel takes its tokens from the "dark" class on
@@ -97,7 +143,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="no" suppressHydrationWarning>
       <head>
-        {/* HeadContent renders <meta property="csp-nonce"> from router.options.ssr.nonce. */}
+        {/* DocumentHead renders <meta property="csp-nonce"> from router.options.ssr.nonce. */}
         <script
           nonce={nonce}
           suppressHydrationWarning
@@ -106,7 +152,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             __html: THEME_INIT_SCRIPT,
           }}
         />
-        <HeadContent />
+        <DocumentHead />
       </head>
       <body>
         <Theme hasBackground={false} className="app-theme-root">

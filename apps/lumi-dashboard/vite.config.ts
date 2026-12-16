@@ -2,6 +2,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
+import { assetIntegrity } from "./assetIntegrity";
 
 // Server-only packages and their subpaths. The client build leaves them out
 // as long as only server code uses them: server functions, middleware,
@@ -33,6 +34,10 @@ export default defineConfig(({ command, mode }) => {
     build: {
       // Browser telemetry uses the release SHA to resolve these maps from NAV CDN.
       sourcemap: isProductionBuild,
+      // Vite's dynamic CSS loader creates links without integrity attributes.
+      // A single stylesheet is always linked from the integrity-checked head.
+      cssCodeSplit: !isProductionBuild,
+      modulePreload: !isProductionBuild,
     },
     server: {
       port: 3000,
@@ -78,6 +83,7 @@ export default defineConfig(({ command, mode }) => {
             "(^__tests__$|\\.(test|spec)\\.(ts|tsx|js|jsx)$)",
         },
       }),
+      assetIntegrity(),
       // Nitro handles production server deployment
       nitro(),
       // React plugin must come after TanStack Start plugin
