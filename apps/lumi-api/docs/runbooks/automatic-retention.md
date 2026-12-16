@@ -26,6 +26,25 @@ result is unknown.
 Cleanup has been enabled in production since #559 (27 August 2026). Follow the
 activation checklist below when enabling it again after an emergency stop.
 
+## Check capacity before adding teams
+
+The limit of 2,500 is shared by all teams. Compare it with the number of
+responses reaching twelve months of age each day, not the total stored.
+Check `hasMoreExpiredFeedback` in the latest successful run. If it stays
+true across runs, use the query below to track the backlog and the age of
+the oldest remaining response. A failed run also needs investigation.
+
+```sql
+SELECT count(*) AS overdue, min(opprettet) AS oldest_overdue
+FROM feedback
+WHERE opprettet < (
+    (now() AT TIME ZONE 'UTC' - INTERVAL '12 months') AT TIME ZONE 'UTC'
+);
+```
+
+Run this after each cleanup at about the same time. If the backlog grows,
+check the query plan and batch duration before proposing a higher daily limit.
+
 ## Production activation
 
 Before opening the activation PR:
@@ -34,15 +53,7 @@ Before opening the activation PR:
    `lumi_retention_runs_total{outcome="failed"}` does not increase.
 2. Confirm that Flyway migrations V16–V18 succeeded and inspect
    `feedback_retention_job_state`.
-3. Count eligible rows with the same UTC calendar cutoff as the application:
-
-   ```sql
-   SELECT COUNT(*)
-   FROM feedback
-   WHERE opprettet < (
-       (now() AT TIME ZONE 'UTC' - INTERVAL '12 months') AT TIME ZONE 'UTC'
-   );
-   ```
+3. Count eligible rows with the [capacity query](#check-capacity-before-adding-teams).
 
 4. Run `EXPLAIN (ANALYZE, BUFFERS)` on the bounded `SELECT` from the cleanup CTE,
    never on the `DELETE`, and confirm use of `idx_feedback_opprettet`. The
@@ -68,9 +79,9 @@ After deployment:
 ## Emergency stop
 
 Set production `LUMI_RETENTION_ENABLED` back to `false` by reverting the activation
-commit or merging an emergency manifest PR. The switch is deploy-based: a deletion
-transaction already in progress may commit up to its 500-row limit before the old pod
-terminates.
+commit or merging an emergency manifest PR. The switch takes effect as pods are replaced. A running cleanup
+can finish all five batches before the old pod terminates, up to 2,500 responses
+in total.
 
 After the rollout, confirm
 `max(lumi_retention_enabled{app="lumi-api"}) == 0` across all live pods. Record the
