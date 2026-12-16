@@ -57,7 +57,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "chokidar": "^6.0.0",
     "jsdom": "^31.0.1",
     "lru-cache": "^11.5.3",
@@ -66,7 +66,7 @@
     "seroval": "1.8.2",
     "typescript": "^6.0.3",
     "vite": "^8.3.4",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^26.15.0"
