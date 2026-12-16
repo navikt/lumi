@@ -74,12 +74,21 @@ tersklene nås:
 
 - CPU er over 60 prosent sammenhengende i 30 minutter
 - databaseforbindelser er over 70 prosent av instansens kapasitet i 15 minutter
+- en innsending feiler fordi den ikke får en tilkobling innen fristen på tre
+  sekunder i `lumi-api-submission-pool`
 - lagret radantall eller databasestørrelse overstiger ti ganger målingen over
   (275 710 rader eller 500 MB)
 - en databasefeil gir tap som bryter mål-RPO eller mål-RTO
 - databaseutfall gir en bruker- eller driftskonsekvens som teamet ikke lenger
   aksepterer
 - dataklassifiseringen endres slik at surveydata blir forretningskritiske
+
+Sjekk også køen per pod i Prometheus. I produksjon kan fire podder med
+tretten tilkoblinger hver bruke 52 tilkoblinger, eller 65 med en ekstra pod
+under utrulling. Innsendingene kan derfor gå tom for tilkoblinger selv når
+Cloud SQL har ledig kapasitet. Ved `LumiSubmissionFailure` følger dere
+[veiledningen for innsendinger](https://github.com/navikt/lumi/blob/main/apps/lumi-api/docs/runbooks/submission-health.md)
+og sjekker om `hikaricp_connections_timeout_total` økte i samme pool og tidsrom.
 
 En terskel betyr ikke automatisk at HA er riktig tiltak. Teamet skal først
 skille mellom utilstrekkelig tier, dyre spørringer, for mange forbindelser og

@@ -2,6 +2,7 @@ package no.nav.lumi.config
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
 import io.ktor.server.application.*
 import no.nav.lumi.config.exception.ApiErrorException
 import no.nav.lumi.config.exception.ErrorType
@@ -211,6 +212,7 @@ internal fun createDataSource(config: ServerEnv.DatabaseEnv, pool: PoolSettings)
         isAutoCommit = false
         transactionIsolation = "TRANSACTION_READ_COMMITTED"
         poolName = pool.name
+        metricsTrackerFactory = MicrometerMetricsTrackerFactory(appMicrometerRegistry)
         
         // Validation
         connectionTestQuery = "SELECT 1"
