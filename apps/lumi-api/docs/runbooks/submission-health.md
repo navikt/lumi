@@ -147,6 +147,21 @@ Kortvarige topper og enkeltkall skal ikke gi et eget kapasitetsvarsel.
    mottak og hvem som fulgte opp. En riktig kanal i oppsettet alene
    bekrefter ikke at noen har mottatt et varsel.
 
+## Bare en tilgjengelig replika
+
+`LumiApiSingleAvailableReplica` varsler når bare én replika av `lumi-api`
+har vært tilgjengelig i ti minutter. Vent med neste utrulling til minst to
+replikaer er klare. Ved null replikaer overtar den kritiske alarmen under.
+
+1. Se etter omstarter i Nais Console. Sjekk hendelsene på poden og noden.
+   Feiler flere apper samtidig på samme node, ta med node og tidsrom til Nais.
+2. Oppstartssjekken gir API-et rundt to minutter til å svare på
+   `/internal/isAlive` før Kubernetes starter containeren på nytt. Skjer
+   omstartene før første vellykkede sjekk, se hvor langt oppstarten kom
+   og om prosessen fikk SIGTERM. Kontroller også Flyway og tilkoblingene.
+3. Er prosessen i gang, men `/internal/isReady` feiler, sjekk databasen.
+   Kontroller at begge replikaene tar imot trafikk når alarmen går over.
+
 ## Ingen tilgjengelige replikaer
 
 `LumiApiNoAvailableReplicas` og `LumiDashboardNoAvailableReplicas` går når
@@ -199,6 +214,11 @@ og det har vart i to minutter. En sidevisning som feiler, gir seks til åtte
 feilede kall, så alarmen krever omtrent tre slike sidevisninger. Teamene ser
 feilmeldinger der dashboardet skulle vist data, og lagring kan feile.
 Innsendinger går direkte til `lumi-api` og påvirkes ikke.
+
+Når Nais svarer at brukeren mangler, får brukeren 403 med veiledning om
+teamtilgang. `nais_api_user_not_found_total` teller disse oppslagene uten
+treff i hurtigbufferen. Ved en brå økning, sjekk om kontoene synkroniseres
+til Nais. Andre feil ved oppslaget gir fortsatt 503 og teller med i alarmen.
 
 Alarmen bruker `lumi_dashboard_server_fn_5xx_failures_total`, som ikke har
 labels. `lumi_dashboard_server_fn_failures_total` teller alle feilene, også
