@@ -1312,20 +1312,30 @@ class SubmissionRoutesTest : FunSpec({
 
                 val created = client.post("/api/tokenx/v1/feedback") {
                     contentType(ContentType.Application.Json)
-                    setBody(submissionPayloadWithDedup("client-key-log-test"))
+                    header("Nav-Call-Id", "synthetic-correlation")
+                    header("X-Correlation-ID", "synthetic-id")
+                    bearerAuth("synthetic-bearer")
+                    setBody(submissionPayloadWithDedup("client-key-log-test", text = "synthetic-answer"))
                 }
                 created.status shouldBe HttpStatusCode.Created
                 val id = Json.parseToJsonElement(created.bodyAsText()).jsonObject["id"]?.jsonPrimitive?.content!!
 
                 val duplicate = client.post("/api/azure/v1/feedback") {
                     contentType(ContentType.Application.Json)
-                    setBody(submissionPayloadWithDedup("client-key-log-test"))
+                    header("Nav-Call-Id", "synthetic-correlation")
+                    header("X-Correlation-ID", "synthetic-id")
+                    bearerAuth("synthetic-bearer")
+                    setBody(submissionPayloadWithDedup("client-key-log-test", text = "synthetic-answer"))
                 }
                 duplicate.status shouldBe HttpStatusCode.OK
 
                 logs.messages.any { it.startsWith("Saved feedback") } shouldBe true
                 logs.messages.any { it.startsWith("Deduplicated feedback") } shouldBe true
-                logs.messages.forEach { it shouldNotContain id }
+                (logs.messages + logs.throwableTexts).forEach {
+                    it shouldNotContain id
+                    it shouldNotContain "synthetic-"
+                    it shouldNotContain "client-key-log-test"
+                }
             }
         }
     }

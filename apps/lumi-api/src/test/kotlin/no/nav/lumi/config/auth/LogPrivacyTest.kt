@@ -2,20 +2,16 @@ package no.nav.lumi.config.auth
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
 class LogPrivacyTest : FunSpec({
-    test("pseudonymizeIdentifier returns none for blank values") {
-        pseudonymizeIdentifier(null) shouldBe "none"
-        pseudonymizeIdentifier("") shouldBe "none"
-        pseudonymizeIdentifier("   ") shouldBe "none"
-    }
-
-    test("pseudonymizeIdentifier is deterministic and does not expose raw identifier") {
-        val first = pseudonymizeIdentifier("Z123456")
-        val second = pseudonymizeIdentifier("Z123456")
-
-        first shouldBe second
-        first.startsWith("id:") shouldBe true
+    test("rate limit identities are stable only within one key lifetime") {
+        val identity = RateLimitIdentity()
+        val first = identity.digest("Z123456")
+        first shouldBe identity.digest("Z123456")
+        first shouldNotBe identity.digest("Z123457")
+        first shouldNotBe RateLimitIdentity().digest("Z123456")
+        first.length shouldBe 64
         first.contains("Z123456") shouldBe false
     }
 

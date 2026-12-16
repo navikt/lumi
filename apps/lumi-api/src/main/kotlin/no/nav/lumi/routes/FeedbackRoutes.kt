@@ -59,7 +59,7 @@ fun Route.feedbackRoutes(
     }
 
     // List feedback with pagination and filters
-    get<ApiV1Intern.Feedback> { params ->
+    searchableGet<ApiV1Intern.Feedback> { params, search ->
         // Team is already validated by TeamAuthorizationPlugin
         val team = call.authorizedTeam
         val paging = parsePaging(page = params.page, size = params.size)
@@ -77,7 +77,7 @@ fun Route.feedbackRoutes(
             textResponse = params.textResponse,
             lowRating = params.lowRating ?: false,
             tags = tags,
-            query = parseSearchQuery(params.query),
+            query = parseSearchQuery(search?.query ?: params.query),
             fromDate = params.fromDate,
             toDate = params.toDate,
             surveyId = params.surveyId,
@@ -87,7 +87,7 @@ fun Route.feedbackRoutes(
             segments = segments,
             choiceFilters = parseChoiceFilters(params.choice, params.choiceFieldId, params.choiceValue),
             ratingFilters = parseRatingFilters(params.rating, params.ratingFieldId, params.ratingValue),
-            phraseFilter = parsePhraseFilter(params.phrase),
+            phraseFilter = parsePhraseFilter(search?.phrase?.let(::listOf) ?: params.phrase),
         )
         
         val (content, total, page) = service.findPaginated(query)

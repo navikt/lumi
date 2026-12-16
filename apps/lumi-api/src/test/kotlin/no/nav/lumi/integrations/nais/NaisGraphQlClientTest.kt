@@ -273,7 +273,7 @@ class NaisGraphQlClientTest {
         val result = client.getTeamSlugsForUserResult("test@nav.no")
         
         assertTrue(result.isError())
-        assertTrue((result as NaisApiResult.Error).message.contains("User not authorized"))
+        assertEquals("NAIS GraphQL returned errors: 1", (result as NaisApiResult.Error).message)
     }
     
     @Test
@@ -283,13 +283,13 @@ class NaisGraphQlClientTest {
             apiKey = testApiKey,
             teamCache = teamCache,
             clock = fixedClock,
-            client = createMockClient("{}", HttpStatusCode.InternalServerError)
+            client = createMockClient("synthetic-token-in-body", HttpStatusCode.InternalServerError)
         )
         
         val result = client.getTeamSlugsForUserResult("test@nav.no")
         
         assertTrue(result.isError())
-        assertTrue((result as NaisApiResult.Error).message.contains("non-OK status"))
+        assertEquals("NAIS GraphQL returned non-OK status: 500", (result as NaisApiResult.Error).message)
     }
     
     @Test

@@ -106,7 +106,7 @@ val TeamAuthorizationPlugin = createRouteScopedPlugin("TeamAuthorization", ::Tea
                 is NaisApiResult.Success -> authorizedTeamsResult.value
                 is NaisApiResult.Error -> {
                     // NAIS lookup failed (e.g. outage/timeout/401). Treat as temporary service problem.
-                    val msg = "TeamAuthorization: NAIS team lookup failed (${authorizedTeamsResult.message}) for ${pseudonymizeIdentifier(principal.navIdent)}"
+                    val msg = "TeamAuthorization: NAIS team lookup failed"
                     if (authorizedTeamsResult.message.contains("cached", ignoreCase = true)) {
                         log.debug(msg)
                     } else {
@@ -122,7 +122,7 @@ val TeamAuthorizationPlugin = createRouteScopedPlugin("TeamAuthorization", ::Tea
         }
 
         if (authorizedTeams.isEmpty()) {
-            log.warn("TeamAuthorization: User {} has no authorized teams", pseudonymizeIdentifier(principal.navIdent))
+            log.warn("TeamAuthorization: User has no authorized teams")
             throw ApiErrorException.ForbiddenException(
                 errorMessage = NO_TEAM_ACCESS_MESSAGE,
                 details = NO_TEAM_ACCESS_DETAILS,
@@ -134,7 +134,7 @@ val TeamAuthorizationPlugin = createRouteScopedPlugin("TeamAuthorization", ::Tea
         val team = if (requestedTeam != null && requestedTeam in authorizedTeams) {
             requestedTeam
         } else if (requestedTeam != null && requestedTeam !in authorizedTeams) {
-            log.warn("TeamAuthorization: User {} requested unauthorized team", pseudonymizeIdentifier(principal.navIdent))
+            log.warn("TeamAuthorization: User requested unauthorized team")
             throw ApiErrorException.ForbiddenException(
                 // apps/lumi-dashboard/app/components/shared/FilterBar/AccessError.tsx compares with this
                 // exact text to offer "Gå til standardteamet". Change both together.
@@ -159,10 +159,7 @@ private suspend fun resolveAuthorizedTeams(
     val email = principal.email
 
     if (email.isNullOrBlank()) {
-        log.warn(
-            "TeamAuthorization: User {} is missing email claim; denying team access",
-            pseudonymizeIdentifier(principal.navIdent),
-        )
+        log.warn("TeamAuthorization: Missing email claim, denying team access")
         return NaisApiResult.Success(emptySet())
     }
 
@@ -171,8 +168,7 @@ private suspend fun resolveAuthorizedTeams(
         is NaisApiResult.Success -> {
             if (teamsByEmailResult.value.isNotEmpty()) {
                 log.debug(
-                    "Resolved teams from NAIS API (by email) for {} (count={})",
-                    pseudonymizeIdentifier(principal.navIdent),
+                    "Resolved teams from NAIS API (count={})",
                     teamsByEmailResult.value.size
                 )
             }

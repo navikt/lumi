@@ -1,7 +1,6 @@
 package no.nav.lumi.routes
 
 import io.ktor.http.*
-import io.ktor.server.resources.get
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import no.nav.lumi.config.auth.authorizedTeam
@@ -24,7 +23,7 @@ const val EXPORT_COUNT_HEADER = "X-Lumi-Export-Count"
  */
 fun Route.exportRoutes(exportService: ExportService = defaultExportService) {
     // Export feedback data
-    get<ApiV1Intern.Export> { params ->
+    searchableGet<ApiV1Intern.Export> { params, search ->
         val team = call.authorizedTeam
         val tags = parseTags(params.tag)
         val segments = parseSegments(params.segment)
@@ -46,7 +45,7 @@ fun Route.exportRoutes(exportService: ExportService = defaultExportService) {
             textResponse = params.textResponse,
             lowRating = params.lowRating ?: false,
             tags = tags,
-            query = parseSearchQuery(params.query),
+            query = parseSearchQuery(search?.query ?: params.query),
             fromDate = params.fromDate,
             toDate = params.toDate,
             surveyId = params.surveyId,
@@ -56,7 +55,7 @@ fun Route.exportRoutes(exportService: ExportService = defaultExportService) {
             segments = segments,
             choiceFilters = parseChoiceFilters(params.choice, params.choiceFieldId, params.choiceValue),
             ratingFilters = parseRatingFilters(params.rating, params.ratingFieldId, params.ratingValue),
-            phraseFilter = parsePhraseFilter(params.phrase),
+            phraseFilter = parsePhraseFilter(search?.phrase?.let(::listOf) ?: params.phrase),
         )
         
         val export = exportService.getFeedbackForExport(query)

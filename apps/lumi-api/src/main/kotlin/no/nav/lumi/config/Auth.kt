@@ -8,7 +8,6 @@ import io.ktor.server.response.*
 import no.nav.lumi.config.auth.BrukerPrincipal
 import no.nav.lumi.config.auth.CallerIdentity
 import no.nav.lumi.config.auth.parseCallerIdentity
-import no.nav.lumi.config.auth.pseudonymizeIdentifier
 import no.nav.lumi.config.auth.TexasClient
 import no.nav.lumi.config.auth.TexasUnavailableException
 import no.nav.lumi.config.exception.ApiErrorException
@@ -91,7 +90,7 @@ private suspend fun validateTokenWithTexas(texasClient: TexasClient, token: Stri
     }
 
     val groups = result.groups ?: emptyList()
-    logger.debug("Authenticated user {} with {} groups", pseudonymizeIdentifier(result.NAVident), groups.size)
+    logger.debug("Authenticated user with {} groups", groups.size)
 
     val email = result.preferredUsername
         ?: result.upn
