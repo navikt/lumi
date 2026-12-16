@@ -39,11 +39,15 @@ Dobbel maskering gjelder bare fritekstsvar. Kontekstfeltene som er markert i tab
 
 ## Hvem som svarte
 
-Lumi API lagrer ikke hvem som svarte. Tokenet fra appens backend brukes til å sjekke at kallet kommer fra en app med tilgang. Lumi API holder resultatet av tokenkontrollen i minnet og kan gjenbruke det i opptil fem minutter. Utløpte resultater fjernes når API-et slår dem opp eller legger et nytt resultat i minnet. Når tokenet sier hvem brukeren er, teller API-et innsendinger per bruker på en hash av brukerens ID.
+Lumi API lagrer ikke hvem som svarte. Tokenet fra appens backend brukes til å sjekke at kallet kommer fra en app med tilgang. Lumi API holder resultatet av tokenkontrollen i minnet og kan gjenbruke det i opptil fem minutter. Utløpte resultater fjernes når API-et slår dem opp eller legger et nytt resultat i minnet. Når tokenet sier hvem brukeren er, bruker API-et en nøkkelbasert hash (HMAC) av brukerens ID for å telle innsendinger per bruker. Hver instans lager en tilfeldig nøkkel ved oppstart. Nøkkelen og tellerne finnes bare i minnet.
 
 Når en intern app bruker on-behalf-of (OBO), kan tokenet inneholde Nav-ident, navn og e-postadresse for den ansatte som er logget inn. Disse opplysningene følger med i resultatet av tokenkontrollen og ligger i minnet like lenge. Lumi API bruker dem ikke ved innsending og lagrer dem ikke i databasen. Henter appen tokenet med client credentials, sier ikke tokenet hvem brukeren er. Se [OBO eller client credentials](/kom-i-gang/koble-til-backend#obo-eller-client-credentials).
 
 Hvert svar lagres med team, app, tidspunkt og konteksten widgeten sender, som enhetstype, skjermstørrelse og user agent. I små brukergrupper kan dette til sammen gjøre det mulig å kjenne igjen hvem som har svart.
+
+## Søk i dashboardet
+
+Unngå personopplysninger i søk. Søkeord og fraser vises i adressefeltet og kan bli liggende i nettleserhistorikken. Fjern søket før dere deler en lenke. Dashboardet sender søket i forespørselskroppen når det henter eller eksporterer svar. Det fjerner også søkeparametrene fra sporingen av sidevisninger.
 
 ## Lagringstid og sletting {#lagringstid}
 

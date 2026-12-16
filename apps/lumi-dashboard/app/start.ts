@@ -8,6 +8,7 @@ import { setResponseHeaders } from "@tanstack/react-start/server";
 
 import { logger } from "~/server/logger";
 import { getExpectedOrigin } from "~/server/requestOrigin";
+import { stripTraceQuery } from "~/server/requestTrace";
 import {
   applyBaselineSecurityHeaders,
   buildCspHeaderValue,
@@ -16,7 +17,8 @@ import { reportServerFnFailure } from "~/server/serverFnFailures";
 import { apiErrorSerializationAdapter } from "~/utils/apiErrorSerialization";
 
 const securityHeadersMiddleware = createMiddleware().server(
-  async ({ next, context, handlerType }) => {
+  async ({ next, context, handlerType, request }) => {
+    stripTraceQuery(request);
     const { randomBytes } = await import("node:crypto");
     const nonce = randomBytes(16).toString("base64");
     const isDev = process.env.NODE_ENV !== "production";

@@ -4,15 +4,9 @@ import {
   usesInMemoryFeedbackFilters,
 } from "~/mock/analysisBudget";
 import { getMockFeedback, mockFeedbackItems } from "~/mock/mockData";
-import { lumiApiFetch } from "~/server/lumiApiFetch";
 import { authMiddleware } from "~/server/middleware/auth";
-import {
-  type AuthContext,
-  buildUrl,
-  getHeaders,
-  isMockMode,
-  mockDelay,
-} from "~/server/utils";
+import { searchRequest } from "~/server/searchRequest";
+import { type AuthContext, isMockMode, mockDelay } from "~/server/utils";
 import type { FeedbackPage } from "~/types/api";
 import { type FeedbackParams, FeedbackParamsSchema } from "~/types/schemas";
 import { handleApiResponse } from "../fetchUtils";
@@ -76,12 +70,10 @@ function transformToBackendParams(data: FeedbackActionParams) {
 
 export { transformToBackendParams };
 
-export const fetchFeedbackServerFn = createServerFn({ method: "GET" })
+export const fetchFeedbackServerFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(FeedbackParamsSchema)
   .handler(async ({ data, context }): Promise<FeedbackPage> => {
-    const { backendUrl, oboToken } = context as AuthContext;
-
     if (isMockMode()) {
       await mockDelay();
       assertMockTeamAccess(data.team);
@@ -96,10 +88,11 @@ export const fetchFeedbackServerFn = createServerFn({ method: "GET" })
     }
 
     const backendParams = transformToBackendParams(data);
-    const url = buildUrl(backendUrl, "/api/v1/intern/feedback", backendParams);
-    const response = await lumiApiFetch(url, {
-      headers: getHeaders(oboToken),
-    });
+    const response = await searchRequest(
+      context as AuthContext,
+      "/api/v1/intern/feedback",
+      backendParams,
+    );
 
     await handleApiResponse(response);
 

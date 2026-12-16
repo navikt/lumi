@@ -36,7 +36,7 @@ test.describe("Dashboard response period", () => {
         if (fn.startsWith("fetchStatsServerFn"))
           stats.push(decodeURIComponent(request.url()));
         if (fn.startsWith("fetchFeedbackServerFn"))
-          feedback.push(decodeURIComponent(request.url()));
+          feedback.push(request.postData() ?? "");
       });
       await page.goto(
         `${path}?surveyId=${HISTORICAL_SURVEY_ID}&compare=none#svar`,

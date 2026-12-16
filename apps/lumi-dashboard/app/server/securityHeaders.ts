@@ -54,7 +54,8 @@ export function buildCspHeaderValue(options?: {
 
 export function applyBaselineSecurityHeaders(headers: Headers): void {
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // A same-origin request must not copy search terms into the Referer header.
+  headers.set("Referrer-Policy", "strict-origin");
   headers.set("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
   headers.set("X-Frame-Options", "DENY");
 }

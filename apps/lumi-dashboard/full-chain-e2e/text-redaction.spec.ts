@@ -37,8 +37,27 @@ test("selected text is permanently masked through the real dashboard, API and da
   const url = `${dashboardUrl}/feedback?team=local-dev&surveyId=local-demo-rating-stars&query=${marker}`;
   const other = await context.newPage();
   for (const tab of [page, other]) {
+    const searchRequests: {
+      method: string;
+      body: boolean;
+      exposed: boolean;
+    }[] = [];
+    tab.on("request", (req) => {
+      if (!new URL(req.url()).pathname.startsWith("/_serverFn/")) return;
+      searchRequests.push({
+        method: req.method(),
+        body: req.postData()?.includes(marker) ?? false,
+        exposed:
+          req.url().includes(marker) ||
+          !!req.headers().referer?.includes(marker),
+      });
+    });
     await tab.goto(url);
     await tab.getByRole("button", { name: "Utvid rad" }).click();
+    expect(searchRequests.some((r) => r.body && r.method === "POST")).toBe(
+      true,
+    );
+    expect(searchRequests.some((r) => r.exposed)).toBe(false);
     await tab
       .getByRole("button", { name: "Masker tekst", exact: true })
       .click();
