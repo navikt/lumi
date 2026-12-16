@@ -20,5 +20,5 @@ jobs:
     permissions:
       contents: write # Dependency submission API
     with:
-      java-version: "21"
+      java-version: "25"
       build-root-directory: "apps/lumi-api"

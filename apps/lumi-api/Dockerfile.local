@@ -8,7 +8,7 @@
 # discarded, so a Docker Hub base here is fine (NAV's docker guide does the same).
 # Copy dependency descriptors first so `docker compose build` can reuse the Gradle
 # cache layer when only source changes.
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew gradlew.bat settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle ./gradle
@@ -16,9 +16,10 @@ RUN ./gradlew --no-daemon dependencies --configuration runtimeClasspath -q
 COPY . .
 RUN ./gradlew --no-daemon clean shadowJar
 
-# Runtime stage uses Chainguard's public non-root JRE so the one-command local
+# Runtime stage uses a public versioned JRE so the one-command local
 # demo does not depend on access to NAV's private pull-through registry.
-FROM cgr.dev/chainguard/jre:latest
+FROM eclipse-temurin:25-jre
+USER 65532:65532
 WORKDIR /app
 COPY --from=build /src/build/libs/app.jar app.jar
 ENV TZ="Europe/Oslo"

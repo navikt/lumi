@@ -7,7 +7,7 @@ Backend for Lumi survey analytics, bygget med Ktor.
 ## Kjør lokalt
 
 ```bash
-# Forutsetninger: JDK 21, Docker
+# Forutsetninger: JDK 25, Docker
 
 docker run -d --name lumi-db \
   -e POSTGRES_USER=lumi -e POSTGRES_PASSWORD=lumi -e POSTGRES_DB=lumi \

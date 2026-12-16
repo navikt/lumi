@@ -1,5 +1,5 @@
 [tools]
-java = "temurin-21.0.12+101.0.LTS"
+java = "25"
 lefthook = "2.1.10"
 node = "26.15.0"
 pnpm = "11.3.0"
