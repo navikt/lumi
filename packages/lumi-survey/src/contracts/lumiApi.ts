@@ -32,18 +32,10 @@ export function isApiError(value: unknown): value is ApiError {
 }
 
 export type FieldType =
-  | "RATING"
-  | "TEXT"
-  | "SINGLE_CHOICE"
-  | "MULTI_CHOICE"
-  | "DATE";
+  "RATING" | "TEXT" | "SINGLE_CHOICE" | "MULTI_CHOICE" | "DATE";
 
 export type SurveyType =
-  | "rating"
-  | "topTasks"
-  | "discovery"
-  | "taskPriority"
-  | "custom";
+  "rating" | "topTasks" | "discovery" | "taskPriority" | "custom";
 
 export type JsonPrimitive = string | number | boolean | null;
 

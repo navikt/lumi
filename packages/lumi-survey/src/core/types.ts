@@ -1,8 +1,5 @@
 export type LumiSurveyQuestionType =
-  | "rating"
-  | "text"
-  | "singleChoice"
-  | "multiChoice";
+  "rating" | "text" | "singleChoice" | "multiChoice";
 
 // ============================================
 // Branching Logic Types (Skip Logic)
@@ -50,8 +47,7 @@ export type LogicLeafCondition =
  * Only `visibleIf` supports groups; `logic` is leaf-only.
  */
 export type LogicConditionGroup =
-  | { any: LogicLeafCondition[] }
-  | { all: LogicLeafCondition[] };
+  { any: LogicLeafCondition[] } | { all: LogicLeafCondition[] };
 
 /**
  * Leaf-only condition language. Kept as the historical public name so existing
@@ -282,11 +278,7 @@ export type LumiSurveyAnswerValue = string | number | string[];
  * - "custom": Any other question combination
  */
 export type SurveyType =
-  | "rating"
-  | "topTasks"
-  | "discovery"
-  | "taskPriority"
-  | "custom";
+  "rating" | "topTasks" | "discovery" | "taskPriority" | "custom";
 
 /** Structured answer for transport/analytics */
 export interface TransportAnswer {
@@ -548,8 +540,7 @@ export interface LumiSurveyTransportError {
 }
 
 export type LumiSurveyError =
-  | LumiSurveyValidationError
-  | LumiSurveyTransportError;
+  LumiSurveyValidationError | LumiSurveyTransportError;
 
 export interface LumiSurveySubmitSuccess {
   ok: true;
@@ -562,5 +553,4 @@ export interface LumiSurveySubmitFailure {
 }
 
 export type LumiSurveySubmitResult =
-  | LumiSurveySubmitSuccess
-  | LumiSurveySubmitFailure;
+  LumiSurveySubmitSuccess | LumiSurveySubmitFailure;

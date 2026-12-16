@@ -114,11 +114,7 @@ export type BigQueryExportStatus = z.infer<typeof BigQueryExportStatusSchema>;
 export type BigQueryExportStop = z.infer<typeof BigQueryExportStopSchema>;
 
 export type BigQueryExportFailureReason =
-  | "unavailable"
-  | "not-configured"
-  | "invalid-input"
-  | "limit"
-  | "problems";
+  "unavailable" | "not-configured" | "invalid-input" | "limit" | "problems";
 
 export type BigQueryExportResult<T> =
   | { ok: true; value: T }
