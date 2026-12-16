@@ -206,7 +206,7 @@ internal fun createDataSource(config: ServerEnv.DatabaseEnv, pool: PoolSettings)
         password = config.password
         maximumPoolSize = pool.maximumPoolSize
         minimumIdle = pool.minimumIdle
-        idleTimeout = 30000
+        if (pool.minimumIdle < pool.maximumPoolSize) idleTimeout = 30_000
         connectionTimeout = pool.connectionTimeoutMillis
         maxLifetime = 1800000
         isAutoCommit = false
