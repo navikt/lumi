@@ -34,7 +34,7 @@ on:
   steps:
     - name: Velg Dependabot-PR
       id: select
-      uses: navikt/dependenator/actions/automerge/selector@cf30511c1e7d1c5cb83e71268b8cf602dad26540
+      uses: navikt/dependenator/actions/automerge/selector@9db86d09e0ab904b575aafbaf1954cf00aeb0a35
       with:
         pr-number: ${{ github.event.inputs.pr-number }}
         instruction: ${{ github.event.inputs.instruction }}
@@ -74,7 +74,7 @@ network:
     - java
 
 imports:
-  - uses: navikt/dependenator/.github/workflows/shared/dependenator.md@cf30511c1e7d1c5cb83e71268b8cf602dad26540
+  - uses: navikt/dependenator/.github/workflows/shared/dependenator.md@9db86d09e0ab904b575aafbaf1954cf00aeb0a35
     with:
       ci-start: automatic
       allow-nais: disabled
