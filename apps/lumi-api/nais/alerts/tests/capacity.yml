@@ -1,0 +1,65 @@
+# Run against the spec extracted from prod.yaml. See submission-health.md.
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: Repeated pressure, rate limiting and Texas failures
+    interval: 1m
+    input_series:
+      - series: 'ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/azure/v1/feedback",status="429"}'
+        values: '0+1x16 16+0x18'
+      - series: 'ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/tokenx/v1/feedback",status="201"}'
+        values: '0+2x16 32+0x18'
+      - series: 'ktor_http_server_requests_seconds_sum{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/tokenx/v1/feedback",status="201"}'
+        values: '0+5x16 80+0x18'
+      - series: 'texas_introspection_errors_total{namespace="team-esyfo",app="lumi-api"}'
+        values: '0+1x16 16+0x18'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertstate="firing",alertname=~"LumiSubmissionPressure|LumiSubmissionRateLimited|LumiTexasIntrospectionFailures",severity="warning",namespace="team-esyfo"})'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertstate="firing",alertname=~"LumiSubmissionPressure|LumiSubmissionRateLimited|LumiTexasIntrospectionFailures",severity="warning",namespace="team-esyfo"})'
+        eval_time: 15m
+        exp_samples:
+          - labels: '{}'
+            value: 3
+      - expr: 'ALERTS{alertname=~"LumiSubmissionPressure|LumiSubmissionRateLimited|LumiTexasIntrospectionFailures"}'
+        eval_time: 33m
+        exp_samples: []
+  - name: One queued replica triggers a single warning after two minutes
+    interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{namespace="team-esyfo",app="lumi-api",pool="lumi-api-submission-pool",pod="one"}'
+        values: '0 1 1 1 0'
+      - series: 'hikaricp_connections_pending{namespace="team-esyfo",app="lumi-api",pool="lumi-api-submission-pool",pod="two"}'
+        values: '0 0 0 1 0'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="LumiSubmissionPressure",alertstate="firing"}'
+        eval_time: 2m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertname="LumiSubmissionPressure",alertstate="firing",severity="warning",namespace="team-esyfo"})'
+        eval_time: 3m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname="LumiSubmissionPressure"}'
+        eval_time: 4m
+        exp_samples: []
+  - name: A slow request, a burst of 429s, one Texas failure and unrelated traffic stay quiet
+    interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{namespace="team-esyfo",app="lumi-api",pool="lumi-api-pool"}'
+        values: '1+0x20'
+      - series: 'ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/azure/v1/feedback",status="201"}'
+        values: '0 1+0x19'
+      - series: 'ktor_http_server_requests_seconds_sum{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/azure/v1/feedback",status="201"}'
+        values: '0 8+0x19'
+      - series: 'ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route="/api/tokenx/v1/feedback",status="429"}'
+        values: '0+0x15 10+0x4'
+      - series: 'ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="GET",route="/api/v1/intern/export",status="429"}'
+        values: '0+10x20'
+      - series: 'texas_introspection_errors_total{namespace="team-esyfo",app="lumi-api"}'
+        values: '0 1+0x19'
+    promql_expr_test:
+      - expr: 'max_over_time(ALERTS{alertstate="firing",alertname=~"LumiSubmissionPressure|LumiSubmissionRateLimited|LumiTexasIntrospectionFailures"}[20m])'
+        eval_time: 20m
+        exp_samples: []
