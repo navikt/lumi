@@ -360,6 +360,10 @@ class ApiV1Intern {
                 @Serializable
                 class Draft(val parent: Id)
 
+                @Resource("survey-id-check")
+                @Serializable
+                class SurveyIdCheck(val parent: Id)
+
                 @Resource("revisions")
                 @Serializable
                 class ProjectRevisions(val parent: Id)

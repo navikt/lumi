@@ -25,6 +25,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import no.nav.lumi.TestDatabase
 import no.nav.lumi.createTestClient
+import no.nav.lumi.domain.FieldDefinition
+import no.nav.lumi.domain.FieldType
+import no.nav.lumi.domain.RatingVariant
+import no.nav.lumi.domain.SurveyDefinition
+import no.nav.lumi.domain.SurveyType
+import no.nav.lumi.domain.computeHash
+import no.nav.lumi.repository.SurveyDefinitionRepository
 import no.nav.lumi.testModule
 
 class SurveyAuthoringRoutesTest : FunSpec({
@@ -37,6 +44,46 @@ class SurveyAuthoringRoutesTest : FunSpec({
 
             client.get("/api/v1/intern/authoring/projects?team=team-test").status shouldBe
                 HttpStatusCode.Unauthorized
+        }
+    }
+
+    test("sharing compares the saved draft to the team's registered definition even before the first revision") {
+        testApplication {
+            application { testModule() }
+            val client = createTestClient()
+            val projects = "/api/v1/intern/authoring/projects"
+            val created = client.post("$projects?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+                contentType(ContentType.Application.Json)
+                setBody(createBody())
+            }
+            val id = Json.parseToJsonElement(created.bodyAsText()).jsonObject.getValue("id").jsonPrimitive.content
+            val path = "$projects/$id/survey-id-check?team=team-test"
+            client.get(path).status shouldBe HttpStatusCode.Unauthorized
+            suspend fun checkId() = client.get(path) {
+                header(HttpHeaders.Authorization, "Bearer test-token")
+            }.let { response ->
+                response.status shouldBe HttpStatusCode.OK
+                Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            }
+
+            val definitions = SurveyDefinitionRepository()
+            val stored = SurveyDefinition(
+                "verksted-test", SurveyType.RATING,
+                listOf(FieldDefinition("rating", FieldType.RATING, RatingVariant.THUMBS, 2, null)),
+            )
+            definitions.insertApiDefinitionIfUnderLimit("another-team", stored, stored.computeHash(), 10)
+            checkId().getValue("registered").jsonPrimitive.content shouldBe "false"
+            definitions.findByTeamAndSurveyId("team-test", stored.surveyId) shouldBe null
+
+            definitions.insertApiDefinitionIfUnderLimit("team-test", stored, stored.computeHash(), 10)
+            val check = checkId()
+            check.getValue("registered").jsonPrimitive.content shouldBe "true"
+            check.getValue("draftVersion").jsonPrimitive.content shouldBe "1"
+            val change = check.getValue("changes").jsonArray.single().jsonObject
+            change.getValue("reason").jsonPrimitive.content shouldBe "RATING"
+            change.getValue("fieldId").jsonPrimitive.content shouldBe "rating"
+            definitions.findByTeamAndSurveyId("team-test", stored.surveyId)?.definition shouldBe stored
         }
     }
 

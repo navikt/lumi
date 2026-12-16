@@ -16,8 +16,10 @@ import { SurveyTypeTag } from "~/components/shared/SurveyTypeMark";
 import type {
   SurveyAuthoringRevision,
   SurveyAuthoringRevisionSummary,
+  SurveyIdCheck,
 } from "~/types/surveyAuthoring";
 import { LUMI_API_WRITE_TIMEOUT_MESSAGE } from "~/utils/apiErrorMessages";
+import { locateQuestion } from "~/utils/surveyDocument";
 import { analyticalStructure } from "~/utils/surveyRevision";
 import { surveyTypeName } from "~/utils/surveyType";
 import styles from "./verksted.module.css";
@@ -42,6 +44,7 @@ export interface ShareDialogProps {
   document: SurveyDocumentV1;
   surveyId: string;
   team: string;
+  idCheck: SurveyIdCheck | "loading" | "unavailable" | "stale";
   comparisonStatus: "ready" | "loading" | "unavailable";
   previousRevision: SurveyAuthoringRevision | undefined;
   freezing: boolean;
@@ -77,6 +80,7 @@ export function ShareDialog({
   validationMessage,
   validationLocation,
   nextRevisionNumber,
+  idCheck,
   comparisonStatus,
   previousRevision,
   document,
@@ -91,6 +95,8 @@ export function ShareDialog({
   saveErrorMessage,
   onRetrySave,
 }: ShareDialogProps) {
+  const conflict = typeof idCheck === "object" && idCheck.changes.length > 0;
+  const checking = idCheck === "loading" || comparisonStatus === "loading";
   return (
     <Modal
       open={open}
@@ -153,7 +159,14 @@ export function ShareDialog({
                 Lagrer utkastet … Du kan dele når alt er lagret.
               </BodyShort>
             </HStack>
-          ) : (
+          ) : idCheck === "loading" ? (
+            <Loader size="small" title="Sjekker survey-ID" />
+          ) : idCheck === "stale" ? (
+            <Alert variant="warning">
+              Utkastet er endret siden du åpnet det. Last siden på nytt før du
+              deler.
+            </Alert>
+          ) : conflict ? null : (
             <div className={styles.shareReady}>
               <CheckmarkCircleIcon aria-hidden />
               <div>
@@ -173,16 +186,20 @@ export function ShareDialog({
             </div>
           )}
 
-          {open && status === "ready" && (
-            <SurveyIdGuidance
-              document={document}
-              surveyId={surveyId}
-              revisions={revisions}
-              comparisonStatus={comparisonStatus}
-              previousRevision={previousRevision}
-              onOpenSettings={onOpenSettings}
-            />
-          )}
+          {open &&
+            status === "ready" &&
+            idCheck !== "loading" &&
+            idCheck !== "stale" && (
+              <SurveyIdGuidance
+                idCheck={idCheck}
+                document={document}
+                surveyId={surveyId}
+                revisions={revisions}
+                comparisonStatus={comparisonStatus}
+                previousRevision={previousRevision}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
           <BodyShort size="small" textColor="subtle">
             Teamet får en fast lenke til denne versjonen. Brukerne ser
             endringene når utvikleren tar versjonen i bruk i appen.
@@ -232,7 +249,9 @@ export function ShareDialog({
       <Modal.Footer>
         <Button
           type="button"
-          disabled={status !== "ready" || comparisonStatus === "loading"}
+          disabled={
+            status !== "ready" || checking || idCheck === "stale" || conflict
+          }
           loading={freezing}
           onClick={onFreeze}
         >
@@ -248,7 +267,20 @@ export function ShareDialog({
   );
 }
 
+const changeText: Record<SurveyIdCheck["changes"][number]["reason"], string> = {
+  SURVEY_TYPE: "Surveytypen er endret.",
+  ADDED: "Spørsmålet er lagt til.",
+  REMOVED: "Ett eller flere spørsmål er fjernet.",
+  FIELD_TYPE: "Spørsmålstypen er endret.",
+  RATING: "Vurderingsskalaen er endret.",
+  OPTIONS: "Et svaralternativ er lagt til, fjernet eller har fått en ny verdi.",
+  OPTION_ORDER: "Svaralternativene har byttet plass.",
+  MAX_SELECTIONS: "Grensen for hvor mange svar brukeren kan velge, er endret.",
+  RETIRED: "Den gamle definisjonen er slettet. Utkastet har en annen struktur.",
+};
+
 function SurveyIdGuidance({
+  idCheck,
   document,
   surveyId,
   revisions,
@@ -261,6 +293,7 @@ function SurveyIdGuidance({
   | "surveyId"
   | "revisions"
   | "previousRevision"
+  | "idCheck"
   | "comparisonStatus"
   | "onOpenSettings"
 >) {
@@ -285,7 +318,43 @@ function SurveyIdGuidance({
         </BodyShort>
       )}
       <div role="status">
-        {changed ? (
+        {idCheck === "unavailable" && (
+          <Alert variant="warning" size="small">
+            Kunne ikke sjekke survey-ID-en mot registrerte svar. Sjekk ID-en med
+            utvikleren før dere tar versjonen i bruk.
+          </Alert>
+        )}
+        {typeof idCheck === "object" && idCheck.registered ? (
+          idCheck.changes.length > 0 ? (
+            <Alert variant="warning" size="small">
+              <BodyShort weight="semibold" size="small">
+                Velg en ny survey-ID før du deler
+              </BodyShort>
+              Lumi vil avvise svar med denne ID-en. Utkastet skiller seg fra det
+              teamet har registrert i dette miljøet.
+              <ul>
+                {idCheck.changes.map(({ reason, fieldId }) => {
+                  const location = fieldId
+                    ? locateQuestion(document, fieldId)
+                    : null;
+                  return (
+                    <li key={JSON.stringify([reason, fieldId])}>
+                      {location &&
+                        `Side ${location.pageNumber}, spørsmål ${location.questionNumber}. `}
+                      {changeText[reason]}
+                    </li>
+                  );
+                })}
+              </ul>
+              Tidligere svar blir liggende på den gamle ID-en.
+            </Alert>
+          ) : (
+            <BodyShort size="small">
+              Strukturen stemmer med det teamet har registrert i dette miljøet.
+              Bruk en ny ID hvis spørsmålene har fått en annen betydning.
+            </BodyShort>
+          )
+        ) : changed ? (
           <Alert variant="warning" size="small">
             {previousType !== type
               ? `Surveytypen er endret fra ${previousType} i versjon ${before.revisionNumber} til ${type}.`

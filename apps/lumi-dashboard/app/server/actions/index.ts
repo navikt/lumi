@@ -58,6 +58,7 @@ export {
   fetchSurveyAuthoringProjectsServerFn,
   fetchSurveyAuthoringRevisionServerFn,
   fetchSurveyAuthoringRevisionsServerFn,
+  fetchSurveyIdCheckServerFn,
   saveSurveyAuthoringDraftServerFn,
 } from "./surveyAuthoring";
 // Tags

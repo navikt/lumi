@@ -26,6 +26,8 @@ import {
   SurveyAuthoringRevisionAnswerSchema,
   SurveyAuthoringRevisionIdSchema,
   SurveyAuthoringTeamSchema,
+  type SurveyIdCheck,
+  SurveyIdCheckSchema,
   withPresentation,
 } from "~/types/surveyAuthoring";
 import { handleApiResponse, readWriteAnswer } from "../fetchUtils";
@@ -205,6 +207,34 @@ export const saveSurveyAuthoringDraftServerFn = createServerFn({
     return withPresentation(
       await readWriteAnswer(response, SurveyAuthoringProjectAnswerSchema),
     );
+  });
+
+export const fetchSurveyIdCheckServerFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(SurveyAuthoringProjectIdSchema)
+  .handler(async ({ data, context }): Promise<SurveyIdCheck> => {
+    if (isMockMode()) {
+      const { getMockSurveyProject } = await import("~/mock/surveyAuthoring");
+      const project = getMockSurveyProject(data.team, data.projectId);
+      if (!project) throw new Error("Survey project not found");
+      return {
+        draftVersion: project.draftVersion,
+        registered: false,
+        changes: [],
+      };
+    }
+
+    const { backendUrl, oboToken } = context as AuthContext;
+    const response = await lumiApiFetch(
+      buildUrl(
+        backendUrl,
+        `/api/v1/intern/authoring/projects/${encodeURIComponent(data.projectId)}/survey-id-check`,
+        { team: data.team },
+      ),
+      { headers: getHeaders(oboToken) },
+    );
+    await handleApiResponse(response);
+    return SurveyIdCheckSchema.parse(await response.json());
   });
 
 export const fetchSurveyAuthoringRevisionsServerFn = createServerFn({

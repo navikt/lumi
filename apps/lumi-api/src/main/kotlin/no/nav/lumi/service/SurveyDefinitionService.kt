@@ -1,9 +1,12 @@
 package no.nav.lumi.service
 
 import no.nav.lumi.config.exception.ApiErrorException
+import no.nav.lumi.domain.DefinitionChange
 import no.nav.lumi.domain.DefinitionDiff
 import no.nav.lumi.domain.FeedbackSubmissionV1
 import no.nav.lumi.domain.SurveyDefinition
+import no.nav.lumi.domain.SurveyIdChange
+import no.nav.lumi.domain.SurveyIdCheck
 import no.nav.lumi.domain.computeHash
 import no.nav.lumi.domain.diff
 import no.nav.lumi.domain.mergeWith
@@ -185,6 +188,50 @@ class SurveyDefinitionService(
         )
     }
 
+    /** Check the saved draft without registering, updating or reviving a definition. */
+    suspend fun checkSurveyId(team: String, draftVersion: Long, incoming: SurveyDefinition): SurveyIdCheck {
+        val stored = repository.findByTeamAndSurveyId(team, incoming.surveyId)
+            ?: return SurveyIdCheck(draftVersion, registered = false, changes = emptyList())
+        if (stored.definition == null) {
+            check(stored.retiredAt != null) { "Missing active survey definition" }
+            val changes = if (stored.definitionHash == incoming.computeHash()) {
+                emptyList()
+            } else {
+                listOf(SurveyIdChange(DefinitionChange.RETIRED))
+            }
+            return SurveyIdCheck(draftVersion, registered = true, changes = changes)
+        }
+
+        val conflict = stored.compareV2(incoming).conflict
+        // Only return identifiers that already appear in the draft, never stored option values.
+        val changes = buildList {
+            if (conflict == null) return@buildList
+            if (stored.source != SurveyDefinitionSource.AUTO) {
+                conflict.addedFields.forEach { add(SurveyIdChange(DefinitionChange.ADDED, it)) }
+            }
+            if (conflict.removedFields.isNotEmpty()) add(SurveyIdChange(DefinitionChange.REMOVED))
+            for (field in conflict.changedFields) {
+                for (reason in field.reasons) {
+                    val id = field.fieldId.takeUnless { reason == DefinitionChange.SURVEY_TYPE }
+                    add(SurveyIdChange(reason, id))
+                }
+            }
+        }
+        return SurveyIdCheck(draftVersion, registered = true, changes = changes)
+    }
+
+    private data class V2Comparison(val definition: SurveyDefinition, val conflict: DefinitionDiff?)
+
+    /** A partial v1 definition may gain fields when the first complete v2 definition arrives. */
+    private fun StoredSurveyDefinition.compareV2(incoming: SurveyDefinition): V2Comparison {
+        val current = requireNotNull(definition)
+        val baseline = if (mayFillMissingMaxSelections()) current.withMissingMaxSelectionsFrom(incoming) else current
+        val changes = diff(baseline, incoming)
+        val conflict = changes.changedFields.isNotEmpty() || changes.removedFields.isNotEmpty() ||
+            (source != SurveyDefinitionSource.AUTO && changes.addedFields.isNotEmpty())
+        return V2Comparison(baseline, changes.takeIf { conflict })
+    }
+
     private suspend fun handleExistingDefinition(
         team: String,
         stored: StoredSurveyDefinition,
@@ -234,18 +281,11 @@ class SurveyDefinitionService(
         }
 
         if (!allowDefinitionExpansion) {
-            val enrichedStoredDefinition =
-                if (stored.mayFillMissingMaxSelections()) {
-                    storedDefinition.withMissingMaxSelectionsFrom(incomingDefinition)
-                } else {
-                    storedDefinition
-                }
-            val definitionDiff = diff(enrichedStoredDefinition, incomingDefinition)
-            if (stored.source == SurveyDefinitionSource.AUTO && incomingSource == SurveyDefinitionSource.API) {
-                if (definitionDiff.changedFields.isNotEmpty() || definitionDiff.removedFields.isNotEmpty()) {
-                    throwDefinitionConflict(team, stored.surveyId, definitionDiff, redactIdentifiers = true)
-                }
-
+            val (enrichedStoredDefinition, conflict) = stored.compareV2(incomingDefinition)
+            if (conflict != null) {
+                throwDefinitionConflict(team, stored.surveyId, conflict, redactIdentifiers = true)
+            }
+            if (stored.source == SurveyDefinitionSource.AUTO) {
                 val incomingHash = incomingDefinition.computeHash()
                 val updated = updateDefinition(team, stored.surveyId, stored.definitionHash, incomingDefinition, incomingHash)
                 return if (updated) {
@@ -255,10 +295,6 @@ class SurveyDefinitionService(
                 } else {
                     ExistingDefinitionResult.Retry
                 }
-            }
-
-            if (definitionDiff.hasChanges()) {
-                throwDefinitionConflict(team, stored.surveyId, definitionDiff, redactIdentifiers = true)
             }
 
             if (enrichedStoredDefinition !== storedDefinition) {
