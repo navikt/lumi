@@ -103,16 +103,19 @@ Nav er behandlingsansvarlig. På vegne av Nav har dere ansvaret for kopien i tea
 
 Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er filtrert på app og survey. Lumis tabeller har svar fra alle teamets apper og surveyer, så de bør ikke deles direkte.
 
-1. Lag et view i datasettet for det dere vil dele. Dette viewet har bare svarene fra appen `bro-frontend`:
+1. Lag et view i datasettet. Velg bare kolonnene det andre teamet trenger. I dette eksempelet skal teamet se fordelingen av vurderinger per uke for ett spørsmål i én survey.
 
    ```sql
-   CREATE OR REPLACE VIEW `PROSJEKT.lumi.svar_bro_frontend` AS
-   SELECT *
+   CREATE VIEW `PROSJEKT.lumi.vurderinger_bro_kartlegging` AS
+   SELECT innsendt_dato, app, survey_id, sporsmal_id, rating_verdi, oppdatert_tidspunkt
    FROM `PROSJEKT.lumi.svar`
    WHERE app = 'bro-frontend'
+     AND survey_id = 'bro-kartleggingssporsmal'
+     AND sporsmal_id = 'opplevelse'
+     AND sporsmal_type = 'RATING'
    ```
 
-   Legg til `AND survey_id = 'SURVEY'` for å dele bare én survey. Skal `innsendinger` også deles, lager dere et view av den på samme måte.
+   Bytt ut navnene og ID-ene med deres egne. Sjekk hva viewet viser før dere gir tilgang. Hvis dere bare filtrerer på app, deler dere svar fra alle surveyene i appen, også dem dere lager senere.
 2. Gå til [Datamarkedsplassen](https://data.ansatt.nav.no/dataproduct/new) og legg til et nytt dataprodukt. Velg teamets gruppe og skriv hva dataene kan brukes til. Skriv også dette i beskrivelsen: «Lumi vet ikke hvem som svarte, så svarene er ikke filtrert for kode 6 og 7.»
 3. Legg til viewene som datasett i dataproduktet, og velg at de inneholder personopplysninger. Datamarkedsplassen autoriserer automatisk et view som bygger på tabeller i samme datasett.
 4. Gi tilgang til dem som skal bruke dataene, eller la dem søke om tilgang. Tilgang kan gis til en bruker, en gruppe eller en service account. De som søker, må ha en behandling i Behandlingskatalogen.
@@ -215,7 +218,11 @@ GROUP BY innsendt_dato, app, survey_id
 ORDER BY innsendt_dato
 ```
 
-Les [Dette påvirker tallene](#tolkning) før dere sammenligner med dashboardet eller med eldre spørringer.
+### Sammenlign med en eldre spørring
+
+Sjekk først [når tabellene ble oppdatert](#ferskhet). Sammenlign én uke om gangen med samme app, survey og datointervall. Bruk `innsendt_dato` for å få samme ukegrense i norsk tid. Eksporten tar bare med de siste tolv månedene, så den eldste uka kan være ufullstendig.
+
+Sjekk hvordan den gamle spørringen finner spørsmålet. Hvis den leser det første svaret og brukeren hopper over det første spørsmålet, kan svaret på neste spørsmål bli telt på feil sted. Bruk `sporsmal_id` og sammenlign antallet som svarte på hvert spørsmål før dere sammenligner andeler. Se også [Dette påvirker tallene](#tolkning).
 
 ## Lag en datafortelling {#datafortelling}
 
