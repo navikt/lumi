@@ -10,12 +10,16 @@ spec:
   replicas:
     min: 1
     max: 2
+  # Allow slow JVM starts on busy nodes without delaying healthy replicas.
+  startup:
+    path: /internal/isAlive
+    periodSeconds: 5
+    failureThreshold: 24
+    timeout: 2
   liveness:
     path: /internal/isAlive
-    initialDelay: 30
   readiness:
     path: /internal/isReady
-    initialDelay: 30
   prometheus:
     enabled: true
     path: /internal/prometheus

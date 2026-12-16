@@ -128,6 +128,17 @@ spec:
           labels:
             severity: critical
             namespace: team-esyfo
+        - alert: LumiApiSingleAvailableReplica
+          expr: kube_deployment_status_replicas_available{namespace="team-esyfo",deployment="lumi-api"} == 1
+          for: 10m
+          annotations:
+            summary: "Bare én replika av lumi-api tar imot trafikk"
+            consequence: "Innsendinger virker fortsatt, men neste utfall kan stoppe dem."
+            action: "Sjekk oppstart, omstarter og hendelser på noden før neste utrulling."
+            runbook_url: "https://github.com/navikt/lumi/blob/main/apps/lumi-api/docs/runbooks/submission-health.md#bare-en-tilgjengelig-replika"
+          labels:
+            severity: warning
+            namespace: team-esyfo
     - name: lumi-api-capacity
       rules:
         # A queue and slow requests have the same first response. Keep a single

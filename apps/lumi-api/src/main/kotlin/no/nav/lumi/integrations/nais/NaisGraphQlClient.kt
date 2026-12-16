@@ -19,6 +19,8 @@ import io.micrometer.core.instrument.Timer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import no.nav.lumi.config.appMicrometerRegistry
 import no.nav.lumi.integrations.valkey.TeamCache
 import no.nav.lumi.integrations.valkey.ValkeyTeamCache
@@ -119,6 +121,10 @@ class NaisGraphQlClient private constructor(
         .tag("operation", "team_lookup")
         .register(appMicrometerRegistry)
     
+    private val userNotFoundCounter = Counter.builder("nais_api_user_not_found_total")
+        .description("User lookups where Nais has no matching account, excluding cache hits")
+        .register(appMicrometerRegistry)
+
     private val cacheHitCounter = Counter.builder("nais_api_cache_hits_total")
         .description("Number of cache hits for NAIS API lookups")
         .register(appMicrometerRegistry)
@@ -197,7 +203,12 @@ class NaisGraphQlClient private constructor(
             return NaisApiResult.Error("Response parsing failed", e)
         }
 
-        if (!body.errors.isNullOrEmpty()) {
+        // Nais reports a missing user as a GraphQL error, even on HTTP 200.
+        // Only this exact result is equivalent to no access. Keep partial responses
+        // and other failures out of the five-minute no-team cache.
+        if (body.isMissingUser()) {
+            userNotFoundCounter.increment()
+        } else if (!body.errors.isNullOrEmpty()) {
             val errorMsg = "NAIS GraphQL returned errors: ${body.errors.size}"
             recordError(errorMsg)
             teamCache.set(email, setOf(ERROR_SENTINEL), CacheTtl.ERROR)
@@ -692,8 +703,17 @@ private data class GraphQlResponse<D>(
 
 @Serializable
 private data class GraphQlError(
-    val message: String
+    val message: String,
+    val path: JsonArray? = null,
 )
+
+// nais/api internal/user/error.go exposes ErrNotFound as text without a code.
+private fun GraphQlResponse<UserTeamsData>.isMissingUser(): Boolean {
+    val error = errors?.singleOrNull() ?: return false
+    return data?.user == null &&
+        error.message == "The specified user was not found." &&
+        (error.path == null || error.path == listOf(JsonPrimitive("user")))
+}
 
 @Serializable
 private data class UserTeamsVariables(

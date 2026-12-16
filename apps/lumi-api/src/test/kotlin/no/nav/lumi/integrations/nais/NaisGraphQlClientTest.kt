@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import no.nav.lumi.config.appMicrometerRegistry
 import no.nav.lumi.integrations.valkey.InMemoryTeamCache
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -251,6 +252,48 @@ class NaisGraphQlClientTest {
         assertEquals(emptySet<String>(), result)
     }
     
+    @Test
+    fun `missing user denies access without reporting an outage on first call or cache hit`() = runBlocking {
+        val email = "missing@example.invalid"
+        val response = """
+            {"data":{"user":null},"errors":[{"message":"The specified user was not found.","path":["user"]}]}
+        """.trimIndent()
+        val client = NaisGraphQlClient.forTesting(testUrl, testApiKey, teamCache, fixedClock, createMockClient(response))
+        val errors = appMicrometerRegistry.get("nais_api_errors_total").tag("operation", "team_lookup").counter()
+        val missing = appMicrometerRegistry.get("nais_api_user_not_found_total").counter()
+        val beforeErrors = errors.count()
+        val beforeMissing = missing.count()
+
+        repeat(2) {
+            assertEquals(NaisApiResult.Success(emptySet<String>()), client.getTeamSlugsForUserResult(email))
+        }
+        assertEquals(emptySet<String>(), teamCache.get(email))
+        assertEquals(beforeMissing + 1, missing.count())
+        assertEquals(beforeErrors, errors.count())
+        assertNull(client.getHealthStatus()["lastError"])
+    }
+
+    @Test
+    fun `only an unambiguous missing user response can be cached as no access`() = runBlocking {
+        val missing = """{"message":"The specified user was not found."}"""
+        val cases = listOf(
+            """{"data":null,"errors":[$missing,{"message":"Service unavailable"}]}""",
+            """{"data":null,"errors":[{"message":"The specified user was not found.","path":["user","teams",0]}]}""",
+            """{"data":{"user":{"teams":{"nodes":[{"team":{"slug":"other"}}]}}},"errors":[$missing]}""",
+            """{"data":null,"errors":[{"message":"The specified user was not found. Retry later."}]}""",
+        )
+        cases.forEachIndexed { index, response ->
+            val client = NaisGraphQlClient.forTesting(testUrl, testApiKey, teamCache, fixedClock, createMockClient(response))
+            repeat(2) {
+                assertTrue(client.getTeamSlugsForUserResult("case$index@example.invalid").isError(), response)
+            }
+        }
+        val response = """{"data":null,"errors":[$missing]}"""
+        val client = NaisGraphQlClient.forTesting(testUrl, testApiKey, teamCache, fixedClock, createMockClient(response))
+        assertEquals(NaisApiResult.Success(emptySet<String>()), client.getTeamSlugsForUserResult("absent@example.invalid"))
+        assertTrue(client.getTeamSlugsForViewerResult().isError())
+    }
+
     @Test
     fun `getTeamSlugsForUserResult returns Error on GraphQL errors`() = runBlocking {
         val responseJson = """

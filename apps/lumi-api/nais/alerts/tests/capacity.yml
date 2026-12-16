@@ -63,3 +63,33 @@ tests:
       - expr: 'max_over_time(ALERTS{alertstate="firing",alertname=~"LumiSubmissionPressure|LumiSubmissionRateLimited|LumiTexasIntrospectionFailures"}[20m])'
         eval_time: 20m
         exp_samples: []
+  - name: Short rollout, prolonged loss of redundancy, outage and recovery
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="team-esyfo",deployment="lumi-api"}'
+        values: '2 1+0x8 2 1+0x11 0+0x6 2'
+      - series: 'kube_deployment_status_replicas_available{namespace="team-esyfo",deployment="another-app"}'
+        values: '1+0x30'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="LumiApiSingleAvailableReplica",alertstate="firing"}'
+        eval_time: 9m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="LumiApiSingleAvailableReplica",alertstate="firing"}'
+        eval_time: 20m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertname="LumiApiSingleAvailableReplica",alertstate="firing",severity="warning",namespace="team-esyfo"})'
+        eval_time: 21m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname="LumiApiSingleAvailableReplica"}'
+        eval_time: 23m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertname="LumiApiNoAvailableReplicas",alertstate="firing",severity="critical"})'
+        eval_time: 28m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname=~"LumiApiNoAvailableReplicas|LumiApiSingleAvailableReplica"}'
+        eval_time: 30m
+        exp_samples: []
