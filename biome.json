@@ -58,7 +58,7 @@
       "!**/apps/lumi-api/build",
       "!**/apps/lumi-api/.gradle",
       "!**/.github/aw",
-      "!**/.github/workflows/dependabot-copilot-fix.*"
+      "!**/.github/workflows/dependenator.*"
     ]
   }
 }
