@@ -26,6 +26,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import no.nav.lumi.domain.BigQueryColumn
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -292,6 +293,120 @@ class RestBigQueryGatewayTest : FunSpec({
             "bytes 0-${RestBigQueryGateway.UPLOAD_CHUNK_GRANULARITY - 1}/*",
             "bytes 11-${total - 1}/$total",
         )
+    }
+
+    fun uploadSession(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) =
+        gateway { request ->
+            if (isSessionStart(request)) {
+                respond("", HttpStatusCode.OK, headersOf(HttpHeaders.Location, sessionUrl))
+            } else {
+                handler(request)
+            }
+        }.startUpload(spec, emptyMap())
+
+    test("resumes a final chunk at the confirmed byte after a server error") {
+        val ranges = mutableListOf<String?>()
+        val bodies = mutableListOf<ByteArray>()
+        val upload = uploadSession { request ->
+            ranges += request.headers[HttpHeaders.ContentRange]
+            bodies += (request.body as ByteArrayContent).bytes()
+            when (ranges.size) {
+                1 -> respond("", HttpStatusCode.ServiceUnavailable)
+                2 -> respond("", HttpStatusCode(308, "Resume Incomplete"), headersOf(HttpHeaders.Range, "0-2"))
+                else -> respond("""{"status":{"state":"DONE"},"statistics":{"load":{"outputRows":"1"}}}""", HttpStatusCode.Created)
+            }
+        }
+
+        upload.writeLine("blå")
+        upload.finish() shouldBe BigQueryResult.Success(1L)
+        ranges shouldContainExactly listOf("bytes 0-4/5", "bytes */5", "bytes 3-4/5")
+        bodies[1].size shouldBe 0
+        bodies[2].contentEquals("blå\n".toByteArray().copyOfRange(3, 5)) shouldBe true
+    }
+
+    test("a lost final response can already have a completed job, without sending any data twice") {
+        val ranges = mutableListOf<String?>()
+        val upload = uploadSession { request ->
+            ranges += request.headers[HttpHeaders.ContentRange]
+            if (ranges.size == 1) throw IOException("connection closed")
+            respond("""{"status":{"state":"DONE"},"statistics":{"load":{"outputRows":"1"}}}""", HttpStatusCode.OK)
+        }
+
+        upload.writeLine("abc")
+        upload.finish() shouldBe BigQueryResult.Success(1L)
+        ranges shouldContainExactly listOf("bytes 0-3/4", "bytes */4")
+    }
+
+    test("an interrupted intermediate chunk requests status without claiming a total size") {
+        val size = RestBigQueryGateway.UPLOAD_CHUNK_GRANULARITY
+        val ranges = mutableListOf<String?>()
+        val upload = uploadSession { request ->
+            ranges += request.headers[HttpHeaders.ContentRange]
+            when (ranges.size) {
+                1 -> respond("", HttpStatusCode.BadGateway)
+                2 -> respond("", HttpStatusCode(308, "Resume Incomplete"), headersOf(HttpHeaders.Range, "bytes=0-9"))
+                else -> respond("""{"status":{"state":"DONE"},"statistics":{"load":{"outputRows":"1"}}}""", HttpStatusCode.OK)
+            }
+        }
+
+        upload.writeLine("x".repeat(size))
+        upload.finish() shouldBe BigQueryResult.Success(1L)
+        ranges shouldContainExactly listOf("bytes 0-${size - 1}/*", "bytes */*", "bytes 10-$size/${size + 1}")
+    }
+
+    test("an exact multiple of the chunk size ends with a data chunk") {
+        val size = RestBigQueryGateway.UPLOAD_CHUNK_GRANULARITY
+        val ranges = mutableListOf<String?>()
+        val upload = uploadSession { request ->
+            ranges += request.headers[HttpHeaders.ContentRange]
+            if (ranges.size == 1) {
+                respond("", HttpStatusCode(308, "Resume Incomplete"), headersOf(HttpHeaders.Range, "bytes=0-${size - 1}"))
+            } else {
+                respond("""{"status":{"state":"DONE"},"statistics":{"load":{"outputRows":"1"}}}""", HttpStatusCode.OK)
+            }
+        }
+
+        upload.writeLine("x".repeat(2 * size - 1))
+        upload.finish() shouldBe BigQueryResult.Success(1L)
+        ranges shouldContainExactly listOf("bytes 0-${size - 1}/*", "bytes $size-${2 * size - 1}/${2 * size}")
+    }
+
+    test("rejects malformed or inconsistent upload status without resending any bytes") {
+        for (range in listOf("unknown", "bytes=1-2", "bytes=0-3", "0-4")) {
+            val ranges = mutableListOf<String?>()
+            val upload = uploadSession { request ->
+                ranges += request.headers[HttpHeaders.ContentRange]
+                if (ranges.size == 1) respond("", HttpStatusCode.ServiceUnavailable)
+                else respond("", HttpStatusCode(308, "Resume Incomplete"), headersOf(HttpHeaders.Range, range))
+            }
+
+            upload.writeLine("abc")
+            upload.finish().shouldBeInstanceOf<BigQueryResult.Failure>()
+            ranges shouldContainExactly listOf("bytes 0-3/4", "bytes */4")
+        }
+    }
+
+    test("never resends a chunk after an inconclusive status request") {
+        val ranges = mutableListOf<String?>()
+        val upload = uploadSession { request ->
+            ranges += request.headers[HttpHeaders.ContentRange]
+            respond("", HttpStatusCode.ServiceUnavailable)
+        }
+
+        upload.writeLine("abc")
+        upload.finish().shouldBeInstanceOf<BigQueryResult.Failure>()
+        ranges shouldContainExactly listOf("bytes 0-3/4", "bytes */4")
+    }
+
+    test("limits repeated retries when BigQuery has stored no bytes") {
+        var attempts = 0
+        val upload = uploadSession {
+            attempts++
+            respond("", HttpStatusCode(308, "Resume Incomplete"))
+        }
+        upload.writeLine("abc")
+        upload.finish().shouldBeInstanceOf<BigQueryResult.Failure>()
+        attempts shouldBe 3
     }
 
     test("stops on an impossible persisted range instead of losing bytes") {

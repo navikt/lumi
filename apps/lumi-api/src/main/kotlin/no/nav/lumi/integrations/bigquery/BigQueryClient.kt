@@ -37,6 +37,7 @@ import kotlinx.serialization.json.putJsonObject
 import no.nav.lumi.domain.BigQueryColumn
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -313,7 +314,7 @@ class RestBigQueryGateway(
         private val buffer = UploadBuffer()
         private var sessionUrl: String? = null
         private var uploadedBytes = 0L
-        private var stalledChunks = 0
+        private var partialChunks = 0
         private var finished = false
 
         /** The first failure. Later lines are dropped, and [finish] reports the failure. */
@@ -324,7 +325,8 @@ class RestBigQueryGateway(
             if (failure != null) return
             buffer.write(line.toByteArray(Charsets.UTF_8))
             buffer.write(NEWLINE)
-            while (failure == null && buffer.size() >= chunkSize) {
+            // Keep the last chunk until we know the total, even if it is exactly full.
+            while (failure == null && buffer.size() > chunkSize) {
                 guarded { uploadChunk(final = false) }
             }
         }
@@ -332,8 +334,10 @@ class RestBigQueryGateway(
         override suspend fun finish(): BigQueryResult<Long> {
             check(!finished) { "Upload is already finished" }
             finished = true
-            failure?.let { return it }
-            val job = guarded { uploadChunk(final = true) }
+            var job: JsonObject? = null
+            while (failure == null && job == null && buffer.size() > 0) {
+                job = guarded { uploadChunk(final = true) }
+            }
             failure?.let { return it }
             if (job == null) return BigQueryResult.Failure("BigQuery returned no job after upload")
             return when (val done = waitForJob(jobId, job)) {
@@ -369,41 +373,52 @@ class RestBigQueryGateway(
             val length = if (final) buffer.size() else chunkSize
             val chunk = buffer.take(length)
             val total = uploadedBytes + length
-            val range = when {
-                length == 0 -> "bytes */$total"
-                final -> "bytes $uploadedBytes-${total - 1}/$total"
-                else -> "bytes $uploadedBytes-${total - 1}/*"
-            }
-            val response = client.put(url) {
-                authorize()
-                header(HttpHeaders.ContentRange, range)
-                setBody(ByteArrayContent(chunk, ContentType.Application.OctetStream))
-            }
-            if (!final) {
-                if (response.status.value != RESUME_INCOMPLETE) throw BigQueryCallException(response.failure().result)
-                // Google may keep fewer bytes than were sent. The rest is sent again with the next chunk.
-                val persisted = response.headers[HttpHeaders.Range]
-                    ?.substringAfter("bytes=0-", missingDelimiterValue = "")
-                    ?.toLongOrNull()
-                    ?.plus(1)
-                    ?: 0L
-                if (persisted < uploadedBytes || persisted > total) {
+            val size = if (final) total.toString() else "*"
+            val response = sendOrCheckStatus(url, chunk, size)
+            if (response.status.value == RESUME_INCOMPLETE) {
+                val range = response.headers[HttpHeaders.Range]
+                // A missing Range means no bytes stored. The upper bound is inclusive.
+                val persisted = if (range == null) 0L else {
+                    val end = UPLOAD_RANGE.matchEntire(range)?.groupValues?.get(1)?.toLongOrNull()
+                        ?: throw BigQueryCallException(BigQueryResult.Failure("BigQuery returned an invalid byte range"))
+                    end + 1
+                }
+                if (persisted < uploadedBytes || persisted > total || (final && persisted == total)) {
                     throw BigQueryCallException(BigQueryResult.Failure("BigQuery persisted an unexpected byte range"))
                 }
                 val accepted = (persisted - uploadedBytes).toInt()
-                stalledChunks = if (accepted == 0) stalledChunks + 1 else 0
-                if (stalledChunks > MAX_RETRIES) {
-                    throw BigQueryCallException(BigQueryResult.Failure("BigQuery stopped accepting the upload"))
+                partialChunks = if (accepted < length) partialChunks + 1 else 0
+                if (partialChunks > MAX_RETRIES) {
+                    throw BigQueryCallException(BigQueryResult.Failure("BigQuery repeatedly accepted incomplete chunks"))
                 }
                 uploadedBytes = persisted
                 buffer.drop(accepted)
                 return null
             }
             if (!response.status.isSuccess()) throw BigQueryCallException(response.failure().result)
+            if (!final) throw BigQueryCallException(BigQueryResult.Failure("BigQuery completed the upload before the last chunk"))
             uploadedBytes = total
             buffer.reset()
             return parseObject(response.bodyAsText())
                 ?: throw BigQueryCallException(BigQueryResult.Failure("BigQuery returned an unexpected body"))
+        }
+
+        // A lost response may mean that some or all bytes reached BigQuery.
+        // Query the same session before deciding whether there is anything left to send.
+        private suspend fun sendOrCheckStatus(url: String, chunk: ByteArray, size: String): HttpResponse {
+            suspend fun put(contentRange: String, bytes: ByteArray) = client.put(url) {
+                authorize()
+                header(HttpHeaders.ContentRange, contentRange)
+                setBody(ByteArrayContent(bytes, ContentType.Application.OctetStream))
+            }
+            val response = try {
+                put("bytes $uploadedBytes-${uploadedBytes + chunk.size - 1}/$size", chunk)
+            } catch (_: IOException) {
+                null
+            }
+            if (response != null && response.status.value !in 500..599) return response
+            delay(retryDelay.toMillis() * (partialChunks + 1))
+            return put("bytes */$size", ByteArray(0))
         }
 
         /** Starts the upload session. Safe to retry, because the job only exists once the upload ends. */
@@ -577,8 +592,7 @@ class RestBigQueryGateway(
 
     /**
      * Runs a call with up to two retries on throttling and server errors, and one retry with a new
-     * token after 401. Not used for chunk uploads: a failed upload fails the run, and the next run
-     * starts a new load job.
+     * token after 401. Chunk uploads have their own status check before resending data.
      */
     private suspend fun <T> call(
         request: suspend () -> HttpResponse,
@@ -670,6 +684,7 @@ class RestBigQueryGateway(
         const val UPLOAD_CHUNK_GRANULARITY = 256 * 1024
         const val DEFAULT_CHUNK_SIZE = 32 * UPLOAD_CHUNK_GRANULARITY
         private const val RESUME_INCOMPLETE = 308
+        private val UPLOAD_RANGE = Regex("(?:bytes=)?0-([0-9]+)")
         private const val MAX_RETRIES = 2
         private const val MAX_LISTED_TABLES = 1000
         private const val USER_AGENT = "lumi-api"
