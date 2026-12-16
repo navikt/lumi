@@ -37,7 +37,12 @@ containerne er klare:
 3. Bruk «Åpne resultat i dashboard» eller gå til <http://localhost:3000>.
 4. Velg teamet `local-dev` og surveyen med prefiks `local-demo-`.
 
-Data ligger i Docker-volumet `lumi-postgres-data` og overlever vanlig restart.
+PostgreSQL 18 lagrer data i Docker-volumet `lumi-postgres-18-data`. Dataene
+overlever vanlig omstart. Første oppstart etter overgangen fra 17 gir en tom
+database. Det gamle volumet `lumi-postgres-data` ligger urørt. Skal dere
+beholde lokale data, ta en logisk sikkerhetskopi med `pg_dump` på 17 og
+les den inn i en ny database på 18 med `pg_restore`. Ikke koble det gamle
+datavolumet direkte til 18.
 Ingen seed-data er nødvendig; hver ekte innsending blir demoens datagrunnlag.
 
 ### Dekningsmatrise

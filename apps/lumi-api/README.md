@@ -11,11 +11,15 @@ Backend for Lumi survey analytics, bygget med Ktor.
 
 docker run -d --name lumi-db \
   -e POSTGRES_USER=lumi -e POSTGRES_PASSWORD=lumi -e POSTGRES_DB=lumi \
-  -p 5432:5432 postgres:17
+  -p 127.0.0.1:5432:5432 postgres:18-alpine
 
 ./gradlew run
 # API tilgjengelig på http://localhost:8080
 ```
+
+API-testene bruker PostgreSQL 17 som i produksjon. Kjør
+`./gradlew test -PpostgresMajor=18` for å teste mot samme versjon som i
+dev og Docker Compose. Testene starter en egen database.
 
 ## API-endepunkter
 
