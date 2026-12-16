@@ -29,7 +29,8 @@ En read-only produksjonsmåling 28. august 2026 viste:
 - omtrent 50 MB database og 11 MB i feedbacktabellen
 
 Automatisk retention sletter svar eldre enn 12 måneder. Jobben kan slette
-maksimalt 500 av de eldste kvalifiserte radene per global 24-timersperiode.
+opptil fem grupper med 500 svar hver, de eldste først. Det går minst
+24 timer mellom kjøringene.
 Dette begrenser både datavekst og konsekvensen av en feil i slettejobben, men
 erstatter ikke en recovery-beslutning.
 

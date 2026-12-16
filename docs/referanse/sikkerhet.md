@@ -47,7 +47,7 @@ Hvert svar lagres med team, app, tidspunkt og konteksten widgeten sender, som en
 
 ## Lagringstid og sletting {#lagringstid}
 
-- Svar slettes automatisk når de er eldre enn tolv måneder. Jobben kjører én gang i døgnet og sletter opptil 500 svar. Kommer det over tid inn flere enn 500 svar i døgnet, kan svar bli liggende lenger enn tolv måneder.
+- Svar slettes automatisk når de er eldre enn tolv måneder. Jobben sletter opptil 2 500 svar i døgnet for alle team til sammen. De eldste svarene slettes først. Er det flere enn 2 500 svar som har passert tolv måneder, blir resten liggende til en senere kjøring.
 - Svar dere sletter i dashboardet, slettes fra databasen med en gang.
 - Surveydefinisjonen, altså spørsmålene og svaralternativene, slettes ikke automatisk.
 - Databasen sikkerhetskopieres hver natt etter Nais' standardoppsett, og sju sikkerhetskopier beholdes. Et slettet svar kan derfor finnes i sikkerhetskopiene i opptil sju døgn. I tillegg tar Nais en daglig katastrofekopi til et miljø utenfor Google Cloud.

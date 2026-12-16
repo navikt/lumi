@@ -28,10 +28,23 @@ bevis på at siste kjøring lyktes.
    ved et midlertidig databaseutfall som kan løses uten overskriving.
 4. Ved mistanke om feil i automatisk retention: sett
    `LUMI_RETENTION_ENABLED=false` i en separat nødendring og bekreft
-   `max(lumi_retention_enabled{app="lumi-api"}) == 0`. En transaksjon som
-   allerede kjører kan fortsatt slette opptil 500 rader.
+   `max(lumi_retention_enabled{app="lumi-api"}) == 0`. En kjøring som
+   allerede har startet, kan fullføre opptil fem transaksjoner med 500 svar i
+   hver, totalt 2 500 svar. Kontroller hvor mange som ble slettet.
 5. Noter tidspunktet for siste bekreftet korrekte data og første observerte
    feil. Ikke kopier surveyinnhold eller respondentdata til hendelsesloggen.
+
+## Når feilen startet med en ny appversjon
+
+Sjekk hvilke Flyway-migreringer som er kjørt siden forrige fungerende versjon.
+En tilbakerulling av appen lar databaseskjemaet stå. Hvis den gamle versjonen
+kan lese og skrive med dagens skjema, følg [prosedyren for å rulle tilbake
+appen](./submission-health.md#ingen-tilgjengelige-replikaer). Bekreft deretter
+at `/internal/isReady` svarer 200 og at innsendingene lykkes igjen.
+
+Hvis den gamle versjonen krever et tidligere skjema, rett feilen i en ny
+versjon. Ved mistanke om datatap, fortsett med kontrollen under selv om appen
+svarer igjen.
 
 ## Verifiser backup og omfang
 
