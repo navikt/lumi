@@ -30,7 +30,7 @@ fun Application.configureStatusPages(
                     app = call.attributes.getOrNull(CallerIdentityKey)?.app
                 )
             } else {
-                logException(call, cause)
+                logException(cause)
             }
             val apiError = determineApiError(cause, call.request.path())
             call.respond(HttpStatusCode.fromValue(apiError.status), apiError)
@@ -67,12 +67,12 @@ fun Application.configureStatusPages(
     }
 }
 
-private fun logException(call: ApplicationCall, cause: Throwable) {
-    val logMessage = "Caught ${cause::class.simpleName} exception on ${call.request.path()}"
-    when (cause) {
-        is ApiErrorException -> statusPageLog.warn(logMessage, cause)
-        else -> statusPageLog.error(logMessage, cause)
-    }
+private fun logException(cause: Throwable) {
+    // Exceptions can quote parameters, JSON and SQL values. Keep the type
+    // and the first application frame without rendering the exception.
+    val origin = cause.stackTrace.firstOrNull { it.className.startsWith("no.nav.lumi.") }
+    val message = "Caught ${cause.javaClass.simpleName} at ${origin ?: "request handler"}"
+    if (cause is ApiErrorException) statusPageLog.warn(message) else statusPageLog.error(message)
 }
 
 /**

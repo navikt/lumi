@@ -99,6 +99,9 @@ spec:
     - instance: lumi-cache
       access: readwrite
   env:
+    # Keep the agent defaults when adding the legacy search parameters.
+    - name: OTEL_INSTRUMENTATION_SANITIZATION_URL_EXPERIMENTAL_SENSITIVE_QUERY_PARAMETERS
+      value: "AWSAccessKeyId,Signature,X-Amz-Signature,X-Amz-Credential,X-Amz-Security-Token,sig,X-Goog-Signature,query,phrase"
     - name: NAIS_CLUSTER_NAME
       value: prod-gcp
     - name: LUMI_DASHBOARD_CLIENT_ID

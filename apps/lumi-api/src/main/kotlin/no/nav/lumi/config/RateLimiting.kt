@@ -14,7 +14,7 @@ import no.nav.lumi.config.auth.AuthorizationAttributes
 import no.nav.lumi.config.auth.CallerIdentityKey
 import no.nav.lumi.config.auth.InternalSubmissionAuthenticatedKey
 import no.nav.lumi.config.auth.UserRateLimitHashKey
-import no.nav.lumi.config.auth.pseudonymizeIdentifier
+import no.nav.lumi.config.auth.rateLimitIdentity
 import no.nav.lumi.config.exception.ApiErrorException
 import kotlin.time.Duration.Companion.minutes
 
@@ -233,7 +233,7 @@ private fun io.ktor.server.application.ApplicationCall.rateLimitKey(): String {
                 ?: principal.email?.takeIf { it.isNotBlank() }
 
             return if (userIdentifier != null) {
-                "$clientKey:user:${pseudonymizeIdentifier(userIdentifier)}"
+                "$clientKey:user:${rateLimitIdentity.digest(userIdentifier)}"
             } else {
                 clientKey
             }

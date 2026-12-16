@@ -32,7 +32,7 @@ object JwtUtils {
             val jsonElement = json.parseToJsonElement(payload)
             jsonElement.jsonObject[claim]?.jsonPrimitive?.content
         } catch (e: Exception) {
-            log.debug("Failed to extract claim '$claim' from token", e)
+            log.debug("Failed to extract token claim ({})", e.javaClass.simpleName)
             null
         }
     }

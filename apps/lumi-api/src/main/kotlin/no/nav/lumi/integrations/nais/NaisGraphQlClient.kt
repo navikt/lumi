@@ -9,7 +9,6 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -184,27 +183,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (response.status != HttpStatusCode.OK) {
-            val bodySnippet = try {
-                response.bodyAsText().take(500)
-            } catch (_: Exception) {
-                null
-            }
-            val wwwAuthenticate = if (response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.Forbidden) {
-                response.headers[HttpHeaders.WWWAuthenticate]
-            } else {
-                null
-            }
-
-            val errorMsg = buildString {
-                append("NAIS GraphQL returned non-OK status: ${response.status}")
-                if (!wwwAuthenticate.isNullOrBlank()) {
-                    append(" (www-authenticate=$wwwAuthenticate)")
-                }
-                if (!bodySnippet.isNullOrBlank()) {
-                    append(" (body=${bodySnippet.replace("\n", " ")})")
-                }
-            }
-
+            val errorMsg = "NAIS GraphQL returned non-OK status: ${response.status.value}"
             recordError(errorMsg)
             teamCache.set(email, setOf(ERROR_SENTINEL), CacheTtl.ERROR)
             return NaisApiResult.Error(errorMsg)
@@ -219,7 +198,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (!body.errors.isNullOrEmpty()) {
-            val errorMsg = "NAIS GraphQL returned errors: ${body.errors.joinToString { it.message }}"
+            val errorMsg = "NAIS GraphQL returned errors: ${body.errors.size}"
             recordError(errorMsg)
             teamCache.set(email, setOf(ERROR_SENTINEL), CacheTtl.ERROR)
             return NaisApiResult.Error(errorMsg)
@@ -284,27 +263,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (response.status != HttpStatusCode.OK) {
-            val bodySnippet = try {
-                response.bodyAsText().take(500)
-            } catch (_: Exception) {
-                null
-            }
-            val wwwAuthenticate = if (response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.Forbidden) {
-                response.headers[HttpHeaders.WWWAuthenticate]
-            } else {
-                null
-            }
-
-            val errorMsg = buildString {
-                append("NAIS GraphQL returned non-OK status: ${response.status}")
-                if (!wwwAuthenticate.isNullOrBlank()) {
-                    append(" (www-authenticate=$wwwAuthenticate)")
-                }
-                if (!bodySnippet.isNullOrBlank()) {
-                    append(" (body=${bodySnippet.replace("\n", " ")})")
-                }
-            }
-
+            val errorMsg = "NAIS GraphQL returned non-OK status: ${response.status.value}"
             recordError(errorMsg)
             teamCache.set(viewerCacheKey, setOf(ERROR_SENTINEL), CacheTtl.ERROR)
             return NaisApiResult.Error(errorMsg)
@@ -319,7 +278,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (!body.errors.isNullOrEmpty()) {
-            val errorMsg = "NAIS GraphQL returned errors: ${body.errors.joinToString { it.message }}"
+            val errorMsg = "NAIS GraphQL returned errors: ${body.errors.size}"
             recordError(errorMsg)
             teamCache.set(viewerCacheKey, setOf(ERROR_SENTINEL), CacheTtl.ERROR)
             return NaisApiResult.Error(errorMsg)
@@ -381,7 +340,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (response.status != HttpStatusCode.OK) {
-            val errorMsg = "NAIS GraphQL returned non-OK status for team environments: ${response.status}"
+            val errorMsg = "NAIS GraphQL returned non-OK status for team environments: ${response.status.value}"
             recordError(errorMsg)
             return NaisApiResult.Error(errorMsg)
         }
@@ -394,7 +353,7 @@ class NaisGraphQlClient private constructor(
         }
 
         if (!body.errors.isNullOrEmpty()) {
-            val errorMsg = "NAIS GraphQL returned errors for team environments: ${body.errors.joinToString { it.message }}"
+            val errorMsg = "NAIS GraphQL returned errors for team environments: ${body.errors.size}"
             recordError(errorMsg)
             return NaisApiResult.Error(errorMsg)
         }
@@ -471,14 +430,14 @@ class NaisGraphQlClient private constructor(
             val isWithinWindow = last?.at?.isAfter(now.minus(ERROR_LOG_THROTTLE)) == true
 
             if (isSameMessage && isWithinWindow) {
-                log.debug("$message (throttled): ${cause.javaClass.simpleName}: ${cause.message}")
+                log.debug("$message (throttled): ${cause.javaClass.simpleName}")
                 return
             }
 
             lastThrottledLog.set(ThrottledLog(message = message, at = now))
         }
 
-        log.warn(message, cause)
+        log.warn("{} ({})", message, cause.javaClass.simpleName)
     }
 
     companion object {

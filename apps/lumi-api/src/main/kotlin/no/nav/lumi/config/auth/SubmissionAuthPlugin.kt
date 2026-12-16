@@ -160,7 +160,7 @@ private fun createSubmissionAuthPlugin(
             name = null
         )
             ?: run {
-                log.error("$pluginName: Invalid caller identity format: $callerId")
+                log.error("$pluginName: Invalid caller identity format")
                 throw ApiErrorException.UnauthorizedException("Invalid caller identity format")
             }
 
@@ -178,7 +178,7 @@ private fun createSubmissionAuthPlugin(
         call.attributes.put(CallerIdentityKey, identity)
 
         if (!userKey.isNullOrBlank()) {
-            val hash = sha256Hex(userKey)
+            val hash = rateLimitIdentity.digest(userKey)
             call.attributes.put(UserRateLimitHashKey, "user:${identity.team}:${identity.app}:$hash")
         }
     }
