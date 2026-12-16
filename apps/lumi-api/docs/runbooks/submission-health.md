@@ -57,6 +57,18 @@ svar.
 | `lumi-api-readiness-pool` | `/internal/isReady` | 1 | 0,5 s | Ingen |
 | `lumi-api-pool` | Dashboard, Surveyverksted og analyse | 8 (dev: 4) | 5 s | 15 s |
 
+Se på hver pod og pool for seg i Prometheus. `hikaricp_connections_active`
+viser hvor mange tilkoblinger som er i bruk. `hikaricp_connections_pending`
+viser hvor mange kall som venter på en tilkobling. En kort kø kan forsvinne
+mellom to målinger. Sjekk derfor også om noen ventet så lenge at kallet feilet.
+
+```promql
+sum by (pod, pool) (increase(hikaricp_connections_timeout_total{app="lumi-api"}[5m]))
+```
+
+Hvis bare én pool har kø, se etter trege kall som bruker den. Ved kø i flere
+pooler samtidig, sjekk også CPU og tilkoblinger i Cloud SQL.
+
 Dev har den minste Cloud SQL-instansen, som tillater 25 tilkoblinger, og
 setter mindre pooler med `LUMI_DB_MAIN_POOL_SIZE` og
 `LUMI_DB_SUBMISSION_POOL_SIZE`. `DatabasePoolEnvTest` sjekker at alle poolene
