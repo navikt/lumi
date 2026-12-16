@@ -1,15 +1,21 @@
 name: Deploy API
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'apps/lumi-api/**'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   pull_request:
     paths:
-      - 'apps/lumi-api/**'
       - '.github/workflows/deploy-api.yaml'
+      - 'apps/lumi-api/Dockerfile'
+      - 'apps/lumi-api/build.gradle.kts'
+      - 'apps/lumi-api/gradle.properties'
+      - 'apps/lumi-api/gradle/**'
+      - 'apps/lumi-api/gradlew'
+      - 'apps/lumi-api/gradlew.bat'
+      - 'apps/lumi-api/settings.gradle.kts'
+      - 'apps/lumi-api/src/main/**'
   workflow_dispatch:
     inputs:
       target:
@@ -20,7 +26,7 @@ on:
           - dev
           - prod
       ref:
-        description: Git ref to deploy (branch/tag/sha). Defaults to the ref you run the workflow from.
+        description: For prod, run from main and use a full SHA with passing main CI. Defaults to the triggering commit.
         type: string
         required: false
 
@@ -29,60 +35,88 @@ permissions:
   id-token: write
 
 jobs:
-  build:
+  production-ref:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
+    uses: ./.github/workflows/production-ref.yaml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      ref: ${{ inputs.ref }}
+
+  deployment-scope:
+    if: |
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/ci.yaml' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read
+    outputs:
+      scope: ${{ steps.read.outputs.scope }}
+    steps:
+      - name: Read deployment scope from this CI run
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name api-deploy-scope --dir "$RUNNER_TEMP/scope"
+          scope="$(<"$RUNNER_TEMP/scope/api-deploy-scope")"
+          case "$scope" in
+            skip|manifests|image) echo "scope=$scope" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Invalid API deployment scope"; exit 1 ;;
+          esac
+
+  build:
+    needs: [production-ref, deployment-scope]
+    if: |
+      !cancelled() && (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'workflow_run' &&
+          needs.deployment-scope.result == 'success' &&
+          needs.deployment-scope.outputs.scope != 'skip') ||
+        (github.event_name == 'workflow_dispatch' &&
+          (inputs.target == 'dev' || needs.production-ref.result == 'success'))
+      )
+    runs-on: ubuntu-latest
+    permissions:
       contents: read
       id-token: write
     outputs:
       image: ${{ steps.docker-build-push.outputs.image }}
+      commit: ${{ steps.checkout.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
         with:
-          fetch-depth: 0
-          ref: ${{ inputs.ref || github.sha }}
-
-      - name: Determine whether the workload image changed
-        if: github.event_name != 'workflow_dispatch'
-        id: what-changed
-        uses: nais/what-changed@e253615426610a2e873ada19749ca58896f3679f
-        with:
-          # List every input that can change app.jar or the production container.
-          # Using image inputs (rather than manifests) avoids false rebuilds from
-          # unrelated commits between path-filtered workflow runs in this monorepo.
-          files: >-
-            .github/workflows/deploy-api.yaml,
-            apps/lumi-api/Dockerfile,
-            apps/lumi-api/build.gradle.kts,
-            apps/lumi-api/gradle.properties,
-            apps/lumi-api/gradle/**,
-            apps/lumi-api/gradlew,
-            apps/lumi-api/gradlew.bat,
-            apps/lumi-api/settings.gradle.kts,
-            apps/lumi-api/src/main/**
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Java
-        if: github.event_name == 'workflow_dispatch' || steps.what-changed.outputs.changed != 'non-inputs'
+        if: needs.deployment-scope.outputs.scope != 'manifests'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: 21
 
       - name: Setup Gradle
-        if: github.event_name == 'workflow_dispatch' || steps.what-changed.outputs.changed != 'non-inputs'
+        if: needs.deployment-scope.outputs.scope != 'manifests'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           cache-overwrite-existing: true
 
       - name: Build with Gradle
-        if: github.event_name == 'workflow_dispatch' || steps.what-changed.outputs.changed != 'non-inputs'
+        if: needs.deployment-scope.outputs.scope != 'manifests'
         working-directory: apps/lumi-api
         run: ./gradlew shadowJar
 
       - name: Push docker image to GAR
-        if: github.event_name == 'workflow_dispatch' || steps.what-changed.outputs.changed != 'non-inputs'
+        if: needs.deployment-scope.outputs.scope != 'manifests'
         uses: nais/docker-build-push@3e42fae6ac1ea2bd479af6e343f711cc0a47f6ef
         id: docker-build-push
         with:
@@ -92,13 +126,15 @@ jobs:
           dockerfile: apps/lumi-api/Dockerfile
           docker_context: apps/lumi-api
           image_suffix: api
-          push_image: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          push_image: ${{ github.event_name != 'pull_request' }}
 
   deploy-dev:
     if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' &&
-        (inputs.target == 'dev' || inputs.target == 'prod'))
+      !cancelled() && needs.build.result == 'success' && (
+        github.event_name == 'workflow_run' ||
+        (github.event_name == 'workflow_dispatch' &&
+          (inputs.target == 'dev' || inputs.target == 'prod'))
+      )
     needs: build
     runs-on: ubuntu-latest
     # One deploy per environment at a time, so merges in the same second do not
@@ -116,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ needs.build.outputs.commit }}
       - uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7
         env:
           CLUSTER: dev-gcp
@@ -125,8 +161,10 @@ jobs:
 
   deploy-prod:
     if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'prod')
+      !cancelled() && needs.build.result == 'success' && needs.deploy-dev.result == 'success' && (
+        github.event_name == 'workflow_run' ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'prod')
+      )
     needs: [build, deploy-dev]
     runs-on: ubuntu-latest
     environment: prod
@@ -140,7 +178,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ needs.build.outputs.commit }}
       - uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7
         env:
           CLUSTER: prod-gcp

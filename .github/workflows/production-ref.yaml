@@ -1,0 +1,41 @@
+name: Check production commit
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a dispatch from main
+        run: test "$GITHUB_REF" = refs/heads/main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify successful main CI for the exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.ref || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$COMMIT" HEAD; then
+            echo "::error::Use a full commit SHA from main"
+            exit 1
+          fi
+          result="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yaml \
+            --branch main --event push --commit "$COMMIT" --limit 1 \
+            --json conclusion,headSha --jq '.[0] | [.headSha, .conclusion] | join(" ")')"
+          if [[ "$result" != "$COMMIT success" ]]; then
+            echo "::error::Expected a successful CI push run on main for $COMMIT"
+            exit 1
+          fi

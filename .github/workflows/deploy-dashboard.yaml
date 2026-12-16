@@ -22,7 +22,7 @@ on:
           - dev
           - prod
       ref:
-        description: Git ref to deploy (branch/tag/sha). Defaults to the ref you run the workflow from.
+        description: For prod, run from main and use a full SHA with passing main CI. Defaults to the triggering commit.
         type: string
         required: false
 
@@ -37,6 +37,8 @@ jobs:
     if: |
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/ci.yaml' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
@@ -81,11 +83,23 @@ jobs:
           fi
           echo "required=$required" >> "$GITHUB_OUTPUT"
 
+  production-ref:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
+    uses: ./.github/workflows/production-ref.yaml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      ref: ${{ inputs.ref }}
+
   checks:
     name: Run checks
     # CI already runs this full gate for every commit pushed to main. Keep the
     # standalone gate for demo branches and manual deployments only.
-    if: github.event_name != 'workflow_run'
+    needs: production-ref
+    if: |
+      !cancelled() && github.event_name != 'workflow_run' &&
+      (inputs.target != 'prod' || needs.production-ref.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
