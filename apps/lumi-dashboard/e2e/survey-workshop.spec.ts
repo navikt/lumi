@@ -347,7 +347,9 @@ test("shares a changed choice limit with the same survey id and keeps the origin
   await expect(page).toHaveURL(/\/surveyverksted\/revisions\/[0-9a-f-]+/);
   expect(page.url()).not.toBe(firstRevisionUrl);
   await expect(
-    page.getByText("e2e-delte-valggrenser", { exact: true }),
+    page
+      .getByRole("complementary", { name: "Om versjonen" })
+      .getByText("e2e-delte-valggrenser", { exact: true }),
   ).toBeVisible();
   await page.getByText("Se TypeScript-koden", { exact: true }).click();
   await expect(
@@ -360,7 +362,9 @@ test("shares a changed choice limit with the same survey id and keeps the origin
     page.getByText('"maxSelections":', { exact: false }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("e2e-delte-valggrenser", { exact: true }),
+    page
+      .getByRole("complementary", { name: "Om versjonen" })
+      .getByText("e2e-delte-valggrenser", { exact: true }),
   ).toBeVisible();
 });
 
@@ -534,8 +538,9 @@ test("authors intro and confirmation screens that render in the real widget", as
     .getByRole("radio", { name: /Hva synes brukerne om tjenesten\?/ })
     .check();
   await page.getByLabel("Navn på utkastet").fill("Skjerm-utkast");
-  // Install before the editor creates its preview timers.
-  await page.clock.install();
+  // Use one timeline for both calls. The browser clock can run ahead of the test process.
+  const startTime = Date.now();
+  await page.clock.install({ time: startTime });
   await page.getByRole("button", { name: "Opprett utkast" }).click();
   await openAdvancedEditor(page);
   await page.waitForURL(/\/surveyverksted\/[0-9a-f-]+/);
@@ -543,7 +548,7 @@ test("authors intro and confirmation screens that render in the real widget", as
   await page.getByRole("button", { name: "Legg til velkomstside" }).click();
   const introCard = page.getByRole("region", { name: "Velkomstside" });
   await expect(introCard).toBeVisible();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt(startTime + 60_000);
   await introCard.getByLabel("Tittel").fill("Velkommen");
   await introCard.getByLabel("Tekst (valgfri)").fill("To korte spørsmål.");
   await introCard.getByLabel(/Tekst på startknappen/).fill("Kom i gang");

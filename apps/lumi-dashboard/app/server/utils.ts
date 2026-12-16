@@ -77,10 +77,9 @@ export function getHeaders(oboToken: string | null): HeadersInit {
   return headers;
 }
 
-/**
- * Simulate mock delay for realistic testing.
- */
+/** Keep the demo latency out of Playwright. Tests that need a slow response hold the request themselves. */
 export function mockDelay(ms = 500): Promise<void> {
+  if (serverEnv.LUMI_E2E_FIXTURES === "true") return Promise.resolve();
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
