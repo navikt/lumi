@@ -61,6 +61,12 @@ Resten av oppsettet står i [Kom i gang](https://navikt.github.io/lumi/kom-i-gan
 
 Repoet bruker [mise](https://mise.jdx.dev/) til å installere Node.js, pnpm og Java. Kjør `mise trust`, `mise install` og deretter `mise run setup` første gang du kloner repoet. Bruk `mise tasks` for å se oppdaterte utviklings-, test- og byggoppgaver.
 
+pnpm 12 leser tilgang til GitHub Packages fra personlig konfigurasjon eller miljøet. Har du allerede `NPM_AUTH_TOKEN` med lesetilgang til pakkene, kan du bruke denne innstillingen før `mise run setup` og `pnpm install`:
+
+```bash
+export pnpm_config__auth='{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
+```
+
 ### Lokal full-chain-demo
 
 Oppgaven `local-up` starter Postgres, API, submission-proxy, dashboard og en ekte `@navikt/lumi-survey`-testside.

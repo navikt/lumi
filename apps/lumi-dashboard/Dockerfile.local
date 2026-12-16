@@ -10,6 +10,7 @@ COPY packages/lumi-survey/package.json packages/lumi-survey/package.json
 COPY packages/lumi-types/package.json packages/lumi-types/package.json
 RUN --mount=type=secret,id=npm_token,target=/run/secrets/npm_token \
     NPM_AUTH_TOKEN="$(cat /run/secrets/npm_token)" \
+    pnpm_config__auth='{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}' \
     pnpm install --frozen-lockfile --filter lumi-dashboard...
 
 COPY apps/lumi-dashboard apps/lumi-dashboard
