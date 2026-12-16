@@ -128,3 +128,49 @@ spec:
           labels:
             severity: critical
             namespace: team-esyfo
+    - name: lumi-api-capacity
+      rules:
+        # A queue and slow requests have the same first response. Keep a single
+        # alert across pods, including when the symptom changes during an incident.
+        - alert: LumiSubmissionPressure
+          expr: >-
+            max(hikaricp_connections_pending{namespace="team-esyfo",app="lumi-api",pool="lumi-api-submission-pool"}) > 0
+            or
+            (
+              sum(increase(ktor_http_server_requests_seconds_sum{namespace="team-esyfo",app="lumi-api",method="POST",route=~"/api/(azure|tokenx)/v1/feedback"}[15m]))
+              / sum(increase(ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route=~"/api/(azure|tokenx)/v1/feedback"}[15m])) > 1
+              and
+              sum(increase(ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route=~"/api/(azure|tokenx)/v1/feedback"}[15m])) >= 5
+            )
+          for: 2m
+          annotations:
+            summary: "Innsendinger til Lumi står i kø eller tar lang tid"
+            consequence: "Innsendinger venter på en databasetilkobling eller tar over ett sekund i snitt. Svar kan gå tapt ved tidsavbrudd."
+            action: "Vent med nye team. Sjekk kø og tidsavbrudd per pod, deretter CPU og trege spørringer i Cloud SQL."
+            runbook_url: "https://github.com/navikt/lumi/blob/main/apps/lumi-api/docs/runbooks/submission-health.md#kapasitet"
+          labels:
+            severity: warning
+            namespace: team-esyfo
+        - alert: LumiSubmissionRateLimited
+          expr: >-
+            sum(increase(ktor_http_server_requests_seconds_count{namespace="team-esyfo",app="lumi-api",method="POST",route=~"/api/(azure|tokenx)/v1/feedback",status="429"}[5m])) >= 2
+          for: 5m
+          annotations:
+            summary: "Lumi begrenser innsendinger over tid"
+            consequence: "Gjentatte innsendinger får HTTP 429 og lagres ikke."
+            action: "Finn berørt kanal. Sjekk om en app sender samme svar flere ganger og om flere apper rammes."
+            runbook_url: "https://github.com/navikt/lumi/blob/main/apps/lumi-api/docs/runbooks/submission-health.md#kapasitet"
+          labels:
+            severity: warning
+            namespace: team-esyfo
+        - alert: LumiTexasIntrospectionFailures
+          expr: sum(increase(texas_introspection_errors_total{namespace="team-esyfo",app="lumi-api"}[10m])) >= 3
+          for: 2m
+          annotations:
+            summary: "Lumi får ikke kontrollert tilgang gjennom Texas"
+            consequence: "Flere tokenkontroller feiler. Innsendinger og kall fra dashboardet kan få 503."
+            action: "Sjekk Texas per pod og identitetsleverandør. Undersøk driftsmeldinger fra Nais før ny deploy."
+            runbook_url: "https://github.com/navikt/lumi/blob/main/apps/lumi-api/docs/runbooks/submission-health.md#kapasitet"
+          labels:
+            severity: warning
+            namespace: team-esyfo

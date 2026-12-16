@@ -74,7 +74,9 @@ utrulling stoppes og databasevalget revurderes dersom minst én av disse
 tersklene nås:
 
 - CPU er over 60 prosent sammenhengende i 30 minutter
-- databaseforbindelser er over 70 prosent av instansens kapasitet i 15 minutter
+- en pod har kø i innsendingspoolen ved hver måling i to minutter, eller
+  snittiden for minst fem innsendinger de siste 15 minuttene holder seg over
+  ett sekund i to minutter (`LumiSubmissionPressure`)
 - en innsending feiler fordi den ikke får en tilkobling innen fristen på tre
   sekunder i `lumi-api-submission-pool`
 - lagret radantall eller databasestørrelse overstiger ti ganger målingen over
@@ -84,7 +86,14 @@ tersklene nås:
   aksepterer
 - dataklassifiseringen endres slik at surveydata blir forretningskritiske
 
-Sjekk også køen per pod i Prometheus. I produksjon kan fire podder med
+Kontroller CPU i [Nais Console](https://console.nav.cloud.nais.io/team/team-esyfo/prod-gcp/cloudsql/lumi-api)
+og bruk [Cloud SQL-målingene](https://docs.nais.io/persistence/cloudsql/how-to/database-observability/)
+i Google Cloud Monitoring for hele perioden. Velg `cloudsql.googleapis.com/database/cpu/utilization`
+for `lumi-api`. En verdi på 0,60 betyr 60 prosent. Sjekk varighet og hull i
+serien. Et øyeblikksbilde viser ikke om grensen er passert i 30 minutter.
+
+Den tidligere stoppgrensen på 70 av 100 forbindelser lå over det appen
+alene kan bruke. Vi følger køen per pod i Prometheus. I produksjon kan fire podder med
 tretten tilkoblinger hver bruke 52 tilkoblinger, eller 65 med en ekstra pod
 under utrulling. Innsendingene kan derfor gå tom for tilkoblinger selv når
 Cloud SQL har ledig kapasitet. Ved `LumiSubmissionFailure` følger dere

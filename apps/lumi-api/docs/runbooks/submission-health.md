@@ -90,6 +90,63 @@ på hverandre, fordi de oppdaterer samme rad i `survey_definitions`. Kommer
 2. Ellers er databasen presset. Sjekk CPU og antall tilkoblinger for
    instansen i Cloud SQL, og se etter tunge spørringer i Query Insights.
 
+## Kapasitet
+
+Vent med nye team mens en kapasitetsalarm står. Sammenlign med siste deploy
+og undersøk om flere apper rammes. Ta opp normal drift når alarmen er borte,
+nye svar blir lagret og [stoppgrensene i ADR 0005](https://github.com/navikt/lumi/blob/main/docs/adr/0005-database-recovery-og-kapasitet.md)
+er kontrollert.
+
+- **LumiSubmissionPressure** krever to minutter med kø i innsendingspoolen
+  eller en snittid over ett sekund for minst fem innsendinger i løpet av
+  de siste 15 minuttene. Se på `hikaricp_connections_pending` per pod og
+  `hikaricp_connections_timeout_total` som beskrevet over. Ved kø i én pod
+  sjekker dere om én survey tar lang tid. Ved kø i flere pooler sjekker
+  dere [CPU i Cloud SQL](https://console.nav.cloud.nais.io/team/team-esyfo/prod-gcp/cloudsql/lumi-api)
+  og Query Insights. Ved høy svartid uten kø sjekker dere også Texas.
+- **LumiSubmissionRateLimited** krever minst to målte 429-svar i et
+  femminuttersvindu gjennom fem minutter. Sjekk `status="429"` i spørringen
+  under. Sammenlign kanaler og se etter gjentatte forsøk fra samme app før
+  dere vurderer å endre grensene. Dette måler kall som Ktor har knyttet til
+  en innsendingsrute. Kall som blir stanset før ruting, kan mangle.
+- **LumiTexasIntrospectionFailures** krever minst tre feil i løpet av ti
+  minutter. Vilkåret må holde i to minutter. Se på
+  `texas_introspection_http_requests_total` per pod, leverandør, status og
+  utfall. En ugyldig tokenverdi teller ikke som driftsfeil. Sjekk Texas på
+  berørte podder og driftsmeldinger fra Nais. Eskaler ved vedvarende feil.
+
+Velg **prod-gcp** i Grafana Explore. Denne spørringen viser kall per rute og
+status. Bruk samme utvalg med `_sum` delt på `_count` for snittid i sekunder.
+
+```promql
+sum by (route, status) (
+  increase(ktor_http_server_requests_seconds_count{
+    namespace="team-esyfo",app="lumi-api",method="POST",
+    route=~"/api/(azure|tokenx)/v1/feedback"
+  }[15m])
+)
+```
+
+Vurder grensene på nytt etter en uke med kømålinger og ved større endringer
+i trafikken. Bruk minst syv døgn. Sammenlign det tregeste kvarteret med
+minst fem innsendinger, 429-svar og feil ved tokenkontroll med alarmgrensene.
+Kortvarige topper og enkeltkall skal ikke gi et eget kapasitetsvarsel.
+
+### Kontroller varslingen
+
+1. Se etter reglene under [Alerts i Nais Console](https://console.nav.cloud.nais.io/team/team-esyfo/alerts)
+   i `prod-gcp`. Sjekk `namespace: team-esyfo` på hver regel og Slack-kanalen
+   for `prod-gcp` under **Settings → Slack Alert Channels**.
+2. [Prometheus og Alertmanager](https://docs.nais.io/observability/alerting/reference/prometheusrule/)
+   bruker denne rutingen. Unngå å opprette samme alarm fra en
+   [mal i Nais APM](https://docs.nais.io/observability/apm/how-to/create-alerts/).
+   For egne Grafana-regler bruker dere `team=team-esyfo`, `env=prod-gcp`
+   og **Preview routing** med den automatisk opprettede varslingsregelen.
+3. Kontroller mottak og stedfortreder i den avtalte driftsøvelsen i
+   [#665](https://github.com/navikt/lumi/issues/665). Noter tidspunkt,
+   mottak og hvem som fulgte opp. En riktig kanal i oppsettet alene
+   bekrefter ikke at noen har mottatt et varsel.
+
 ## Ingen tilgjengelige replikaer
 
 `LumiApiNoAvailableReplicas` og `LumiDashboardNoAvailableReplicas` går når
@@ -189,3 +246,15 @@ under «Ingen tilgjengelige replikaer» beskriver.
 Syntetiske survey-ID-er skal aldri gjenbrukes med en annen struktur. Dataene
 kan arkiveres i dashboardet etter testen; de skal ikke slettes som del av
 feilhåndteringen.
+
+## Test reglene lokalt
+
+Kjør fra roten av repoet med [promtool](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
+installert. Testen bruker syntetiske tidsserier og sender ingen varsler.
+
+```sh
+dir=$(mktemp -d)
+sed '1,/^spec:$/d;s/^  //' apps/lumi-api/nais/alerts/prod.yaml > "$dir/rules.yml"
+cp apps/lumi-api/nais/alerts/tests/capacity.yml "$dir/"
+promtool check rules "$dir/rules.yml" && promtool test rules "$dir/capacity.yml"
+```
