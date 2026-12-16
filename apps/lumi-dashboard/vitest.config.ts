@@ -20,6 +20,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
+    // Let jsdom provide localStorage. Node 26 exposes it as undefined without a storage file.
+    execArgv: ["--no-experimental-webstorage"],
     setupFiles: ["./vitest.setup.ts"],
     include: ["app/**/*.test.{ts,tsx}"],
     coverage: {

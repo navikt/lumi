@@ -1,12 +1,12 @@
 [tools]
 java = "temurin-21.0.12+101.0.LTS"
 lefthook = "2.1.10"
-node = "24.19.0"
+node = "26.15.0"
+pnpm = "11.3.0"
 
 [tasks.setup]
-description = "Aktiver pnpm, installer avhengigheter og Git-hooks"
+description = "Installer avhengigheter og Git-hooks"
 run = [
-  "corepack enable",
   "pnpm install --frozen-lockfile",
   "if [ \"$(git config --local --get core.hooksPath 2>/dev/null)\" = \".husky/_\" ]; then git config --local --unset core.hooksPath; fi",
   "lefthook install",

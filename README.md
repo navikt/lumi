@@ -59,7 +59,7 @@ Resten av oppsettet står i [Kom i gang](https://navikt.github.io/lumi/kom-i-gan
 
 ## Utvikling
 
-Repoet bruker [mise](https://mise.jdx.dev/) til å holde Node og Java på samme versjon for alle. Pnpm-versjonen kommer fra `packageManager` i `package.json` via Corepack. Kjør `mise trust`, `mise install` og deretter `mise run setup` første gang du kloner repoet. Bruk `mise tasks` for å se oppdaterte utviklings-, test- og byggoppgaver.
+Repoet bruker [mise](https://mise.jdx.dev/) til å installere Node.js, pnpm og Java. Kjør `mise trust`, `mise install` og deretter `mise run setup` første gang du kloner repoet. Bruk `mise tasks` for å se oppdaterte utviklings-, test- og byggoppgaver.
 
 ### Lokal full-chain-demo
 

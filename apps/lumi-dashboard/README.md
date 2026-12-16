@@ -7,7 +7,7 @@ Analyse-dashboard for Lumi survey-data. Bygget med TanStack Start.
 ## Kom i gang
 
 ```bash
-# Forutsetninger: Node.js 24
+# Forutsetninger: Node.js 26.15.0 eller nyere i 26-serien
 
 # 1. Klon og installer
 git clone https://github.com/navikt/lumi.git
@@ -52,7 +52,7 @@ pnpm run dev
 
 ### Forutsetninger
 
-- Node.js 22+
+- Node.js 26.15.0 eller nyere i 26-serien
 - pnpm 11+
 
 ### Oppsett
