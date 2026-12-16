@@ -25,6 +25,8 @@ fun main() {
 }
 
 fun Application.module() {
+    // StatusPages and the connection pools register meters during startup.
+    configureMetrics()
     configureSerialization()
     configureStatusPages()
     configureSecurityHeaders()
@@ -32,7 +34,6 @@ fun Application.module() {
     configureRateLimiting()
     configureAuth()
     configureDatabase()
-    configureMetrics()
     configureRetentionCleanup()
     configureBigQueryExport()
     configureRouting()
