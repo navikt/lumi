@@ -34,6 +34,8 @@ Nav er behandlingsansvarlig. På vegne av Nav har dere ansvaret for surveyen der
 - bevisst innsamling av personopplysninger som navn, fødselsnummer eller kontaktinformasjon
 :::
 
+På åpne sider på nav.no kan dere ikke vite hvem som ser surveyen. Vurder målgruppen, plasseringen og spørsmålene før publisering. Ikke velg ut personer med kode 6 eller 7 som målgruppe. Ikke be om skjermingskode eller send den til Lumi. Er dere usikre på om en survey retter seg mot en skjermet gruppe, avklar dette med personvernombudet før publisering.
+
 Lumi lagrer ikke hvem som svarte. Svarene kan likevel inneholde personopplysninger, så ikke lov brukerne at de er anonyme, og ikke oppfordre dem til å oppgi personlig informasjon.
 
 ## Hva sporer Lumi?
@@ -59,7 +61,9 @@ Lumi setter ingen cookies. På nav.no lagres det at brukeren har lukket surveyen
 
 ## Lagring og sletting
 
-Svar slettes automatisk når de er eldre enn tolv måneder. Svar dere sletter i dashboardet, slettes med en gang. Databasen sikkerhetskopieres, så et slettet svar kan finnes i sikkerhetskopiene en tid etterpå. Detaljene står i [Sikkerhet og personvern](/referanse/sikkerhet#lagringstid).
+Lumi sletter svar eldre enn tolv måneder i daglige grupper. De eldste svarene slettes først, og det kan ta flere kjøringer å slette alle utløpte svar. Svar dere sletter i dashboardet, fjernes fra databasen med en gang. Det kan fortsatt finnes kopier i sikkerhetskopiene.
+
+Tolvmånedersfristen gjelder svarene. Utkast, delte versjoner og markører har egne slettevalg. Når dere oppretter, endrer eller arkiverer innhold som ansatt, kan Lumi lagre Nav-identen eller e-postadressen deres. Gå gjennom det teamet har lagret, og slett det dere ikke lenger trenger. Se [hva som slettes hvor](/referanse/sikkerhet#lagringstid).
 
 Setter dere opp BigQuery-eksport, har dere ansvaret for kopien i teamets prosjekt og for hvem som får tilgang til den, se [Teamets ansvar](/dashboard/bigquery#ansvar).
 
