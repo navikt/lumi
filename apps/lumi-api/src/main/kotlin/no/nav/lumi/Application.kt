@@ -6,6 +6,7 @@ import io.ktor.server.netty.*
 import no.nav.lumi.config.configureAuth
 import no.nav.lumi.config.configureBigQueryExport
 import no.nav.lumi.config.configureDatabase
+import no.nav.lumi.config.configureDatabaseCapacity
 import no.nav.lumi.config.configureSecurityHeaders
 import no.nav.lumi.config.configureMetrics
 import no.nav.lumi.config.configureRateLimiting
@@ -34,6 +35,7 @@ fun Application.module() {
     configureRateLimiting()
     configureAuth()
     configureDatabase()
+    configureDatabaseCapacity()
     configureRetentionCleanup()
     configureBigQueryExport()
     configureRouting()
