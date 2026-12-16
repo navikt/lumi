@@ -1,7 +1,7 @@
 {
   "name": "lumi",
   "private": true,
-  "packageManager": "pnpm@11.3.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "pnpm --filter @navikt/lumi-types run build && pnpm --filter lumi-dashboard run dev",
     "build": "pnpm --filter @navikt/lumi-types run build && pnpm --filter @navikt/lumi-survey run build && pnpm --filter lumi-dashboard run build && pnpm --filter lumi-local-demo run build",

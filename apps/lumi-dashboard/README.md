@@ -53,7 +53,7 @@ pnpm run dev
 ### Forutsetninger
 
 - Node.js 26.15.0 eller nyere i 26-serien
-- pnpm 11+
+- [pnpm 12 med lesetilgang til GitHub Packages](../../README.md#utvikling)
 
 ### Oppsett
 
