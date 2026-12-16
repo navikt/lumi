@@ -51,6 +51,11 @@ creates the dataset, labels it `lumi-team=<team>` and grants Lumi's service acco
   created first, with labels and an expiry. Each load job then replaces the rows of one
   table with `WRITE_TRUNCATE`, and an empty table is emptied with `TRUNCATE TABLE`.
   Neither deletes the table, so the access teams have granted on it stays.
+- If a connection breaks during an upload or BigQuery returns a server error, Lumi checks the
+  [upload status](https://cloud.google.com/bigquery/docs/reference/api-uploads#resume-upload)
+  in the same session. Only bytes beyond the confirmed offset are sent again.
+  If the final request already completed, Lumi follows the existing job. An
+  inconclusive status check fails the run.
 - Lumi stores the id of every load and TRUNCATE job in `pending_job_ids` before it
   starts the job, and removes it once it has seen the job finish. If an answer is lost,
   a status lookup fails or a run gives up at its deadline, the id stays. The next run for
@@ -225,8 +230,10 @@ WHERE option_name = 'labels' AND option_value LIKE '%lumi-eksport%'
 
 ## Checking a new environment
 
-Production stays off (`LUMI_BIGQUERY_EXPORT_ENABLED=false` in `nais/app/prod.yaml`) until
-these steps pass in dev. Turning it on in production is a one-line change to `"true"`.
+Use a dev team with only synthetic responses, no existing export and a dedicated
+test dataset. The export includes all the team's surveys. Leave free text off.
+Keep production disabled until the [pilot prerequisites](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
+are met.
 
 1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard. The page
    shows Lumi's service account. It comes from the metadata server; if it is missing,
@@ -237,7 +244,19 @@ these steps pass in dev. Turning it on in production is a one-line change to `"t
    **Sjekk tilkoblingen** and then **Start eksporten**.
 3. Confirm that `svar` and `innsendinger` appear with labels and an expiry, that the row
    counts in the dashboard match the tables, and that no `failed` runs were recorded.
-4. Grant a colleague `roles/bigquery.dataViewer` on `svar`, choose
-   **Oppdater tabellene nå**, and check that the grant is still there after the run. Then
-   delete all responses of a test survey and check that the run empties the table and
-   keeps the grant.
+4. Grant an approved test reader `roles/bigquery.dataViewer` on `svar` only.
+   Check the reader's access before and after
+   **Oppdater tabellene nå**. In an isolated dev export, stop the export while a
+   load job is running. Confirm that the dashboard shows the stop in progress if
+   the job is still pending. After it finishes, verify that the exported tables
+   disappear and stay gone on the next poll. Deleting tables removes their grants.
+5. Set up the test export again with free text off. Use only synthetic submissions.
+   Check the row counts and grant access to the approved test reader again.
+   Delete the responses of the test survey in the dev dashboard. After the next
+   successful run, confirm that only those rows disappeared and the grant stayed.
+   The tables should be empty only if the test survey accounted for every row.
+
+Keep the dev project, run times, aggregate counts and outcomes in the exercise
+record. Do not record response contents or upload session URLs. The local
+`RestBigQueryGatewayTest` simulates interrupted requests. It cannot verify
+Google Cloud permissions or replace the dev exercise.
