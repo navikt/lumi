@@ -68,19 +68,17 @@ test("CI publishes dashboard deployment scope for the exact main push", () => {
   assert.equal(
     ciWorkflow.jobs.changes.outputs.dashboard_deploy,
     expression(
-      "steps.dashboard-scope.outputs.required || steps.filter.outputs.dashboard_deploy",
+      "steps.deploy-scope.outputs.required || steps.filter.outputs.dashboard_deploy",
     ),
   );
   assert.equal(
     ciWorkflow.jobs.changes.outputs.node,
-    expression(
-      "steps.dashboard-scope.outputs.node || steps.filter.outputs.node",
-    ),
+    expression("steps.deploy-scope.outputs.node || steps.filter.outputs.node"),
   );
   assert.equal(
     ciWorkflow.jobs.changes.outputs.full_chain,
     expression(
-      "steps.dashboard-scope.outputs.full_chain || steps.filter.outputs.full_chain",
+      "steps.deploy-scope.outputs.full_chain || steps.filter.outputs.full_chain",
     ),
   );
   assert.deepEqual(ciWorkflow.jobs.changes.permissions, {
@@ -100,7 +98,7 @@ test("CI publishes dashboard deployment scope for the exact main push", () => {
   ]);
 
   const recordStep = ciWorkflow.jobs.changes.steps.find(
-    (step) => step.name === "Record dashboard deployment scope",
+    (step) => step.name === "Record deployment scope",
   );
   const publishStep = ciWorkflow.jobs.changes.steps.find(
     (step) => step.name === "Publish dashboard deployment scope",
@@ -109,7 +107,7 @@ test("CI publishes dashboard deployment scope for the exact main push", () => {
     "github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
   assert.equal(recordStep.if, mainPushCondition);
-  assert.equal(recordStep.id, "dashboard-scope");
+  assert.equal(recordStep.id, "deploy-scope");
   assert.equal(
     recordStep.env.DASHBOARD_DEPLOY_REQUIRED,
     expression("steps.filter.outputs.dashboard_deploy"),
@@ -275,7 +273,7 @@ test("automatic dashboard builds require a relevant change from the successful C
   assert.ok(deploymentScope);
   assert.equal(
     normalizeExpression(deploymentScope.if),
-    "github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'",
+    "github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/ci.yaml' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'",
   );
   assert.equal(
     deploymentScope.outputs.required,

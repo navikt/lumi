@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -19,93 +21,143 @@ const prodManifest = readYaml("apps", "lumi-api", "nais", "app", "prod.yaml");
 
 const normalizeExpression = (expression) =>
   expression.replace(/\s+/g, " ").trim();
-// Push runs deploy the exact commit that triggered them, not the branch tip.
-const selectedRefExpression = "$" + "{{ inputs.ref || github.sha }}";
-const buildImageExpression = normalizeExpression(
-  "github.event_name == 'workflow_dispatch' || steps.what-changed.outputs.changed != 'non-inputs'",
-);
-
+const expression = (value) => `\${{ ${value} }}`;
 const findStep = (job, predicate) => job.steps.find(predicate);
+const ci = readYaml(".github", "workflows", "ci.yaml");
+const changes = ci.jobs.changes;
+const filters = load(
+  findStep(changes, (step) => step.id === "filter").with.filters,
+);
 const buildJob = workflow.jobs.build;
-const checkoutStep = findStep(buildJob, (step) =>
-  step.uses?.startsWith("actions/checkout@"),
-);
-const whatChangedStep = findStep(
-  buildJob,
-  (step) => step.id === "what-changed",
-);
-const imageBuildSteps = buildJob.steps.filter((step) =>
-  [
-    "Setup Java",
-    "Setup Gradle",
-    "Build with Gradle",
-    "Push docker image to GAR",
-  ].includes(step.name),
-);
-const imageBuildInputs = whatChangedStep.with.files
-  .split(",")
-  .map((input) => input.trim());
+const scopeJob = workflow.jobs["deployment-scope"];
 
-const shouldBuildImage = (changedFiles, eventName = "push") =>
-  eventName === "workflow_dispatch" ||
-  changedFiles.some((file) =>
-    imageBuildInputs.some((pattern) => path.matchesGlob(file, pattern)),
-  );
-
-test("API push deploys run only for API changes on main", () => {
-  assert.deepEqual(workflow.on.push, {
+test("only green push CI from this repository can select an automatic deployment", () => {
+  assert.equal(workflow.on.push, undefined);
+  assert.deepEqual(workflow.on.workflow_run, {
+    workflows: ["CI"],
+    types: ["completed"],
     branches: ["main"],
-    paths: ["apps/lumi-api/**"],
   });
-});
-
-test("API workflow changes are validated in pull requests and manual inputs stay available", () => {
-  assert.deepEqual(workflow.on.pull_request, {
-    paths: ["apps/lumi-api/**", ".github/workflows/deploy-api.yaml"],
-  });
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs, {
-    target: {
-      description: "Where to deploy",
-      type: "choice",
-      required: true,
-      options: ["dev", "prod"],
-    },
-    ref: {
-      description:
-        "Git ref to deploy (branch/tag/sha). Defaults to the ref you run the workflow from.",
-      type: "string",
-      required: false,
-    },
-  });
-});
-
-test("automatic and manual deploys follow the intended environment sequence", () => {
   assert.equal(
-    normalizeExpression(workflow.jobs["deploy-dev"].if),
+    normalizeExpression(scopeJob.if),
     normalizeExpression(`
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' &&
-        (inputs.target == 'dev' || inputs.target == 'prod'))
-    `),
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/ci.yaml' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'`),
   );
+  assert.equal(
+    scopeJob.steps[0].env.RUN_ID,
+    expression("github.event.workflow_run.id"),
+  );
+  assert.deepEqual(buildJob.needs, ["production-ref", "deployment-scope"]);
+  assert.equal(
+    normalizeExpression(buildJob.if),
+    normalizeExpression(`
+      !cancelled() && (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'workflow_run' &&
+          needs.deployment-scope.result == 'success' &&
+          needs.deployment-scope.outputs.scope != 'skip') ||
+        (github.event_name == 'workflow_dispatch' &&
+          (inputs.target == 'dev' || needs.production-ref.result == 'success'))
+      )`),
+  );
+  assert.equal(
+    buildJob.steps[0].with.ref,
+    expression(
+      "inputs.ref || github.event.workflow_run.head_sha || github.sha",
+    ),
+  );
+  assert.equal(
+    buildJob.outputs.commit,
+    expression("steps.checkout.outputs.commit"),
+  );
+  assert.equal(
+    buildJob.steps.at(-1).with.push_image,
+    expression("github.event_name != 'pull_request'"),
+  );
+  for (const job of ["deploy-dev", "deploy-prod"]) {
+    assert.equal(
+      workflow.jobs[job].steps[0].with.ref,
+      expression("needs.build.outputs.commit"),
+    );
+    assert.match(workflow.jobs[job].if, /needs.build.result == 'success'/);
+    assert.doesNotMatch(workflow.jobs[job].if, /pull_request/);
+  }
+  assert.deepEqual(workflow.jobs["deploy-prod"].needs, ["build", "deploy-dev"]);
   assert.equal(
     normalizeExpression(workflow.jobs["deploy-prod"].if),
     normalizeExpression(`
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'prod')
-    `),
+      !cancelled() && needs.build.result == 'success' && needs.deploy-dev.result == 'success' && (
+        github.event_name == 'workflow_run' ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'prod')
+      )`),
   );
-  assert.deepEqual(workflow.jobs["deploy-prod"].needs, ["build", "deploy-dev"]);
-  assert.equal(checkoutStep.with.ref, selectedRefExpression);
-  assert.equal(checkoutStep.with["fetch-depth"], 0);
-  assert.equal(
-    workflow.jobs["deploy-dev"].steps[0].with.ref,
-    selectedRefExpression,
+});
+
+test("manual prod requires a tested main SHA before checking out the requested revision", () => {
+  const dashboard = readYaml(".github", "workflows", "deploy-dashboard.yaml");
+  for (const deploy of [workflow, dashboard]) {
+    const guard = deploy.jobs["production-ref"];
+    assert.equal(guard.uses, "./.github/workflows/production-ref.yaml");
+    assert.equal(
+      guard.if,
+      "github.event_name == 'workflow_dispatch' && inputs.target == 'prod'",
+    );
+    assert.equal(guard.with.ref, expression("inputs.ref"));
+  }
+  assert.equal(dashboard.jobs.checks.needs, "production-ref");
+  assert.match(
+    dashboard.jobs.checks.if,
+    /inputs.target != 'prod' \|\| needs.production-ref.result == 'success'/,
   );
-  assert.equal(
-    workflow.jobs["deploy-prod"].steps[0].with.ref,
-    selectedRefExpression,
-  );
+  const { steps } = readYaml(".github", "workflows", "production-ref.yaml").jobs
+    .verify;
+  const shell = (cmd, env) =>
+    spawnSync("bash", ["-c", cmd], {
+      env: { ...process.env, ...env },
+      encoding: "utf8",
+    }).status;
+  assert.notEqual(shell(steps[0].run, { GITHUB_REF: "refs/tags/main" }), 0);
+  assert.equal(shell(steps[0].run, { GITHUB_REF: "refs/heads/main" }), 0);
+  assert.equal(steps[1].with.ref, expression("github.sha"));
+  assert.equal(steps[2].env.COMMIT, expression("inputs.ref || github.sha"));
+  const sha = "1".repeat(40);
+  const run = (COMMIT, result, ancestor = "yes") =>
+    shell(
+      `
+    git() { [[ "$*" == "merge-base --is-ancestor $COMMIT HEAD" && "$ancestor" == yes ]]; }
+    gh() {
+      [[ "$*" == *"--workflow ci.yaml --branch main --event push --commit $COMMIT --limit 1"* ]] || return 1
+      echo "$result"
+    }
+    ${steps[2].run}`,
+      { COMMIT, result, ancestor, GITHUB_REPOSITORY: "navikt/lumi" },
+    );
+  assert.equal(run(sha, `${sha} success`), 0);
+  for (const bad of [
+    "main",
+    "prod-v1",
+    "HEAD~1",
+    sha.slice(0, 8),
+    "",
+    `${sha}\n`,
+  ]) {
+    assert.notEqual(run(bad, `${bad} success`), 0);
+  }
+  for (const result of [
+    "",
+    `${sha} failure`,
+    `${sha} cancelled`,
+    `${sha} null`,
+    `${"2".repeat(40)} success`,
+  ]) {
+    assert.notEqual(run(sha, result), 0);
+  }
+  assert.notEqual(run(sha, `${sha} success`, "no"), 0);
 });
 
 test("API deploys are serialized per environment and prod uses the prod environment", () => {
@@ -153,56 +205,106 @@ test("API prod deploy applies the alert rules with the app manifest", () => {
   assert.equal(rule.labels.namespace, "team-esyfo");
 });
 
-test("API image builds use the pinned monorepo-aware change detector", () => {
-  assert.equal(buildJob.permissions.actions, "read");
-  assert.equal(
-    whatChangedStep.uses,
-    "nais/what-changed@e253615426610a2e873ada19749ca58896f3679f",
+test("the CI scope covers API code, manifests and canceled predecessors", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "lumi-deploy-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const record = changes.steps.find((step) => step.id === "deploy-scope");
+  const upload = changes.steps.find(
+    (step) => step.with?.name === "api-deploy-scope",
   );
-  assert.equal(whatChangedStep.if, "github.event_name != 'workflow_dispatch'");
-  assert.deepEqual(imageBuildInputs, [
-    ".github/workflows/deploy-api.yaml",
-    "apps/lumi-api/Dockerfile",
-    "apps/lumi-api/build.gradle.kts",
-    "apps/lumi-api/gradle.properties",
-    "apps/lumi-api/gradle/**",
-    "apps/lumi-api/gradlew",
-    "apps/lumi-api/gradlew.bat",
-    "apps/lumi-api/settings.gradle.kts",
-    "apps/lumi-api/src/main/**",
-  ]);
-  assert.equal(imageBuildSteps.length, 4);
-  for (const step of imageBuildSteps) {
-    assert.equal(normalizeExpression(step.if), buildImageExpression);
+  assert.equal(upload.if, record.if);
+  assert.equal(
+    upload.with.path,
+    `${expression("runner.temp")}/api-deploy-scope`,
+  );
+  assert.equal(
+    changes.outputs.api,
+    expression("steps.deploy-scope.outputs.api || steps.filter.outputs.api"),
+  );
+  assert.equal(record.env.API_REQUIRED, expression("steps.filter.outputs.api"));
+  assert.equal(
+    record.env.API_IMAGE_REQUIRED,
+    expression("steps.filter.outputs.api_image"),
+  );
+  assert.equal(
+    record.env.API_DEPLOY_REQUIRED,
+    expression("steps.filter.outputs.api_deploy"),
+  );
+  assert.deepEqual(workflow.on.pull_request.paths, filters.api_image);
+  const buildSteps = buildJob.steps.slice(1);
+  assert.equal(buildSteps.length, 4);
+  for (const step of buildSteps)
+    assert.equal(
+      step.if,
+      "needs.deployment-scope.outputs.scope != 'manifests'",
+    );
+  const env = {
+    ...process.env,
+    RUNNER_TEMP: dir,
+    GITHUB_OUTPUT: path.join(dir, "out"),
+    REPOSITORY: "navikt/lumi",
+    BEFORE_SHA: "abc",
+    NODE_REQUIRED: "false",
+    FULL_CHAIN_REQUIRED: "false",
+    DASHBOARD_DEPLOY_REQUIRED: "false",
+    RUN_ID: "123",
+    GITHUB_REPOSITORY: "navikt/lumi",
+  };
+  for (const [file, previous, expected] of [
+    ["docs/index.md", 1, "skip"],
+    ["apps/lumi-api/nais/app/prod.yaml", 1, "manifests"],
+    ["apps/lumi-api/nais/alerts/prod.yaml", 1, "manifests"],
+    ["apps/lumi-api/src/main/kotlin/App.kt", 1, "image"],
+    ["apps/lumi-api/build.gradle.kts", 1, "image"],
+    [".github/workflows/deploy-api.yaml", 1, "image"],
+    ["docs/index.md", 0, "image"],
+  ]) {
+    const matches = (key) =>
+      String(filters[key].some((pattern) => path.matchesGlob(file, pattern)));
+    const result = spawnSync(
+      "bash",
+      ["-c", `gh() { echo ${previous}; }\n${record.run}`],
+      {
+        encoding: "utf8",
+        env: {
+          ...env,
+          API_REQUIRED: matches("api"),
+          API_IMAGE_REQUIRED: matches("api_image"),
+          API_DEPLOY_REQUIRED: matches("api_deploy"),
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      readFileSync(path.join(dir, "api-deploy-scope"), "utf8").trim(),
+      expected,
+    );
+    if (expected !== "skip")
+      assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /^api=true$/m);
+    writeFileSync(env.GITHUB_OUTPUT, "");
   }
-});
-
-test("API image build classification covers manifest, code, mixed, and manual changes", () => {
-  assert.equal(shouldBuildImage(["apps/lumi-api/nais/app/prod.yaml"]), false);
-  assert.equal(
-    shouldBuildImage([
-      "apps/lumi-api/nais/app/prod.yaml",
-      "docs/dashboard/tilgang.md",
-    ]),
-    false,
-  );
-  assert.equal(
-    shouldBuildImage([
-      "apps/lumi-api/src/main/kotlin/no/nav/lumi/Application.kt",
-    ]),
-    true,
-  );
-  assert.equal(
-    shouldBuildImage([
-      "apps/lumi-api/nais/app/prod.yaml",
-      "apps/lumi-api/src/main/resources/logback.xml",
-    ]),
-    true,
-  );
-  assert.equal(
-    shouldBuildImage(["apps/lumi-api/nais/app/prod.yaml"], "workflow_dispatch"),
-    true,
-  );
+  const download = scopeJob.steps[0].run;
+  for (const scope of ["image", "skip", "manifests", "bad", ""]) {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `
+      gh() {
+        [[ "$*" == 'run download 123 --repo navikt/lumi --name api-deploy-scope --dir '* ]] || return 1
+        mkdir -p "$RUNNER_TEMP/scope"
+        echo "$SCOPE" > "$RUNNER_TEMP/scope/api-deploy-scope"
+      }
+      ${download}`,
+      ],
+      { encoding: "utf8", env: { ...env, SCOPE: scope } },
+    );
+    assert.equal(
+      result.status === 0,
+      ["image", "skip", "manifests"].includes(scope),
+      scope,
+    );
+  }
 });
 
 test("API deploys use WORKLOAD_IMAGE and manifests do not template an image", () => {

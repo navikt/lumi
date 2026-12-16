@@ -119,8 +119,12 @@ bare hvis utfallet varer i fem minutter.
    lenger enn vinduet, eller startet det utenfor, følger du
    [runbooken for database recovery](./database-recovery.md).
 4. Startet utfallet med en deploy, kjører du `deploy-api.yaml` eller
-   `deploy-dashboard.yaml` manuelt mot `prod` med forrige fungerende commit som
-   `ref`. Flyway-migreringer rulles ikke tilbake. Hver app har én deploykø per
+   `deploy-dashboard.yaml` manuelt fra `main` med `prod` som mål. Bruk hele
+   SHA-en til en tidligere fungerende commit på `main` som `ref`. Siste
+   CI-kjøring for push til `main` på den commiten må ha bestått. Uten
+   `ref` velges commiten som startet kjøringen. Etter grønn CI og
+   vellykket deploy til dev går versjonen automatisk til prod.
+   Flyway-migreringer rulles ikke tilbake. Hver app har én deploykø per
    miljø med plass til én ventende deploy, og den som havner i køen sist,
    erstatter den som venter. En tilbakerulling som venter, kan derfor bli erstattet av et nytt
    push-deploy. Stans merging til `main` til tilbakerullingen er ferdig, og

@@ -26,11 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'merge_group'
     outputs:
-      node: ${{ steps.dashboard-scope.outputs.node || steps.filter.outputs.node }}
-      api: ${{ steps.filter.outputs.api }}
+      node: ${{ steps.deploy-scope.outputs.node || steps.filter.outputs.node }}
+      api: ${{ steps.deploy-scope.outputs.api || steps.filter.outputs.api }}
       docs: ${{ steps.filter.outputs.docs }}
-      full_chain: ${{ steps.dashboard-scope.outputs.full_chain || steps.filter.outputs.full_chain }}
-      dashboard_deploy: ${{ steps.dashboard-scope.outputs.required || steps.filter.outputs.dashboard_deploy }}
+      full_chain: ${{ steps.deploy-scope.outputs.full_chain || steps.filter.outputs.full_chain }}
+      dashboard_deploy: ${{ steps.deploy-scope.outputs.required || steps.filter.outputs.dashboard_deploy }}
       app_manifests_only: ${{ steps.app-manifests.outputs.outside == 'false' }}
       release_guards: ${{ steps.filter.outputs.release_guards }}
     permissions:
@@ -93,6 +93,19 @@ jobs:
               - 'packages/lumi-survey/**'
               - 'packages/lumi-types/**'
               - 'scripts/lumi-full-chain-e2e.sh'
+            api_deploy:
+              - 'apps/lumi-api/**'
+              - '.github/workflows/deploy-api.yaml'
+            api_image:
+              - '.github/workflows/deploy-api.yaml'
+              - 'apps/lumi-api/Dockerfile'
+              - 'apps/lumi-api/build.gradle.kts'
+              - 'apps/lumi-api/gradle.properties'
+              - 'apps/lumi-api/gradle/**'
+              - 'apps/lumi-api/gradlew'
+              - 'apps/lumi-api/gradlew.bat'
+              - 'apps/lumi-api/settings.gradle.kts'
+              - 'apps/lumi-api/src/main/**'
             dashboard_deploy:
               - '.github/workflows/deploy-dashboard.yaml'
               - '.npmrc'
@@ -125,10 +138,13 @@ jobs:
             outside:
               - '!apps/lumi-api/nais/app/**'
               - '!apps/lumi-submission-proxy/nais/**'
-      - name: Record dashboard deployment scope
-        id: dashboard-scope
+      - name: Record deployment scope
+        id: deploy-scope
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
+          API_REQUIRED: ${{ steps.filter.outputs.api }}
+          API_DEPLOY_REQUIRED: ${{ steps.filter.outputs.api_deploy }}
+          API_IMAGE_REQUIRED: ${{ steps.filter.outputs.api_image }}
           DASHBOARD_DEPLOY_REQUIRED: ${{ steps.filter.outputs.dashboard_deploy }}
           NODE_REQUIRED: ${{ steps.filter.outputs.node }}
           FULL_CHAIN_REQUIRED: ${{ steps.filter.outputs.full_chain }}
@@ -137,6 +153,13 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
+          api_required="$API_REQUIRED"
+          api_scope=skip
+          if [[ "$API_IMAGE_REQUIRED" == true ]]; then
+            api_scope=image
+          elif [[ "$API_DEPLOY_REQUIRED" == true ]]; then
+            api_scope=manifests
+          fi
           required="$DASHBOARD_DEPLOY_REQUIRED"
           node_required="$NODE_REQUIRED"
           full_chain_required="$FULL_CHAIN_REQUIRED"
@@ -157,12 +180,16 @@ jobs:
               --jq 'length' || true
           )"
           if [[ "$previous_success_count" != "1" ]]; then
+            api_required=true
+            api_scope=image
             required=true
             node_required=true
             full_chain_required=true
             echo "::warning::Previous main commit has no successful CI run; validating and deploying the cumulative head"
           fi
 
+          printf '%s\n' "$api_scope" > "$RUNNER_TEMP/api-deploy-scope"
+          echo "api=$api_required" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/dashboard-deploy-scope"
           printf '%s\n' "$required" > "$RUNNER_TEMP/dashboard-deploy-scope/required"
           {
@@ -170,6 +197,15 @@ jobs:
             echo "node=$node_required"
             echo "full_chain=$full_chain_required"
           } >> "$GITHUB_OUTPUT"
+      - name: Publish API deployment scope
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-deploy-scope
+          path: ${{ runner.temp }}/api-deploy-scope
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       - name: Publish dashboard deployment scope
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
