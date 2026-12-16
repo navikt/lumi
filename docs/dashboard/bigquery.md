@@ -273,11 +273,15 @@ Tidspunktene er i norsk tid. Er de ulike, kommer tabellene fra ulike kjøringer.
 
 ## Endre eller stoppe eksporten {#stopp}
 
+Lumi registrerer hvem som opprettet eksporten og hvem som sist lagret innstillingene, med tidspunkt for begge deler. Vi bruker Nav-identen deres eller e-postadressen hvis Nav-identen mangler. Opplysningene følger ikke med til BigQuery. Bytter dere datasett, beholder Lumi opplysningene om hvem som opprettet eksporten.
+
 Under **Innstillinger** kan dere bytte prosjekt eller datasett og slå fritekst av eller på. Når dere velger **Lagre endringer**, sjekker Lumi det nye datasettet før endringen lagres, og sletter Lumis tabeller i det gamle. Bytter dere prosjekt eller datasett, forsvinner tilgangene til de gamle tabellene, og `innsending_id` får nye verdier.
 
 **Stopp eksporten** sletter Lumis tabeller og innstillingene. Datasettet og viewene i det blir stående. Tilgangene til Lumis tabeller forsvinner, og views, dataprodukter, Metabase-spørsmål og datafortellinger som bruker tabellene, slutter å virke. Setter dere opp eksporten igjen senere, får `innsending_id` nye verdier.
 
 Kan ikke Lumi slette tabellene med en gang, for eksempel fordi en kjøring pågår, viser siden **Lumi stopper eksporten** til Lumi er ferdig. Det tar som regel noen minutter. Til da kan dere ikke endre eksporten eller sette den opp igjen. Har Lumi mistet tilgangen til datasettet eller ikke fått slettet tabellene etter to døgn, gir Lumi opp. Tabellene forsvinner da av seg selv sju dager etter at Lumi sist skrev dem.
+
+Når Lumi har stoppet eksporten, slettes innstillingene og opplysningene om de ansatte som lagret dem. Har eksporten kjørt, beholder Lumi teamnavnet og tidspunktet da siste kjøring startet. Dermed gjelder femminuttersgrensen også hvis dere starter eksporten på nytt.
 
 ## Når noe feiler {#feil}
 
