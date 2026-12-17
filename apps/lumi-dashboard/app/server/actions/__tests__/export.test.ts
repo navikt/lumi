@@ -1,3 +1,4 @@
+// @vitest-environment node
 import readExcelFile from "read-excel-file/node";
 import { describe, expect, it } from "vitest";
 
