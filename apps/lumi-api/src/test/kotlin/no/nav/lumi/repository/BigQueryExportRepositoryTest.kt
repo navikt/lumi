@@ -229,6 +229,29 @@ class BigQueryExportRepositoryTest : FunSpec({
         repository.delete("team-a") shouldBe true
     }
 
+    test("the creator survives a move but neither identity survives a completed stop") {
+        fun identities() = TestDatabase.dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                "SELECT created_by, updated_by FROM bigquery_export.destinations WHERE team = ?",
+            ).use { statement ->
+                statement.setString(1, "team-a")
+                statement.executeQuery().use { rows ->
+                    if (rows.next()) rows.getString("created_by") to rows.getString("updated_by") else null
+                }
+            }
+        }
+
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.update("team-a", "team-a-prod-1234", "lumi_ny", false, "B234567", now.plusSeconds(1))
+        repository.markStopping("team-a", now.plusSeconds(2)) shouldBe true
+        identities() shouldBe ("A123456" to "B234567")
+
+        repository.delete("team-a", onlyIfStopping = true) shouldBe true
+        identities().shouldBeNull()
+        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", false, "C345678", now.plusSeconds(3))
+        identities() shouldBe ("C345678" to "C345678")
+    }
+
     test("the latest run start per team stays when the export is moved, stopped and set up again") {
         repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(5)).shouldNotBeNull().teamLastRunStartedAt shouldBe now.plusSeconds(5)

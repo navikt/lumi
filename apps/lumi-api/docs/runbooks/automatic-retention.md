@@ -23,6 +23,10 @@ gauge across pods because inactive replicas can retain stale values. The
 log is the global result; a latest `Automatic retention failed` entry means the
 result is unknown.
 
+For drafts, shared versions, markers, archive metadata, export settings and
+analysis history, see [Opplysninger om ansatte](./employee-data.md). The
+response cleanup does not remove these records.
+
 Cleanup has been enabled in production since #559 (27 August 2026). Follow the
 activation checklist below when enabling it again after an emergency stop.
 

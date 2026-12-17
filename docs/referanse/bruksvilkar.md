@@ -63,7 +63,7 @@ Lumi setter ingen cookies. På nav.no lagres det at brukeren har lukket surveyen
 
 Lumi sletter svar eldre enn tolv måneder i daglige grupper. De eldste svarene slettes først, og det kan ta flere kjøringer å slette alle utløpte svar. Svar dere sletter i dashboardet, fjernes fra databasen med en gang. Det kan fortsatt finnes kopier i sikkerhetskopiene.
 
-Tolvmånedersfristen gjelder svarene. Utkast, delte versjoner og markører har egne slettevalg. Når dere oppretter, endrer eller arkiverer innhold som ansatt, kan Lumi lagre Nav-identen eller e-postadressen deres. Gå gjennom det teamet har lagret, og slett det dere ikke lenger trenger. Se [hva som slettes hvor](/referanse/sikkerhet#lagringstid).
+Når dere avslutter en survey, må dere også gå gjennom det teamet har lagret i Surveyverksted og dashboardet. Lumi kan ha lagret Nav-identen eller e-postadressen til den som gjorde en endring. Tolvmånedersfristen for svar gjelder ikke disse opplysningene. Slett det dere ikke lenger trenger. Se [hva dere kan slette selv, og når dere bør kontakte team eSyfo](/referanse/sikkerhet#opplysninger-om-ansatte).
 
 Setter dere opp BigQuery-eksport, har dere ansvaret for kopien i teamets prosjekt og for hvem som får tilgang til den, se [Teamets ansvar](/dashboard/bigquery#ansvar).
 

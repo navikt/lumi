@@ -491,6 +491,45 @@ class BigQueryExportServiceTest : FunSpec({
         export.status(team).destination.shouldNotBeNull().runState shouldBe BigQueryExportRunState.QUEUED
     }
 
+    test("deleting a survey during upload refreshes both tables and keeps the other survey and its reader") {
+        val gateway = readyGateway()
+        val clock = TestClock()
+        val export = service(gateway, clock = clock, minRunInterval = Duration.ofMinutes(5))
+        val feedbackService = FeedbackService(deletionListener = export::requestRunAfterDeletion)
+        feedback("delete", team, "syfomodiaperson", rating = 4)
+        insertTestFeedbackWithJson(
+            team = team,
+            app = "syfomodiaperson",
+            feedbackJson = """
+                {"surveyId":"keep","answers":[
+                  {"fieldId":"rating","fieldType":"RATING","value":{"type":"rating","rating":3}}
+                ]}
+            """.trimIndent(),
+        )
+        export.save(team, "A123456", request())
+        export.runDueExports() shouldBe 1
+        gateway.grant(project, "lumi", "svar", "user:reader@example.org")
+
+        // The upload already holds a snapshot containing the deleted response.
+        gateway.beforeLoad = {
+            gateway.beforeLoad = null
+            feedbackService.deleteSurveyWithMarkers("modia-kartleggingssporsmal", team) shouldBe 1
+        }
+        clock.now = clock.now.plus(Duration.ofMinutes(5))
+        export.requestRun(team)
+        export.runDueExports() shouldBe 1
+        lines(gateway, "innsendinger") shouldHaveSize 2
+        export.runDueExports() shouldBe 0
+
+        clock.now = clock.now.plus(Duration.ofMinutes(5))
+        export.runDueExports() shouldBe 1
+        for (table in listOf("svar", "innsendinger")) {
+            lines(gateway, table).single().getValue("survey_id").jsonPrimitive.content shouldBe "keep"
+        }
+        gateway.tables.getValue("$project.lumi.svar").grants shouldBe setOf("user:reader@example.org")
+        gateway.tables shouldNotContainKey "$project.lumi.fritekst"
+    }
+
     test("an interrupted run counts as failed and waits for the backoff") {
         val gateway = readyGateway()
         val clock = TestClock()

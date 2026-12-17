@@ -260,3 +260,59 @@ Keep the dev project, run times, aggregate counts and outcomes in the exercise
 record. Do not record response contents or upload session URLs. The local
 `RestBigQueryGatewayTest` simulates interrupted requests. It cannot verify
 Google Cloud permissions or replace the dev exercise.
+
+## Comparing the two pilot teams' results
+
+Start the two-week comparison only after the dev exercise and approval to enable the
+[pilot](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot). Keep free text
+off. Use the existing reader for the old connection. Do not grant anyone new
+access to PostgreSQL for this check.
+
+1. eSyfo shares the [view for the rating question](https://navikt.github.io/lumi/dashboard/bigquery#datamarkedsplassen).
+   iSyfo reads that view and its own `svar` table. Each team checks its latest
+   successful run and [table timestamps](https://navikt.github.io/lumi/dashboard/bigquery#ferskhet).
+   Do not use a failed or stale run. The two teams run separately, so their
+   timestamps need not match each other.
+2. In [bigquery-pilot.sql](./bigquery-pilot.sql), replace `LUMI_PROSJEKT` with the
+   project of the existing connection, and `ESYFO_PROSJEKT` and `ISYFO_PROSJEKT`
+   with the projects hosting the view and table. Adjust the dataset names if needed.
+   Run it in `europe-north1` after both exports finish each day. Keep the results
+   with the pilot team. Small groups must not appear in the published story.
+3. Check all three questions. Each source must have a single export timestamp
+   from today at or after 01:00 Oslo time. A missing timestamp means the source
+   had no matching export rows. Missing results on both sides do not prove agreement.
+   Compare `gammel_total` and `ny_total` first. These are weekly counts per question,
+   repeated on each value row. Never sum them across values. Compare the counts per
+   value next. Divide each by its own question total for shares. For the rating,
+   divide the sum of rating times count by the total. Investigate every `ukjent`
+   before calculating either.
+4. Record the run times, interval and explanations for discrepancies. Check
+   `feil_plass` even when `avvik` is zero. It counts values where the old position
+   held a different question ID or none. Two swapped answers can cancel out.
+
+The query compares the old positions and new IDs on the same surveys and complete
+Oslo days, up to midnight before the run. It excludes the partial day at the
+twelve-month boundary. The first and last ISO weeks may still be incomplete.
+Compare the Lumi part of the story separately from other sources. When reconciling
+with the original totals, also account for other surveys in `bro-frontend` and
+older rows missing the `survey_id` column value. The export reads the ID in the
+payload first.
+
+The connection reads the database now. A shared cutoff does not reproduce the
+export's transaction snapshot. If responses were deleted in between, check again
+after the next successful run. Do not attribute the difference to question order
+without evidence.
+
+## Retiring the connection
+
+Keep the connection until iSyfo has approved the comparison and moved every
+consumer. Check scheduled jobs and saved queries for use of the connection,
+including queries for free text. Remove the connection before retiring
+`esyfo-analyse` in a separately reviewed migration.
+
+Account for both the default privileges from [V9](../../src/main/resources/db/migration/V9__Create_analysis_user.sql)
+and the [repeatable grant](../../src/main/resources/db/migration/R__grant_analysis_privileges.sql).
+Check role memberships and dependencies in each environment. Test both an upgrade
+and a fresh database, including a second Flyway run. Verify that neither the role
+nor its grants return. Decide the remaining [ADR 0007 questions](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
+before expanding the pilot.
