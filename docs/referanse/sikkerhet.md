@@ -41,7 +41,7 @@ Dobbel maskering gjelder bare fritekstsvar. Kontekstfeltene som er markert i tab
 
 Lumi API lagrer ikke hvem som svarte. Tokenet fra appens backend brukes til å sjekke at kallet kommer fra en app med tilgang. Lumi API holder resultatet av tokenkontrollen i minnet og kan gjenbruke det i opptil fem minutter. Utløpte resultater fjernes når API-et slår dem opp eller legger et nytt resultat i minnet. Når tokenet sier hvem brukeren er, bruker API-et en nøkkelbasert hash (HMAC) av brukerens ID for å telle innsendinger per bruker. Hver instans lager en tilfeldig nøkkel ved oppstart. Nøkkelen og tellerne finnes bare i minnet.
 
-Når en intern app bruker on-behalf-of (OBO), kan tokenet inneholde Nav-ident, navn og e-postadresse for den ansatte som er logget inn. Disse opplysningene følger med i resultatet av tokenkontrollen og ligger i minnet like lenge. Lumi API bruker dem ikke ved innsending og lagrer dem ikke i databasen. Henter appen tokenet med client credentials, sier ikke tokenet hvem brukeren er. Se [OBO eller client credentials](/kom-i-gang/koble-til-backend#obo-eller-client-credentials).
+Når en intern app bruker on-behalf-of (OBO), kan tokenet inneholde Nav-ident, navn og e-postadresse for den ansatte som er logget inn. Disse opplysningene følger med i resultatet av tokenkontrollen og ligger i minnet like lenge. Lumi API lagrer ikke disse opplysningene sammen med svaret. Henter appen tokenet med client credentials, sier ikke tokenet hvem brukeren er. Se [OBO eller client credentials](/kom-i-gang/koble-til-backend#obo-eller-client-credentials).
 
 Hvert svar lagres med team, app, tidspunkt og konteksten widgeten sender, som enhetstype, skjermstørrelse og user agent. I små brukergrupper kan dette til sammen gjøre det mulig å kjenne igjen hvem som har svart.
 
@@ -54,8 +54,28 @@ Unngå personopplysninger i søk. Søkeord og fraser vises i adressefeltet og ka
 - Svar slettes automatisk når de er eldre enn tolv måneder. Jobben sletter opptil 2 500 svar i døgnet for alle team til sammen. De eldste svarene slettes først. Er det flere enn 2 500 svar som har passert tolv måneder, blir resten liggende til en senere kjøring.
 - Svar dere sletter i dashboardet, slettes fra databasen med en gang.
 - Surveydefinisjonen, altså spørsmålene og svaralternativene, slettes ikke automatisk.
-- Databasen sikkerhetskopieres hver natt etter Nais' standardoppsett, og sju sikkerhetskopier beholdes. Et slettet svar kan derfor finnes i sikkerhetskopiene i opptil sju døgn. I tillegg tar Nais en daglig katastrofekopi til et miljø utenfor Google Cloud.
 - Har dere satt opp [BigQuery-eksport](/dashboard/bigquery), har Lumi en kopi av svarene i teamets datasett. Sletter dere et svar i dashboardet, forsvinner det fra kopien innen noen minutter når kjøringen lykkes. Hvordan sletting, time travel og utløp virker der, står i [Teamets ansvar](/dashboard/bigquery#ansvar).
+
+### Opplysninger om ansatte
+
+Når dere jobber i Surveyverksted og dashboardet, kan Lumi lagre Nav-ident eller e-postadresse for den som gjorde en endring. Dette gjelder andre opplysninger enn svarene i surveyen. Teamet som har opprettet innholdet, kan rydde i det. Team eSyfo drifter lagringen.
+
+| Hvor | Hva lagres? | Hvordan sletter dere det? |
+| --- | --- | --- |
+| Surveyverksted | Utkastet, hvem som opprettet og sist endret det, delte versjoner og hvem som delte dem | **Slett surveyen** i Surveyverksted fjerner utkastet og alle delte versjoner for hele teamet. Svar i dashboardet og kode som allerede er lagt inn i en app, blir liggende. |
+| Markører i dashboardet | Dato, tekst og hvem som laget markøren | Slett markøren i grafen. Hvis dere sletter hele surveyen i dashboardet, forsvinner også markørene. |
+| Arkivering i dashboardet | Tidspunkt og hvem som arkiverte surveyen | **Gjenopprett** fjerner begge opplysningene. De fjernes også når dere sletter hele surveyen i dashboardet. Arkivering i seg selv sletter ingen svar. |
+| BigQuery-eksport | Hvem som opprettet eksporten, hvem som sist lagret innstillingene og når | Opplysningene fjernes fra Lumi-databasen når Lumi har [stoppet eksporten for hele teamet](/dashboard/bigquery#stopp). |
+
+Den automatiske slettejobben for svar fjerner ikke disse opplysningene. Sjekk derfor også Surveyverksted og markørene når dere avslutter en survey. Se [sletting av svar](/dashboard/visninger#tilbakemeldinger) og [arkiverte surveyer](/dashboard/visninger#arkiverte).
+
+For det eldre analyseproduktet fører Lumi en egen endringshistorikk med hvem som utførte handlingen, tidspunkt og type endring. Den kan ikke redigeres eller slettes fra dashboardet. Kontakt team eSyfo ved spørsmål om denne historikken.
+
+### Driftslogger og sikkerhetskopier
+
+Team eSyfo har [ansvaret for innholdet i applikasjonsloggene](https://docs.nais.io/legal/nais-pvk/) fra API-et og dashboardet. Lumi sender loggene til [Grafana Loki](https://docs.nais.io/observability/logging/how-to/loki/) og [nav-logs](https://docs.nais.io/observability/logging/how-to/nav-logs-dashboards/). Tilgang til dashboardet gir ikke i seg selv tilgang til loggene. For nav-logs kreves det egne tilganger som dere kan be personallederen om. Sletting av svar endrer ikke driftsloggene.
+
+[Nais beskriver standardoppsettet for Cloud SQL](https://docs.nais.io/persistence/cloudsql/reference/#automated-backup) med nattlig sikkerhetskopiering og sju automatiske kopier. Nais tar også en daglig katastrofekopi utenfor Google Cloud. Et slettet svar kan derfor fortsatt finnes i kopier. Antallet automatiske kopier i Cloud SQL sier ikke hvor lenge katastrofekopiene oppbevares.
 
 ## Små utvalg i dashboardet
 

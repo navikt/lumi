@@ -36,19 +36,5 @@ export const previewAnnotations: Preview = {
         date: /Date$/i,
       },
     },
-    options: {
-      storySort: {
-        order: [
-          "Kom i gang",
-          "Plassering",
-          "Datamodell",
-          ["Pages og flyt", "Spørsmålstyper"],
-          "Surveytyper",
-          ["Rating", "Discovery og oppgaver"],
-          "Kompatibilitet",
-          "*",
-        ],
-      },
-    },
   },
 };

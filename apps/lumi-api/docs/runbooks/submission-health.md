@@ -97,6 +97,36 @@ og undersøk om flere apper rammes. Ta opp normal drift når alarmen er borte,
 nye svar blir lagret og [stoppgrensene i ADR 0005](https://github.com/navikt/lumi/blob/main/docs/adr/0005-database-recovery-og-kapasitet.md)
 er kontrollert.
 
+### Antall svar og størrelse på databasen
+
+Velg **prod-gcp** i Grafana Explore og kjør en øyeblikksspørring. Hver
+API-pod måler den samme databasen ett minutt etter oppstart og deretter
+hver time. Bruk den ferskeste målingen. Summerer dere podene, teller dere
+de samme svarene flere ganger.
+
+```promql
+{namespace="team-esyfo",app="lumi-api",__name__=~"lumi_database_(size_bytes|feedback_rows_capped|overdue_rows_capped)"}
+and on (pod) topk(1,
+  lumi_database_sample_timestamp_seconds{namespace="team-esyfo",app="lumi-api"} > time() - 4500
+)
+```
+
+- `lumi_database_feedback_rows_capped` teller alle lagrede svar. 275 711 betyr
+  at grensen på 275 710 er passert. Tellingen stopper der.
+- `lumi_database_size_bytes` er størrelsen på databasen fra
+  `pg_database_size`. Sammenlign med 500 MB i ADR 0005. Diskbruken for hele
+  Cloud SQL-instansen inkluderer også andre filer.
+- `lumi_database_overdue_rows_capped` teller svar eldre enn tolv måneder.
+  2 501 betyr at én daglig kjøring ikke kan slette alle. Ved gjentatte
+  utslag sjekker dere [etterslepet etter hver kjøring](./automatic-retention.md#check-capacity-before-adding-teams).
+
+Tomt resultat betyr at ingen pod har en gyldig måling fra de siste 75 minuttene.
+Ved feil forkaster poden sin forrige måling. Sjekk `Database capacity sample unavailable`
+i loggene og bruk [SQL-spørringen i driftsveiledningen](./database-recovery.md#verifiser-backup-og-omfang)
+hvis dere trenger nøyaktige tall.
+
+### Kapasitetsalarmer
+
 - **LumiSubmissionPressure** krever to minutter med kø i innsendingspoolen
   eller en snittid over ett sekund for minst fem innsendinger i løpet av
   de siste 15 minuttene. Se på `hikaricp_connections_pending` per pod og

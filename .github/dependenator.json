@@ -1,0 +1,12 @@
+{
+  "nightly": true,
+  "automerge": "preview",
+  "allowNais": false,
+  "java": "25",
+  "gradleDirectory": "apps/lumi-api",
+  "command": "pnpm run lint && pnpm run typecheck && pnpm test && (cd apps/lumi-api && ./gradlew test) && (cd apps/lumi-submission-proxy && ./gradlew test)",
+  "network": [],
+  "instructions": "",
+  "profile": "pnpm",
+  "ref": "0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd"
+}

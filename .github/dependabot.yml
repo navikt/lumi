@@ -176,9 +176,15 @@ updates:
       time: "06:00"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
+    # Dependenator genererer og pinner disse filene. Oppdater dem med sync.
+    exclude-paths:
+      - ".github/workflows/dependenator.lock.yml"
+      - ".github/workflows/dependency-validation.yaml"
+      - ".github/workflows/dependenator-automerge.yaml"
     groups:
       actions:
         patterns:
           - "*"
         exclude-patterns:
+          - "navikt/dependenator*"
           - "navikt/teamesyfo-github-actions-workflows*"

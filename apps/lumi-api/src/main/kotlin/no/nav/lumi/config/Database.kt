@@ -214,8 +214,8 @@ internal fun createDataSource(config: ServerEnv.DatabaseEnv, pool: PoolSettings)
         poolName = pool.name
         metricsTrackerFactory = MicrometerMetricsTrackerFactory(appMicrometerRegistry)
         
-        // Validation
-        connectionTestQuery = "SELECT 1"
+        // Use pgJDBC's isValid(). With autocommit off, a SELECT here would
+        // start a transaction before the borrower can choose read-only mode.
         validationTimeout = minOf(2_000L, pool.connectionTimeoutMillis)
     }
     

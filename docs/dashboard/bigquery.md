@@ -103,16 +103,19 @@ Nav er behandlingsansvarlig. På vegne av Nav har dere ansvaret for kopien i tea
 
 Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er filtrert på app og survey. Lumis tabeller har svar fra alle teamets apper og surveyer, så de bør ikke deles direkte.
 
-1. Lag et view i datasettet for det dere vil dele. Dette viewet har bare svarene fra appen `bro-frontend`:
+1. Lag et view i datasettet. Velg bare kolonnene det andre teamet trenger. I dette eksempelet skal teamet se fordelingen av vurderinger per uke for ett spørsmål i én survey.
 
    ```sql
-   CREATE OR REPLACE VIEW `PROSJEKT.lumi.svar_bro_frontend` AS
-   SELECT *
+   CREATE VIEW `PROSJEKT.lumi.vurderinger_bro_kartlegging` AS
+   SELECT innsendt_dato, app, survey_id, sporsmal_id, rating_verdi, oppdatert_tidspunkt
    FROM `PROSJEKT.lumi.svar`
    WHERE app = 'bro-frontend'
+     AND survey_id = 'bro-kartleggingssporsmal'
+     AND sporsmal_id = 'opplevelse'
+     AND sporsmal_type = 'RATING'
    ```
 
-   Legg til `AND survey_id = 'SURVEY'` for å dele bare én survey. Skal `innsendinger` også deles, lager dere et view av den på samme måte.
+   Bytt ut navnene og ID-ene med deres egne. Sjekk hva viewet viser før dere gir tilgang. Hvis dere bare filtrerer på app, deler dere svar fra alle surveyene i appen, også dem dere lager senere.
 2. Gå til [Datamarkedsplassen](https://data.ansatt.nav.no/dataproduct/new) og legg til et nytt dataprodukt. Velg teamets gruppe og skriv hva dataene kan brukes til. Skriv også dette i beskrivelsen: «Lumi vet ikke hvem som svarte, så svarene er ikke filtrert for kode 6 og 7.»
 3. Legg til viewene som datasett i dataproduktet, og velg at de inneholder personopplysninger. Datamarkedsplassen autoriserer automatisk et view som bygger på tabeller i samme datasett.
 4. Gi tilgang til dem som skal bruke dataene, eller la dem søke om tilgang. Tilgang kan gis til en bruker, en gruppe eller en service account. De som søker, må ha en behandling i Behandlingskatalogen.
@@ -215,7 +218,11 @@ GROUP BY innsendt_dato, app, survey_id
 ORDER BY innsendt_dato
 ```
 
-Les [Dette påvirker tallene](#tolkning) før dere sammenligner med dashboardet eller med eldre spørringer.
+### Sammenlign med en eldre spørring
+
+Sjekk først [når tabellene ble oppdatert](#ferskhet). Sammenlign én uke om gangen med samme app, survey og datointervall. Bruk `innsendt_dato` for å få samme ukegrense i norsk tid. Eksporten tar bare med de siste tolv månedene, så den eldste uka kan være ufullstendig.
+
+Sjekk hvordan den gamle spørringen finner spørsmålet. Hvis den leser det første svaret og brukeren hopper over det første spørsmålet, kan svaret på neste spørsmål bli telt på feil sted. Bruk `sporsmal_id` og sammenlign antallet som svarte på hvert spørsmål før dere sammenligner andeler. Se også [Dette påvirker tallene](#tolkning).
 
 ## Lag en datafortelling {#datafortelling}
 
@@ -266,11 +273,15 @@ Tidspunktene er i norsk tid. Er de ulike, kommer tabellene fra ulike kjøringer.
 
 ## Endre eller stoppe eksporten {#stopp}
 
+Lumi registrerer hvem som opprettet eksporten og hvem som sist lagret innstillingene, med tidspunkt for begge deler. Vi bruker Nav-identen deres eller e-postadressen hvis Nav-identen mangler. Opplysningene følger ikke med til BigQuery. Bytter dere datasett, beholder Lumi opplysningene om hvem som opprettet eksporten.
+
 Under **Innstillinger** kan dere bytte prosjekt eller datasett og slå fritekst av eller på. Når dere velger **Lagre endringer**, sjekker Lumi det nye datasettet før endringen lagres, og sletter Lumis tabeller i det gamle. Bytter dere prosjekt eller datasett, forsvinner tilgangene til de gamle tabellene, og `innsending_id` får nye verdier.
 
 **Stopp eksporten** sletter Lumis tabeller og innstillingene. Datasettet og viewene i det blir stående. Tilgangene til Lumis tabeller forsvinner, og views, dataprodukter, Metabase-spørsmål og datafortellinger som bruker tabellene, slutter å virke. Setter dere opp eksporten igjen senere, får `innsending_id` nye verdier.
 
 Kan ikke Lumi slette tabellene med en gang, for eksempel fordi en kjøring pågår, viser siden **Lumi stopper eksporten** til Lumi er ferdig. Det tar som regel noen minutter. Til da kan dere ikke endre eksporten eller sette den opp igjen. Har Lumi mistet tilgangen til datasettet eller ikke fått slettet tabellene etter to døgn, gir Lumi opp. Tabellene forsvinner da av seg selv sju dager etter at Lumi sist skrev dem.
+
+Når Lumi har stoppet eksporten, slettes innstillingene og opplysningene om de ansatte som lagret dem. Har eksporten kjørt, beholder Lumi teamnavnet og tidspunktet da siste kjøring startet. Dermed gjelder femminuttersgrensen også hvis dere starter eksporten på nytt.
 
 ## Når noe feiler {#feil}
 
