@@ -45,13 +45,6 @@ updates:
       # the Docker images), not the newest Node.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # Vitest 5 changed Assertion<T> to Assertion<R, T>. @testing-library/jest-dom
-      # still extends Assertion<T>, so its matchers disappear from the types.
-      # Remove these when jest-dom supports Vitest 5.
-      - dependency-name: "vitest"
-        versions: [">=5"]
-      - dependency-name: "@vitest/*"
-        versions: [">=5"]
     # A dependency goes in the first group it matches, so the order matters.
     groups:
       # @tanstack/react-start pins exact router versions. Updating the router
