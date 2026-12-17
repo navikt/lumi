@@ -27,7 +27,7 @@ updates:
       - github-npm-nais
     schedule:
       interval: "weekly"
-      time: "06:00"
+      time: "01:14"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     # Keep version ranges that already allow the update and move only the
@@ -105,7 +105,7 @@ updates:
       - nav-maven-mirror
     schedule:
       interval: "weekly"
-      time: "06:00"
+      time: "01:14"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     ignore:
@@ -123,7 +123,7 @@ updates:
     directory: "/apps/lumi-submission-proxy"
     schedule:
       interval: "weekly"
-      time: "06:00"
+      time: "01:14"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     ignore:
@@ -150,7 +150,7 @@ updates:
       - "/apps/lumi-submission-proxy"
     schedule:
       interval: "weekly"
-      time: "06:00"
+      time: "01:14"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     ignore:
@@ -170,7 +170,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      time: "06:00"
+      time: "01:14"
       timezone: Europe/Oslo
     open-pull-requests-limit: 10
     # Dependenator genererer og pinner disse filene. Oppdater dem med sync.
