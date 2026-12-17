@@ -25,12 +25,7 @@ import { surveyTypeName } from "~/utils/surveyType";
 import styles from "./verksted.module.css";
 
 export type ShareStatus =
-  | "ready"
-  | "saving"
-  | "invalid"
-  | "missing"
-  | "save-uncertain"
-  | "save-error";
+  "ready" | "saving" | "invalid" | "missing" | "save-uncertain" | "save-error";
 
 export interface ShareDialogProps {
   open: boolean;

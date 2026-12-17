@@ -136,8 +136,7 @@ const typesWithFixedQuestions = [
 ] as const;
 
 export type SurveyTypeChange =
-  | (typeof typesWithFixedQuestions)[number]
-  | "custom";
+  (typeof typesWithFixedQuestions)[number] | "custom";
 
 /**
  * The survey types the draft can change to without losing or adding
