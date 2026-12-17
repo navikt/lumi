@@ -12,16 +12,12 @@ interface ReleaseVerificationEnvironment {
 }
 
 export type ReleaseVerificationAttemptStatus =
-  | "idle"
-  | "sending"
-  | "success"
-  | "error";
+  "idle" | "sending" | "success" | "error";
 
 export type WidgetProbePhase = "initial" | "closing";
 export type ReleaseVerificationPhase = WidgetProbePhase | "app-token";
 export type ReleaseVerificationProfile =
-  | "local-full-chain"
-  | "dev-authenticated-roundtrip";
+  "local-full-chain" | "dev-authenticated-roundtrip";
 export type ReleaseVerificationCheckStatus = "pending" | "passed" | "failed";
 
 export interface ReleaseVerificationPreflightEvidence {

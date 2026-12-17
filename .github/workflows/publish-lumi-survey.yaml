@@ -43,8 +43,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
         env:
-          # Repo uses .npmrc with ${NPM_AUTH_TOKEN}
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
           NODE_AUTH_TOKEN: ${{ github.token }}
       - name: Dependency audit (production)
         run: pnpm audit --prod --audit-level=high
@@ -219,6 +219,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: package.json
+          registry-url: https://npm.pkg.github.com
           package-manager-cache: false
 
       - name: Download verified release artifact

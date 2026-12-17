@@ -15,11 +15,6 @@ concurrency:
 permissions:
   contents: read
 
-# .npmrc reads ${NPM_AUTH_TOKEN}. An empty default keeps pnpm from warning on
-# every step that does not talk to GitHub Packages; install steps override it.
-env:
-  NPM_AUTH_TOKEN: ""
-
 jobs:
   changes:
     name: Detect changes
@@ -283,6 +278,7 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
       - name: Check lumi-survey release drift
         run: pnpm run test:release-guards && pnpm run check:lumi-survey-release-drift
       - name: Dependency audit (production)
@@ -308,6 +304,8 @@ jobs:
         uses: ./.github/actions/install-playwright
       - name: Survey layout tests
         run: pnpm run e2e:survey
+      - name: Verify dashboard asset integrity in Chromium
+        run: pnpm --filter lumi-dashboard run test:integrity
 
   # Each shard gets its own Vite server and mock data. Running several
   # workers against one server can mix state between tests.
@@ -334,6 +332,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter lumi-dashboard...
         env:
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
       - run: pnpm --filter @navikt/lumi-types run build
       - name: Install Playwright
         timeout-minutes: 10
@@ -376,6 +375,7 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
       - name: Run release guards
         run: pnpm run test:release-guards
 
@@ -435,6 +435,7 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
       - name: Install Playwright
         timeout-minutes: 10
         uses: ./.github/actions/install-playwright
@@ -471,5 +472,6 @@ jobs:
         run: pnpm install --filter lumi-docs --frozen-lockfile
         env:
           NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
       - name: Build docs
         run: pnpm --filter lumi-docs run build

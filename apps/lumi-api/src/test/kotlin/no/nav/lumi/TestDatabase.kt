@@ -8,7 +8,9 @@ import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.containers.wait.strategy.HostPortWaitStrategy
 import javax.sql.DataSource
 
-class PsqlContainer : PostgreSQLContainer<PsqlContainer>("postgres:17-alpine")
+class PsqlContainer : PostgreSQLContainer<PsqlContainer>(
+    "postgres:${System.getProperty("lumi.postgresMajor", "17")}-alpine"
+)
 
 /**
  * Test database configuration using Testcontainers.

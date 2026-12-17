@@ -1,13 +1,13 @@
 # Local full-chain stack for Lumi:
 # browser -> lumi-survey -> submission-proxy -> lumi-api -> Postgres -> dashboard.
 #
-# Start everything with `docker compose up --build` (or `npm run local:up`).
+# Start everything with `docker compose up --build` (or `pnpm run local:up`).
 # The explicit LUMI_LOCAL_AUTH_BYPASS flags are fail-closed and must never be
 # copied to a deployed environment. See scripts/README.md for the workflow.
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: lumi-postgres
     environment:
       POSTGRES_DB: lumi
@@ -16,7 +16,7 @@ services:
     ports:
       - "127.0.0.1:${LUMI_POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
-      - lumi-postgres-data:/var/lib/postgresql/data
+      - lumi-postgres-18-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lumi -d lumi"]
       interval: 3s
@@ -88,7 +88,7 @@ services:
       - "127.0.0.1:${LUMI_DEMO_HOST_PORT:-3001}:8080"
 
 volumes:
-  lumi-postgres-data:
+  lumi-postgres-18-data:
 
 secrets:
   npm_token:

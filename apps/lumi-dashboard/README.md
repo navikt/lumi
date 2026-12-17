@@ -53,7 +53,7 @@ pnpm run dev
 ### Forutsetninger
 
 - Node.js 26.15.0 eller nyere i 26-serien
-- pnpm 11+
+- [pnpm 12 med lesetilgang til GitHub Packages](../../README.md#utvikling)
 
 ### Oppsett
 
@@ -140,3 +140,21 @@ app/
 ├── styles/             # Global CSS og tokens
 └── mock/               # MSW mock-data og handlers
 ```
+
+
+## Integritet for filer fra CDN
+
+Produksjonsbygget beregner SHA-384 av ferdig JS og CSS før opplasting.
+Serveren leverer kontrollsummene i HTML med samme nonce som resten av siden.
+Inngangsfilen, stilarket og forhåndslastede moduler har SRI-attributter.
+Et [importkart med integritetsdata](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap#integrity_metadata_map)
+dekker også moduler som nettleseren først henter når brukeren bytter side.
+Denne kontrollen av dynamiske importer krever Chrome eller Edge 127,
+Firefox 138 eller Safari 18 eller nyere. Eldre nettlesere kan overse kartet.
+
+Vi samler CSS i ett stilark fordi Vite ellers legger til stilark uten
+kontrollsum ved navigasjon. JavaScript er fortsatt delt per rute.
+`pnpm run test:integrity` bygger dashboardet med testdata og bruker Chromium
+mot lokale kopier av CDN-filene. Testene kontrollerer at dashboardet virker
+og at nettleseren avviser endringer i inngangsfilen, stilarket og en modul
+som hentes ved navigasjon. Kjør dem også når TanStack eller Vite oppgraderes.

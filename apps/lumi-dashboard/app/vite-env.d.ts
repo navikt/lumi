@@ -20,3 +20,8 @@ declare module "*.css" {
 }
 
 declare module "@navikt/ds-css";
+
+declare module "virtual:lumi-integrity" {
+  const integrity: Record<string, string> | undefined;
+  export default integrity;
+}

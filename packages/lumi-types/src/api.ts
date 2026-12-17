@@ -133,18 +133,10 @@ export interface SubmissionCreatedResponse {
 // ============================================
 
 export type FieldType =
-  | "RATING"
-  | "TEXT"
-  | "SINGLE_CHOICE"
-  | "MULTI_CHOICE"
-  | "DATE";
+  "RATING" | "TEXT" | "SINGLE_CHOICE" | "MULTI_CHOICE" | "DATE";
 
 export type SurveyType =
-  | "rating"
-  | "topTasks"
-  | "discovery"
-  | "taskPriority"
-  | "custom";
+  "rating" | "topTasks" | "discovery" | "taskPriority" | "custom";
 
 export interface ChoiceOption {
   id: string;

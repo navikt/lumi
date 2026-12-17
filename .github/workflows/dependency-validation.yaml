@@ -38,14 +38,14 @@ jobs:
       pull-requests: read
       security-events: read
       statuses: read
-    uses: navikt/teamesyfo-github-actions-workflows/.github/workflows/dependency-validation.yaml@09b98f5a8294485945eee7582a2f184881c54987 # v1.8.2
+    uses: navikt/dependenator/.github/workflows/dependency-validation.yaml@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
     with:
       pr-number: ${{ inputs.pr-number }}
       head-sha: ${{ inputs.head-sha }}
       profile: pnpm
-      command: pnpm run lint && pnpm run typecheck && pnpm test && (cd apps/lumi-api && ./gradlew test) && (cd apps/lumi-submission-proxy && ./gradlew test)
-      gradle-directory: apps/lumi-api
-      java-version: '25'
+      command: "pnpm run lint && pnpm run typecheck && pnpm test && (cd apps/lumi-api && ./gradlew test) && (cd apps/lumi-submission-proxy && ./gradlew test)"
+      gradle-directory: "apps/lumi-api"
+      java-version: "25"
 
   report:
     needs: validate
@@ -54,13 +54,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
-      # Sets the required checks when PR CI waits for approval.
-      checks: write
       # GitHub requires contents: write to change a PR's draft status.
       contents: write
       pull-requests: write
     steps:
-      - uses: navikt/teamesyfo-github-actions-workflows/actions/dependency-validation-report@09b98f5a8294485945eee7582a2f184881c54987 # v1.8.2
+      - uses: navikt/dependenator/actions/dependency-validation-report@0bd49b7ad4962f840b13cd263f54ae7c0f1e7bcd
         with:
           pr-number: ${{ inputs.pr-number }}
           head-sha: ${{ inputs.head-sha }}

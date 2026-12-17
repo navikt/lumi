@@ -206,7 +206,7 @@ internal fun createDataSource(config: ServerEnv.DatabaseEnv, pool: PoolSettings)
         password = config.password
         maximumPoolSize = pool.maximumPoolSize
         minimumIdle = pool.minimumIdle
-        idleTimeout = 30000
+        if (pool.minimumIdle < pool.maximumPoolSize) idleTimeout = 30_000
         connectionTimeout = pool.connectionTimeoutMillis
         maxLifetime = 1800000
         isAutoCommit = false
@@ -214,8 +214,8 @@ internal fun createDataSource(config: ServerEnv.DatabaseEnv, pool: PoolSettings)
         poolName = pool.name
         metricsTrackerFactory = MicrometerMetricsTrackerFactory(appMicrometerRegistry)
         
-        // Validation
-        connectionTestQuery = "SELECT 1"
+        // Use pgJDBC's isValid(). With autocommit off, a SELECT here would
+        // start a transaction before the borrower can choose read-only mode.
         validationTimeout = minOf(2_000L, pool.connectionTimeoutMillis)
     }
     

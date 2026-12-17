@@ -5,8 +5,7 @@ const DOCS_URL =
   "https://navikt.github.io/lumi/kom-i-gang/konfigurer-survey#send-svarene";
 
 export type EndpointResolution =
-  | { ok: true; url: string }
-  | { ok: false; problem: string };
+  { ok: true; url: string } | { ok: false; problem: string };
 
 /** True when `transport` is an object with its own `submit` function. */
 export function isCustomTransport(

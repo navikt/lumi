@@ -127,6 +127,9 @@ tasks.named<JavaExec>("run") {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    val postgresMajor = providers.gradleProperty("postgresMajor").getOrElse("17")
+    require(postgresMajor in setOf("17", "18")) { "Expected -PpostgresMajor=17 or 18" }
+    systemProperty("lumi.postgresMajor", postgresMajor)
     // Tests run outside NAIS (no NAIS_CLUSTER_NAME), so explicitly opt in to the
     // local-mode auth bypass — ServerEnv.requireValidLocalAuthPolicy is fail-closed.
     environment("LUMI_LOCAL_AUTH_BYPASS", "true")
