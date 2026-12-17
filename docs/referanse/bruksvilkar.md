@@ -111,7 +111,6 @@ Gå gjennom sjekklisten før dere lanserer en survey:
 
 - [ ] Teamet har en egen kopi av [etterlevelsesmalen (E726)](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a), fylt ut for deres bruk
 - [ ] Dere har vurdert om dere trenger en PVK
-- [ ] På åpne sider på nav.no har dere vurdert om plasseringen eller spørsmålene retter surveyen mot brukere med kode 6 eller 7. Dere har avklart eventuell tvil med personvernombudet.
 - [ ] Spørsmålene er ikke laget for å samle inn personopplysninger
 - [ ] Varselet om personopplysninger vises ved fritekstfeltene
 - [ ] URL-er og pathname dere samler inn, inneholder ikke sensitive parametere som fødselsnummer eller tokens
