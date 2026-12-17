@@ -45,6 +45,10 @@ updates:
       # the Docker images), not the newest Node.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # These releases bring in archiver-node 8 and vulnerable minimatch 10.
+      # Check that the next release resolves GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
+      - dependency-name: "write-excel-file"
+        versions: [">=4.1.2 <=4.1.17"]
     # A dependency goes in the first group it matches, so the order matters.
     groups:
       # @tanstack/react-start pins exact router versions. Updating the router
