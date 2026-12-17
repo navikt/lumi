@@ -56,20 +56,23 @@ Unngå personopplysninger i søk. Søkeord og fraser vises i adressefeltet og ka
 - Surveydefinisjonen, altså spørsmålene og svaralternativene, slettes ikke automatisk.
 - Har dere satt opp [BigQuery-eksport](/dashboard/bigquery), har Lumi en kopi av svarene i teamets datasett. Sletter dere et svar i dashboardet, forsvinner det fra kopien innen noen minutter når kjøringen lykkes. Hvordan sletting, time travel og utløp virker der, står i [Teamets ansvar](/dashboard/bigquery#ansvar).
 
-### Opplysninger om ansatte
+### Opplysninger om ansatte {#opplysninger-om-ansatte}
 
-Når dere jobber i Surveyverksted og dashboardet, kan Lumi lagre Nav-ident eller e-postadresse for den som gjorde en endring. Dette gjelder andre opplysninger enn svarene i surveyen. Teamet som har opprettet innholdet, kan rydde i det. Team eSyfo drifter lagringen.
+Lumi kan lagre Nav-identen eller e-postadressen til den som gjorde en endring. Den automatiske slettejobben for svar fjerner ikke disse opplysningene. De kan derfor bli liggende etter at det siste svaret er slettet.
 
 | Hvor | Hva lagres? | Hvordan sletter dere det? |
 | --- | --- | --- |
-| Surveyverksted | Utkastet, hvem som opprettet og sist endret det, delte versjoner og hvem som delte dem | **Slett surveyen** i Surveyverksted fjerner utkastet og alle delte versjoner for hele teamet. Svar i dashboardet og kode som allerede er lagt inn i en app, blir liggende. |
-| Markører i dashboardet | Dato, tekst og hvem som laget markøren | Slett markøren i grafen. Hvis dere sletter hele surveyen i dashboardet, forsvinner også markørene. |
-| Arkivering i dashboardet | Tidspunkt og hvem som arkiverte surveyen | **Gjenopprett** fjerner begge opplysningene. De fjernes også når dere sletter hele surveyen i dashboardet. Arkivering i seg selv sletter ingen svar. |
+| Utkast i Surveyverksted | Hvem som opprettet utkastet og hvem som sist endret det | **Slett surveyen** fjerner utkastet og alle delte versjoner for hele teamet. Svar i dashboardet og kode i appen blir liggende. |
+| Delte versjoner i Surveyverksted | Hvem som opprettet hver versjon. Dere ser dette under **Opprettet av**. | Versjonene slettes sammen med utkastet. Dere kan ikke slette én versjon for seg. |
+| Markører i dashboardet | Dato, tekst og hvem som laget markøren | Finn markøren i lista **Markører**. Velg **Slett** og deretter **Bekreft slett**. |
+| Arkivering i dashboardet | Tidspunkt og hvem som arkiverte surveyen | [**Gjenopprett**](/dashboard/visninger#arkiverte) fjerner begge opplysningene og gjør surveyen synlig igjen. |
 | BigQuery-eksport | Hvem som opprettet eksporten, hvem som sist lagret innstillingene og når | Opplysningene fjernes fra Lumi-databasen når Lumi har [stoppet eksporten for hele teamet](/dashboard/bigquery#stopp). |
 
-Den automatiske slettejobben for svar fjerner ikke disse opplysningene. Sjekk derfor også Surveyverksted og markørene når dere avslutter en survey. Se [sletting av svar](/dashboard/visninger#tilbakemeldinger) og [arkiverte surveyer](/dashboard/visninger#arkiverte).
+Velger dere [**Slett alle svar**](/dashboard/visninger#tilbakemeldinger) i dashboardet, slettes også markørene og arkiveringsopplysningene for surveyen. Utkastet og de delte versjonene i Surveyverksted blir liggende.
 
-For det eldre analyseproduktet fører Lumi en egen endringshistorikk med hvem som utførte handlingen, tidspunkt og type endring. Den kan ikke redigeres eller slettes fra dashboardet. Kontakt team eSyfo ved spørsmål om denne historikken.
+For det eldre analyseproduktet kan Lumi ha lagret hvem som opprettet eller endret produktet og utkastet, hvem som validerte utkastet og hvem som publiserte en versjon. Endringshistorikken viser hvem som gjorde hva og når. Dere kan ikke redigere eller slette historikken i dashboardet.
+
+Trenger dere å fjerne en ansattopplysning uten å slette innholdet, eller finner dere ikke lenger surveyen i dashboardet? Kontakt team eSyfo i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD). Oppgi team, miljø og hvilken del av Lumi det gjelder. Hold personopplysninger og svarinnhold utenfor kanalen.
 
 ### Driftslogger og sikkerhetskopier
 

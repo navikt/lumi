@@ -63,7 +63,7 @@ Lumi setter ingen cookies. På nav.no lagres det at brukeren har lukket surveyen
 
 Lumi sletter svar eldre enn tolv måneder i daglige grupper. De eldste svarene slettes først, og det kan ta flere kjøringer å slette alle utløpte svar. Svar dere sletter i dashboardet, fjernes fra databasen med en gang. Det kan fortsatt finnes kopier i sikkerhetskopiene.
 
-Tolvmånedersfristen gjelder svarene. Utkast, delte versjoner og markører har egne slettevalg. Når dere oppretter, endrer eller arkiverer innhold som ansatt, kan Lumi lagre Nav-identen eller e-postadressen deres. Gå gjennom det teamet har lagret, og slett det dere ikke lenger trenger. Se [hva som slettes hvor](/referanse/sikkerhet#lagringstid).
+Når dere avslutter en survey, må dere også gå gjennom det teamet har lagret i Surveyverksted og dashboardet. Lumi kan ha lagret Nav-identen eller e-postadressen til den som gjorde en endring. Tolvmånedersfristen for svar gjelder ikke disse opplysningene. Slett det dere ikke lenger trenger. Se [hva dere kan slette selv, og når dere bør kontakte team eSyfo](/referanse/sikkerhet#opplysninger-om-ansatte).
 
 Setter dere opp BigQuery-eksport, har dere ansvaret for kopien i teamets prosjekt og for hvem som får tilgang til den, se [Teamets ansvar](/dashboard/bigquery#ansvar).
 
@@ -111,6 +111,7 @@ Gå gjennom sjekklisten før dere lanserer en survey:
 
 - [ ] Teamet har en egen kopi av [etterlevelsesmalen (E726)](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a), fylt ut for deres bruk
 - [ ] Dere har vurdert om dere trenger en PVK
+- [ ] På åpne sider på nav.no har dere vurdert om plasseringen eller spørsmålene retter surveyen mot brukere med kode 6 eller 7. Dere har avklart eventuell tvil med personvernombudet.
 - [ ] Spørsmålene er ikke laget for å samle inn personopplysninger
 - [ ] Varselet om personopplysninger vises ved fritekstfeltene
 - [ ] URL-er og pathname dere samler inn, inneholder ikke sensitive parametere som fødselsnummer eller tokens
