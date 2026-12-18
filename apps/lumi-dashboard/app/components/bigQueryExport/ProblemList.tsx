@@ -1,22 +1,34 @@
-import { Alert, Heading, List, VStack } from "@navikt/ds-react";
+import {
+  Alert,
+  BodyShort,
+  CopyButton,
+  Heading,
+  List,
+  VStack,
+} from "@navikt/ds-react";
 import type { BigQueryExportProblem } from "~/types/bigQueryExport";
-import { fixedBySql, problemText } from "./format";
-import { CompactSetupSql, type SqlTarget } from "./SetupSql";
+import { ExternalLink } from "./ExternalLink";
+import { bigQueryConsoleUrl, problemText } from "./format";
+import { SetupSql, type SqlTarget } from "./SetupSql";
 
-/**
- * What stops the export, with the setup SQL right below when running it
- * again fixes one of the problems.
- */
 export function ProblemList({
   problems,
   heading,
   target,
+  showCreate = false,
 }: {
   problems: BigQueryExportProblem[];
   heading: string;
   target: SqlTarget;
+  showCreate?: boolean;
 }) {
   const context = { team: target.team, location: target.location };
+  const accessDenied = problems.some(
+    ({ code }) =>
+      code === "DATASET_ACCESS_DENIED" || code === "TABLE_WRITE_DENIED",
+  );
+  const missing =
+    problems.length === 1 && problems[0].code === "DATASET_NOT_FOUND";
   return (
     <VStack gap="space-12">
       <Alert variant="error" size="small">
@@ -37,9 +49,23 @@ export function ProblemList({
           })}
         </List>
       </Alert>
-      {problems.some((problem) => fixedBySql(problem.code)) && (
-        <CompactSetupSql target={target} />
+      {accessDenied && target.serviceAccount && (
+        <BodyShort size="small" as="div">
+          Tjenestekonto <code>{target.serviceAccount}</code>{" "}
+          <CopyButton
+            size="xsmall"
+            title="Kopier tjenestekontoen"
+            copyText={target.serviceAccount}
+            activeText="Kopiert"
+          />{" "}
+          <ExternalLink
+            href={bigQueryConsoleUrl(target.projectId, target.datasetId)}
+          >
+            Åpne datasettet
+          </ExternalLink>
+        </BodyShort>
       )}
+      {showCreate && missing && <SetupSql target={target} inputsValid />}
     </VStack>
   );
 }

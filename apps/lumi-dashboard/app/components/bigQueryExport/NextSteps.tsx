@@ -8,12 +8,14 @@ import {
   VStack,
 } from "@navikt/ds-react";
 import type { ReactNode } from "react";
+import type { BigQueryExportDestination } from "~/types/bigQueryExport";
 import { ExternalLink } from "./ExternalLink";
 import {
   BIGQUERY_GUIDE_URL,
   MARKETPLACE_NEW_PRODUCT_URL,
   METABASE_GUIDE_URL,
 } from "./format";
+import { QuestionQueries } from "./QuestionQueries";
 
 function Step({
   step,
@@ -36,7 +38,7 @@ function Step({
       <VStack gap="space-8">
         {/* The list already numbers the steps for screen readers. */}
         <Detail aria-hidden>{step}</Detail>
-        <Heading level="3" size="small">
+        <Heading level="4" size="small">
           {title}
         </Heading>
         {children}
@@ -45,13 +47,27 @@ function Step({
   );
 }
 
-export function NextSteps({ team }: { team: string }) {
+export function NextSteps({
+  team,
+  destination,
+}: {
+  team: string;
+  destination: BigQueryExportDestination;
+}) {
   const productName = `Lumi: svar fra ${team}`;
   return (
     <VStack gap="space-12">
       <Heading level="2" size="medium">
         Neste steg
       </Heading>
+      <QuestionQueries team={team} destination={destination} />
+      <Heading level="3" size="small">
+        Hvis du vil dele dataene
+      </Heading>
+      <BodyShort size="small">
+        Andre i Nav kan lese beskrivelsen på Datamarkedsplassen. Teamet
+        godkjenner hvem som får lese dataene i viewet.
+      </BodyShort>
       <HGrid
         as="ol"
         // VoiceOver in Safari drops list semantics when list-style is none.
@@ -62,9 +78,8 @@ export function NextSteps({ team }: { team: string }) {
       >
         <Step step="01" title="Del dataene på Datamarkedsplassen">
           <BodyShort size="small">
-            Lag et view med bare appene og surveyene du vil dele, og legg det
-            til i et dataprodukt på Datamarkedsplassen. Velg at det inneholder
-            personopplysninger.
+            Legg det avgrensede viewet til i et dataprodukt på
+            Datamarkedsplassen. Velg at det inneholder personopplysninger.
           </BodyShort>
           <BodyShort size="small" as="div">
             Forslag til navn: <strong>{productName}</strong>{" "}
@@ -94,9 +109,9 @@ export function NextSteps({ team }: { team: string }) {
         </Step>
         <Step step="03" title="Lag grafer og dashboard i Metabase">
           <BodyShort size="small">
-            Et view av svar har spørsmålstekst og svartekst på hver rad, så det
-            fungerer i Metabase uten SQL. Lumi-dokumentasjonen har ferdige
-            spørringer for fordeling, snitt og NPS.
+            Bruk dato og svarverdi fra viewet i spørringsbyggeren.
+            Lumi-dokumentasjonen har ferdige spørringer for fordeling, snitt og
+            NPS.
           </BodyShort>
           <ExternalLink href={`${BIGQUERY_GUIDE_URL}#sporringer`}>
             Se spørringene

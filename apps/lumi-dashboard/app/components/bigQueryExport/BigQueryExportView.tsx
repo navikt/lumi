@@ -393,8 +393,8 @@ function Introduction() {
           Nav er behandlingsansvarlig, og teamet har ansvaret for kopien på
           vegne av Nav. Teamet godkjenner tilgang på Datamarkedsplassen.
           Oppdater teamets kopi av etterlevelsesmalen E726 og behandlingen i
-          Behandlingskatalogen. Skriv at svarene lagres i BigQuery og deles på
-          Datamarkedsplassen, og hva de skal brukes til.
+          Behandlingskatalogen. Beskriv hva teamet skal bruke svarene i BigQuery
+          til, og hvem dere eventuelt deler dem med.
         </BodyLong>
         <ExternalLink href={`${BIGQUERY_GUIDE_URL}#ansvar`}>
           Les guiden før du starter
@@ -462,7 +462,21 @@ function ActiveExport({
         runError={runError}
         focusHeading={focusStatus}
       />
-      {destination.lastSuccessAt && <NextSteps team={team} />}
+      {destination.lastSuccessAt &&
+        destination.runState === "IDLE" &&
+        destination.lastRun?.status !== "FAILED" &&
+        (destination.lastSuccessRows?.svar === 0 ? (
+          <BodyShort>
+            Eksporten lyktes. Det var ingen vurderinger eller valg å vise i
+            tabellen svar.
+          </BodyShort>
+        ) : (
+          <NextSteps
+            key={`${destination.projectId}.${destination.datasetId}`}
+            team={team}
+            destination={destination}
+          />
+        ))}
       <Tables
         includeFreeText={freeTextOn}
         freeTextAvailable={status.freeTextAvailable}

@@ -12,8 +12,8 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 
 ## Før dere begynner
 
-- SQL-en fra dashboardet må kjøres av noen som kan lage datasett og gi tilgang til dem i teamets GCP-prosjekt for produksjon.
-- Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Skriv at svarene lagres i BigQuery og deles på Datamarkedsplassen, og hva de skal brukes til. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
+- Skal dere opprette et nytt datasett, må den som kjører SQL-en kunne lage datasett og gi tilgang i teamets GCP-prosjekt.
+- Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Beskriv hva dere skal bruke svarene i BigQuery til og hvem dere eventuelt deler dem med. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
 - Vurder på nytt om dere trenger en personvernkonsekvensvurdering (PVK). Er dere i tvil, avklar med personvernombudet.
 - Bestem om fritekst skal være med. Les [Fritekst](#fritekst-valg) først.
 
@@ -27,15 +27,13 @@ Slår dere av fritekst under **Innstillinger**, sletter Lumi tabellen `fritekst`
 
 ## Slik setter dere opp eksporten
 
-Oppsettet står under **Sett opp eksporten** på siden **BigQuery-eksport** og har trinnene **Opprett datasettet**, **Sjekk tilkoblingen** og **Velg innhold og start**.
+1. Velg **Eksporter** og deretter **Gå til BigQuery-eksport**.
+2. Under **Velg datasett** fyller Lumi inn teamets **GCP-prosjekt** fra Nais og foreslår `lumi` som **Datasett**. Har dere allerede et eget datasett for Lumi, fyll inn navnet og gå til punkt fire.
+3. Velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**. Trenger dere hjelp, velg **Kopier melding til kollega**. Send meldingen med SQL-en til en i teamet som har tilgang. Gå tilbake til den samme fanen i Lumi når datasettet er klart.
+4. Velg **Sjekk tilkoblingen**. Lumi sjekker blant annet at prosjektet tilhører teamet og at datasettet bare brukes til Lumi. For å sjekke skrivetilgangen oppretter og sletter Lumi en tom testtabell. Se [Når noe feiler](#feil) hvis dere får en feilmelding.
+5. Under **Velg innhold og start** velger dere **Start eksporten**. Hold fritekst utenfor piloten. Lumi sjekker tilkoblingen på nytt og setter første kjøring i kø.
 
-1. Velg **Eksporter** i menyen og deretter **Gå til BigQuery-eksport**.
-2. Kontroller **GCP-prosjekt** og **Datasett**. Lumi fyller inn teamets prosjekt fra Nais, og datasettet heter `lumi` hvis dere ikke endrer det.
-3. Velg **Kopier SQL** og deretter **Åpne BigQuery**. Lim inn SQL-en i en ny spørring og velg **Run**.
-4. Velg **Sjekk tilkoblingen**. Står det **Datasettet er klart. Lumi kan lage tabeller i det.**, kan dere gå videre.
-5. Kryss av for **Ta med fritekstsvar** hvis fritekst skal være med og er åpnet for teamet, og velg **Start eksporten**.
-
-Første kjøring starter med en gang. Se [Når Lumi oppdaterer tabellene](#oppdatering) for kjøringene etterpå.
+Eksporten omfatter alle teamets surveyer. [Sjekk de første tallene](#uketall) før dere eventuelt deler dem.
 
 ### Hva SQL-en gjør {#sql}
 
@@ -44,11 +42,9 @@ Dashboardet fyller inn teamets prosjekt, datasettet, teamnavnet og Lumis tjenest
 ```sql
 SET @@location = 'europe-north1';
 
-CREATE SCHEMA IF NOT EXISTS `PROSJEKT.lumi`
-  OPTIONS (location = 'europe-north1');
-
-ALTER SCHEMA `PROSJEKT.lumi`
-  SET OPTIONS (
+CREATE SCHEMA `PROSJEKT.lumi`
+  OPTIONS (
+    location = 'europe-north1',
     labels = [('lumi-team', 'TEAM')],
     max_time_travel_hours = 48,
     description = 'Svar fra Lumi. Lumi oppdaterer tabellene hver natt.'
@@ -60,13 +56,22 @@ GRANT `roles/bigquery.dataEditor`
 ```
 
 - `SET @@location` kjører SQL-en i `europe-north1`. Lumi skriver bare til datasett i den regionen.
-- `CREATE SCHEMA IF NOT EXISTS` lager datasettet hvis det ikke finnes fra før.
-- `ALTER SCHEMA` setter labelen `lumi-team` til teamnavnet, time travel til 48 timer og en beskrivelse av datasettet. Time travel er hvor lenge BigQuery tar vare på rader som er slettet eller erstattet. Lumi skriver ikke til et datasett der labelen mangler eller viser et annet team, eller der time travel er mer enn 48 timer.
-- `GRANT` gir Lumis tjenestekonto rollen BigQuery Data Editor på datasettet. Lumi får ingen tilgang til resten av prosjektet, og rollen gir ikke Lumi rett til å gi andre tilgang.
+- `CREATE SCHEMA` lager et nytt datasett med labelen `lumi-team` og setter time travel til 48 timer. Det er hvor lenge BigQuery tar vare på slettede eller erstattede rader.
+- `GRANT` gir Lumis tjenestekonto rollen BigQuery Data Editor på hele det nye datasettet. Rollen gir ingen tilgang til resten av prosjektet.
 
-Dere kan kjøre SQL-en på nytt. Da retter den tilgangen, labelen og time travel hvis noen har endret dem. Når eksporten er startet, finner dere SQL-en under **Innstillinger** og **Vis SQL-en**.
+Kjør hele skriptet samlet. Hvis navnet er i bruk, stopper skriptet før `GRANT`. Velg et annet navn hvis datasettet brukes til noe annet. Ikke kjør `GRANT` alene.
 
-Bruk datasettet bare til Lumi. Rollen gjelder hele datasettet, så Lumis tjenestekonto kan lese og endre alle tabellene i det. Lumi godtar derfor ikke et datasett med tabeller som Lumi ikke har laget. Views går fint.
+Hvis skriptet opprettet datasettet, men tilgangen mangler, velg **Sjekk tilkoblingen**. Sjekk at datasettet bare brukes til Lumi. Gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på datasettet og velg **Sjekk tilkoblingen** på nytt.
+
+### Sjekk uketallene {#uketall}
+
+Etter første vellykkede kjøring viser Lumi tidspunkt og antall rader i hver tabell. En vellykket kjøring kan ha null rader. Har dere svar på vurderings- eller valgspørsmål, kan dere kontrollere dem i BigQuery.
+
+1. Under **Sjekk uketallene i BigQuery** velger dere **Velg app, survey og spørsmål**. Velg det samme spørsmålet dere ser på i Lumi.
+2. Velg **Kopier spørring for uketall** og **Åpne BigQuery**. Lim inn spørringen og kjør den i teamets prosjekt.
+3. Sammenlign fordelingen for en hel uke fra mandag til søndag i norsk tid. Spørringen teller hver vurdering eller hvert valgte alternativ. Ved flervalg kan antallet være høyere enn antall innsendinger.
+
+Dere trenger ingen registrering på Datamarkedsplassen for å sjekke egne tall.
 
 ## Når Lumi oppdaterer tabellene {#oppdatering}
 
@@ -101,9 +106,11 @@ Nav er behandlingsansvarlig. På vegne av Nav har dere ansvaret for kopien i tea
 
 ## Del dataene på Datamarkedsplassen {#datamarkedsplassen}
 
-Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er filtrert på app og survey. Lumis tabeller har svar fra alle teamets apper og surveyer, så de bør ikke deles direkte.
+Andre i Nav kan lese beskrivelsen av dataproduktet. Teamet godkjenner hvem som får lese dataene. Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er filtrert på app og survey. Lumis tabeller har svar fra alle teamets apper og surveyer, så de bør ikke deles direkte.
 
-1. Lag et view i datasettet. Velg bare kolonnene det andre teamet trenger. I dette eksempelet skal teamet se fordelingen av vurderinger per uke for ett spørsmål i én survey.
+1. Når dere har [sjekket uketallene](#uketall), velger dere **Lag et view for deling** og fyller inn **Navn på viewet**. Velg **Kopier SQL for viewet** og kjør SQL-en i BigQuery. Viewet viser enkeltsvar med dato for det valgte spørsmålet. Se gjennom radene før dere deler. SQL-en gir ingen nye tilganger.
+
+   I piloten deler eSyfo vurderingene for spørsmålet `opplevelse` med iSyfo. Bruk navnet `vurderinger_bro_kartlegging` slik at det stemmer med kontrollspørringen.
 
    ```sql
    CREATE VIEW `PROSJEKT.lumi.vurderinger_bro_kartlegging` AS
@@ -115,7 +122,7 @@ Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er f
      AND sporsmal_type = 'RATING'
    ```
 
-   Bytt ut navnene og ID-ene med deres egne. Sjekk hva viewet viser før dere gir tilgang. Hvis dere bare filtrerer på app, deler dere svar fra alle surveyene i appen, også dem dere lager senere.
+   Bruker dere eksempelet utenfor piloten, bytt ut navnene og ID-ene med deres egne. Behold alle filtrene.
 2. Gå til [Datamarkedsplassen](https://data.ansatt.nav.no/dataproduct/new) og legg til et nytt dataprodukt. Velg teamets gruppe og skriv hva dataene kan brukes til. Skriv også dette i beskrivelsen: «Lumi vet ikke hvem som svarte, så svarene er ikke filtrert for kode 6 og 7.»
 3. Legg til viewene som datasett i dataproduktet, og velg at de inneholder personopplysninger. Datamarkedsplassen autoriserer automatisk et view som bygger på tabeller i samme datasett.
 4. Gi tilgang til dem som skal bruke dataene, eller la dem søke om tilgang. Tilgang kan gis til en bruker, en gruppe eller en service account. De som søker, må ha en behandling i Behandlingskatalogen.
@@ -291,14 +298,14 @@ Feil ved oppsettet står under **Dette må ordnes først**, og feil i en kjørin
 | :--- | :--- |
 | **Prosjektet er ikke teamets eget** | Bruk prosjektet siden foreslår. Det er teamets prosjekt i Nais. |
 | **Lumi finner ikke datasettet** | Kjør SQL-en, og sjekk at prosjekt og datasett er skrevet likt i dashboardet og i SQL-en. |
-| **Lumi har ikke tilgang til datasettet** | Kjør SQL-en på nytt. |
+| **Lumi har ikke tilgang til datasettet** | [Sjekk datasettet og gi tjenestekontoen tilgang](#sql). |
 | **Datasettet ligger i feil region** | Lag et nytt datasett i `europe-north1` med SQL-en. |
-| **Datasettet mangler label for teamet** | Kjør SQL-en på nytt. |
-| **Datasettet er merket for et annet team** | Sjekk hvem datasettet er satt opp for. Er det teamets eget, kjør SQL-en på nytt. Ellers bruker dere et annet datasett. |
-| **Datasettet tar vare på slettede data for lenge** | Kjør SQL-en på nytt. Den setter time travel til 48 timer. |
+| **Datasettet mangler label for teamet** | Sjekk at datasettet bare brukes til Lumi før dere setter labelen `lumi-team` til teamnavnet. |
+| **Datasettet er merket for et annet team** | Velg et eget datasett for teamet. |
+| **Datasettet tar vare på slettede data for lenge** | Sjekk at datasettet bare brukes til Lumi før dere setter time travel til 48 timer i BigQuery. |
 | **Datasettet har andre tabeller** | Bruk et eget datasett for Lumi, eller flytt tabellene Lumi ikke har laget. Views kan bli liggende. |
 | **Datasettet har allerede en tabell som heter …** | Bruk et eget datasett for Lumi. Lumi overskriver ikke tabeller den ikke har laget. |
-| **Lumi får ikke lage tabeller i datasettet** | Kjør SQL-en på nytt. |
+| **Lumi får ikke lage tabeller i datasettet** | [Sjekk datasettet og gi tjenestekontoen tilgang](#sql). |
 | **Lumi fikk ikke sjekket prosjektet** | Prøv igjen om litt. Lumi fikk ikke slått opp prosjektet i Nais. |
 | **BigQuery svarte ikke** | Prøv igjen om litt. |
 | **Lumi fikk ikke kjøre eksporten** | Feilen er hos Lumi. Skjer den i en kjøring, får team eSyfo varsel. Skjer den ved oppsettet, skriv i #lumi. |

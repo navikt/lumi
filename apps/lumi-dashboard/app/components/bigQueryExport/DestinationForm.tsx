@@ -8,7 +8,6 @@ import {
   HStack,
   InlineMessage,
   Process,
-  ReadMore,
   TextField,
   VStack,
 } from "@navikt/ds-react";
@@ -30,6 +29,7 @@ import {
   type BigQueryExportFailureReason,
   type BigQueryExportResult,
   type BigQueryExportStatus,
+  BigQueryExportTargetSchema,
   type BigQueryExportVerification,
   GCP_PROJECT_ID_PATTERN,
 } from "~/types/bigQueryExport";
@@ -70,6 +70,51 @@ function valuesKey(values: DestinationValues): string {
   return `${values.projectId}|${values.datasetId}|${values.includeFreeText}`;
 }
 
+// Keep only the destination in this tab. Free text and a successful check
+// must never follow a draft across a reload.
+function setupDraft(
+  team: string,
+  initial: DestinationValues,
+): DestinationValues {
+  try {
+    const draft = BigQueryExportTargetSchema.safeParse(
+      JSON.parse(sessionStorage.getItem(`bigquery:${team}`) ?? "null"),
+    );
+    if (
+      draft.success &&
+      draft.data.team === team &&
+      (!initial.projectId || draft.data.projectId === initial.projectId)
+    ) {
+      return {
+        ...initial,
+        projectId: draft.data.projectId,
+        datasetId: draft.data.datasetId,
+      };
+    }
+  } catch {
+    // Storage may be unavailable.
+  }
+  return initial;
+}
+
+function rememberTarget(team: string, values?: DestinationValues) {
+  try {
+    const key = `bigquery:${team}`;
+    if (!values) sessionStorage.removeItem(key);
+    else
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          team,
+          projectId: values.projectId,
+          datasetId: values.datasetId,
+        }),
+      );
+  } catch {
+    // Setup also works with storage disabled.
+  }
+}
+
 export function DestinationForm({
   team,
   status,
@@ -86,7 +131,9 @@ export function DestinationForm({
   onStarted?: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState(() =>
+    mode === "setup" ? setupDraft(team, initial) : initial,
+  );
   // Follow the saved destination when it changes outside this form, as long
   // as the user has not edited the form.
   const [synced, setSynced] = useState(initial);
@@ -100,7 +147,6 @@ export function DestinationForm({
   });
   const [submitted, setSubmitted] = useState(false);
   const [copiedFor, setCopiedFor] = useState<string | null>(null);
-  const [sqlOpen, setSqlOpen] = useState(false);
   const projectRef = useRef<HTMLInputElement>(null);
   const datasetRef = useRef<HTMLInputElement>(null);
   const savedMessageRef = useRef<HTMLDivElement>(null);
@@ -112,9 +158,13 @@ export function DestinationForm({
   const datasetChanged =
     values.projectId !== initial.projectId ||
     values.datasetId !== initial.datasetId;
-  const projectError = GCP_PROJECT_ID_PATTERN.test(values.projectId)
-    ? undefined
-    : "Skriv ID-en til GCP-prosjektet, for eksempel team-esyfo-prod-1a2b.";
+  const projectError = !GCP_PROJECT_ID_PATTERN.test(values.projectId)
+    ? "Skriv ID-en til GCP-prosjektet, for eksempel team-esyfo-prod-1a2b."
+    : (mode === "setup" || datasetChanged) &&
+        status.suggestedProjectId &&
+        values.projectId !== status.suggestedProjectId
+      ? `Bruk teamets prosjekt i Nais, ${status.suggestedProjectId}.`
+      : undefined;
   const datasetError = BIGQUERY_DATASET_ID_PATTERN.test(values.datasetId)
     ? undefined
     : "Bruk bare bokstaver, tall og understrek, høyst 100 tegn.";
@@ -161,7 +211,10 @@ export function DestinationForm({
         refreshIfGone(result);
         return;
       }
-      if (mode === "setup") onStarted?.();
+      if (mode === "setup") {
+        rememberTarget(team);
+        onStarted?.();
+      }
       queryClient.setQueryData(bigQueryExportQueryKey(team), result.value);
       void queryClient.invalidateQueries({
         queryKey: bigQueryExportQueryKey(team),
@@ -183,11 +236,6 @@ export function DestinationForm({
       ? save
       : undefined;
 
-  // A new dataset must be created before it is saved, so the SQL opens.
-  useEffect(() => {
-    if (mode === "edit" && datasetChanged) setSqlOpen(true);
-  }, [mode, datasetChanged]);
-
   // The save button turns disabled when nothing is left to save. Move focus
   // to the confirmation so it is not lost.
   useEffect(() => {
@@ -197,8 +245,12 @@ export function DestinationForm({
     savedMessageRef.current?.focus();
   }, [mode, save.data]);
 
-  const update = (changes: Partial<DestinationValues>) =>
-    setValues((current) => ({ ...current, ...changes }));
+  const update = (changes: Partial<DestinationValues>) => {
+    const updated = { ...values, ...changes };
+    setValues(updated);
+    if (mode === "setup" && changes.includeFreeText === undefined)
+      rememberTarget(team, updated);
+  };
 
   const focusFirstInvalidField = () => {
     if (projectError) projectRef.current?.focus();
@@ -254,6 +306,11 @@ export function DestinationForm({
     </HGrid>
   );
 
+  const checked = verification?.data?.ok ? verification.data.value : undefined;
+  const showSetup =
+    !checked ||
+    (checked.problems.length === 1 &&
+      checked.problems[0].code === "DATASET_NOT_FOUND");
   const sql = (
     <SetupSql
       target={sqlTarget}
@@ -308,18 +365,14 @@ export function DestinationForm({
       <VStack gap="space-16">
         {fields}
         {datasetChanged && (
-          <BodyShort size="small">
-            Kjør SQL-en for det nye datasettet i BigQuery før du lagrer.
-          </BodyShort>
+          <>
+            <BodyShort size="small">
+              Hvis datasettet mangler, kjør hele SQL-en i BigQuery før du
+              lagrer.
+            </BodyShort>
+            {sql}
+          </>
         )}
-        <ReadMore
-          header="Vis SQL-en"
-          size="small"
-          open={sqlOpen}
-          onOpenChange={setSqlOpen}
-        >
-          {sql}
-        </ReadMore>
         {freeText}
         {deleteWarning && (
           <InlineMessage status="warning" size="small" id={warningId}>
@@ -361,26 +414,28 @@ export function DestinationForm({
       </Heading>
       <Process aria-labelledby={headingId}>
         <Process.Event
-          title="Opprett datasettet"
+          title="Velg datasett"
           bullet={1}
           status={verifiedOk || atCheck ? "completed" : "active"}
         >
           <VStack gap="space-16">
-            <VStack gap="space-8">
-              <BodyLong size="small">
-                Kjør SQL-en i BigQuery i teamets prosjekt. Den lager datasettet
-                i {status.location}, merker det med teamet og gir Lumi
-                skrivetilgang til dette datasettet. Lumi får ingen tilgang til
-                resten av prosjektet.
-              </BodyLong>
-              <BodyLong size="small">
-                Den som kjører SQL-en, må kunne lage datasett og gi tilgang i
-                teamets GCP-prosjekt. Send gjerne lenken til denne siden til en
-                i teamet som kan det.
-              </BodyLong>
-            </VStack>
             {fields}
-            {sql}
+            <BodyLong size="small">
+              Har teamet et eget Lumi-datasett fra før? Gå rett til Sjekk
+              tilkoblingen.
+            </BodyLong>
+            {showSetup && (
+              <>
+                <BodyLong size="small">
+                  For et nytt datasett må du kunne opprette datasett og gi
+                  tilgang i teamets prosjekt. Kopier SQL-en og kjør hele
+                  skriptet i BigQuery. Det oppretter datasettet i{" "}
+                  {status.location} og gir Lumi skrivetilgang bare der. Skriptet
+                  stopper hvis navnet er i bruk.
+                </BodyLong>
+                {sql}
+              </>
+            )}
           </VStack>
         </Process.Event>
         <Process.Event
@@ -390,8 +445,8 @@ export function DestinationForm({
         >
           <VStack gap="space-12">
             <BodyShort size="small">
-              Lumi sjekker at prosjektet tilhører teamet, at datasettet har
-              riktig region og label, og at Lumi kan lage tabeller i det.
+              Lumi sjekker prosjektet, regionen og innholdet i datasettet. For å
+              teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
             </BodyShort>
             <div>
               <Button
@@ -418,9 +473,8 @@ export function DestinationForm({
         >
           <VStack gap="space-16">
             <BodyShort size="small">
-              Svar på vurderings- og valgspørsmål er alltid med. URL, nettleser,
-              skjermstørrelse, tagger fra appen og Lumis interne ID-er er aldri
-              med.
+              Eksporten tar med vurderinger og valg fra alle teamets surveyer de
+              siste tolv månedene. Den starter når du velger Start eksporten.
             </BodyShort>
             {freeText}
             <div>
