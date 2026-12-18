@@ -21,7 +21,6 @@ import { ExternalLinkButton } from "./ExternalLink";
 import { ActionError } from "./Feedback";
 import {
   bigQueryConsoleUrl,
-  fixedBySql,
   formatTimestamp,
   nextRunText,
   queuedText,
@@ -70,7 +69,10 @@ function runView(
     };
   if (destination.lastSuccessAt)
     return {
-      label: "Tabellene er oppdatert",
+      label:
+        destination.lastSuccessRows?.innsendinger === 0
+          ? "Eksporten er ferdig uten innsendinger"
+          : "Tabellene er oppdatert",
       tag: (
         <Tag data-color="success" variant="moderate">
           Aktiv
@@ -171,14 +173,9 @@ export function StatusPanel({
               location: status.location,
             }}
             heading="Dette stoppet siste kjøring"
+            showCreate
           />
         )}
-        {failedCode && fixedBySql(failedCode) && (
-          <BodyShort size="small">
-            Velg Oppdater tabellene nå når du har kjørt SQL-en.
-          </BodyShort>
-        )}
-
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
           <Fact label="Datasett">
             <HStack gap="space-4" align="center" wrap>

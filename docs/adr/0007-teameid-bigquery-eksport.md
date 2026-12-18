@@ -52,7 +52,10 @@ Teamet lager et datasett i sitt eget GCP-prosjekt og gir Lumis tjenestekonto
 rollen BigQuery Data Editor på dette datasettet. Datasettet må ligge i
 `europe-north1`, ha labelen `lumi-team` med teamets navn og ha
 `max_time_travel_hours` på høyst 48. Dashboardet lager SQL-en som gjør dette.
-SQL-en kan kjøres på nytt og retter da tilgangen, labelen og time travel.
+Oppsettet stopper før det gir tilgang hvis navnet er i bruk. Ellers kunne
+skriptet endret et eksisterende datasett før Lumi fikk sjekket det. For et
+eksisterende Lumi-datasett kan teamet gå rett til **Sjekk tilkoblingen** og
+rette eventuelle feil i BigQuery.
 
 Rollen gjelder hele datasettet, så datasettet skal bare brukes til Lumi. Lumi
 godtar ikke et datasett med tabeller som Lumi ikke har laget, men views går
@@ -303,8 +306,8 @@ spørsmål. Hva som skal fjernes, avgjøres etter piloten.
 
 ### Negativt og residualrisiko
 
-- Hvert team må kjøre SQL-en fra dashboardet i sitt prosjekt og registrere
-  dataproduktet på Datamarkedsplassen selv.
+- Teamet må selv opprette datasettet i sitt prosjekt. Skal teamet dele
+  dataene, må det også registrere dataproduktet på Datamarkedsplassen.
 - Lumis tjenestekonto kan lese, endre og slette alle tabeller i datasettene
   teamene kobler til, også views teamet har lagt der. Lumi rører bare tabeller
   med Lumis labeler, men et angrep på Lumi API kan nå alle tabellene i disse

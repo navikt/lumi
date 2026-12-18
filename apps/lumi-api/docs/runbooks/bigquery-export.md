@@ -240,24 +240,33 @@ are met.
    workload identity does not work for the pod. Also check that the page suggests your
    team's dev project: that shows that Nais API returns the team's `gcpProjectID` for
    the environment.
-2. Create a dataset in your team's dev project with the SQL from the page, choose
-   **Sjekk tilkoblingen** and then **Start eksporten**.
+2. Run the whole setup script from the page in the team's dev project. Before
+   starting the export, run the same script again. Expect an error at
+   `CREATE SCHEMA` and verify that the second run never reaches `GRANT`.
+   Return to the same tab, choose **Sjekk tilkoblingen** and check that the
+   temporary test table disappears. Leave free text off and choose **Start eksporten**.
 3. Confirm that `svar` and `innsendinger` appear with labels and an expiry, that the row
    counts in the dashboard match the tables, and that no `failed` runs were recorded.
+   Under **Sjekk uketallene i BigQuery**, select one question and run the
+   generated query. Compare a full Oslo week with the synthetic responses.
+   Check the optional view with the same question ID in a different survey.
+   Only rows from the selected app, survey, question and type should appear.
 4. Grant an approved test reader `roles/bigquery.dataViewer` on `svar` only.
    Check the reader's access before and after
    **Oppdater tabellene nå**. In an isolated dev export, stop the export while a
    load job is running. Confirm that the dashboard shows the stop in progress if
    the job is still pending. After it finishes, verify that the exported tables
    disappear and stay gone on the next poll. Deleting tables removes their grants.
-5. Set up the test export again with free text off. Use only synthetic submissions.
+5. Reuse the existing dataset with **Sjekk tilkoblingen**. Start the test
+   export again with free text off. Use only synthetic submissions.
    Check the row counts and grant access to the approved test reader again.
    Delete the responses of the test survey in the dev dashboard. After the next
    successful run, confirm that only those rows disappeared and the grant stayed.
    The tables should be empty only if the test survey accounted for every row.
 
 Keep the dev project, run times, aggregate counts and outcomes in the exercise
-record. Do not record response contents or upload session URLs. The local
+record. For each pilot team, have an analyst time the steps from opening setup
+to verifying the first result. Record where they switched tools or needed help. Do not record response contents or upload session URLs. The local
 `RestBigQueryGatewayTest` simulates interrupted requests. It cannot verify
 Google Cloud permissions or replace the dev exercise.
 

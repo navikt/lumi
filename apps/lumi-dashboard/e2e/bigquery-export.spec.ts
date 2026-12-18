@@ -43,6 +43,7 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
 
   const project = page.getByRole("textbox", { name: /GCP-prosjekt/ });
   await expect(project).toHaveValue("team-esyfo-dev-1a2b");
+  await page.getByRole("button", { name: "Vis SQL-en" }).click();
   await expect(
     page.getByRole("figure", { name: "SQL for BigQuery" }),
   ).toContainText("labels = [('lumi-team', 'team-esyfo')]");
@@ -56,9 +57,10 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expect(
     page.getByText("Lumi har ikke tilgang til datasettet"),
   ).toBeVisible();
-  // The problem comes with the SQL that fixes it.
-  await expect(page.getByRole("button", { name: "Kopier SQL" })).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Vis SQL-en" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kopier SQL" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /^Åpne datasettet/ }),
+  ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
   await page.getByRole("textbox", { name: /Datasett/ }).fill("lumi");
@@ -88,10 +90,41 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
     page.getByRole("heading", { name: "Neste steg", level: 2 }),
   ).toBeVisible();
   await expect(page.getByText("Aktiv", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Velg app, survey og spørsmål" })
+    .click();
+  const app = page.getByRole("combobox", { name: "App", exact: true });
+  await app.selectOption("dialogmote-frontend");
+  const survey = page.getByRole("combobox", { name: "Survey", exact: true });
+  await survey.selectOption("survey-top-tasks");
+  const question = page.getByRole("combobox", { name: "Spørsmål" });
+  await question.selectOption("task");
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toContainText("ISOWEEK");
+  await page.getByRole("button", { name: "Lag et view for deling" }).click();
+  await page.getByRole("textbox", { name: "Navn på viewet" }).fill("uketall");
+  await expect(
+    page.getByRole("figure", { name: "SQL for viewet" }),
+  ).toContainText("CREATE VIEW `team-esyfo-dev-1a2b.lumi.uketall`");
+
   await expect(
     page.getByRole("link", { name: /^Åpne datasettet i BigQuery/ }),
   ).toHaveAttribute("target", "_blank");
   await expectAccessibleAtBothWidths(page);
+
+  await question.selectOption("success");
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toContainText("sporsmal_id = 'success'");
+  await expect(
+    page.getByRole("figure", { name: "SQL for viewet" }),
+  ).toHaveCount(0);
+  await app.selectOption("nav-no-frontend");
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toHaveCount(0);
+  await expect(survey).toHaveValue("");
 
   await page.reload();
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible();
