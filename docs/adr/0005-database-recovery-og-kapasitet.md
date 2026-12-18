@@ -7,14 +7,14 @@ date: 2026-08-28
 # ADR 0005: Akseptert databaseberedskap og kapasitetsgrenser
 
 - **Status:** Akseptert
-- **Dato:** 2026-08-28
+- **Dato:** 2026-08-28. Valget om PITR er oppdatert 16. desember 2026.
 - **Berører:** #484 (databaseberedskap), #507 (utrullingsklarhet) og #478 (automatisk retention)
 
 ## Kontekst
 
 Lumi bruker én Cloud SQL-instans med PostgreSQL 17. Produksjonsmanifestet har
 `tier: db-custom-1-3840`, automatisk diskvekst, `highAvailability: false` og
-ingen eksplisitt `pointInTimeRecovery`. Innsendinger, analyser og eksport deler
+`pointInTimeRecovery: true`. Innsendinger, analyser og eksport deler
 den samme databasen. Innsendinger bufres ikke dersom databasen er utilgjengelig.
 
 NAIS dokumenterer at Cloud SQL-instansen som standard sikkerhetskopieres hver
@@ -41,17 +41,24 @@ avgjørende for beslutningen; endres den, skal ADR-en revurderes.
 
 ## Beslutning
 
-### Dagens databaseoppsett beholdes
+### Gjenoppretting til valgt tidspunkt
 
-Produksjon beholder dagens tier uten HA og PITR. Det innføres ingen skjult
-kostnadsøkning som del av utrullingen. Tier skal skaleres på bakgrunn av målte
-kapasitetsbehov, PITR på bakgrunn av et strengere RPO-behov, og HA på bakgrunn
-av et strengere tilgjengelighets- eller RTO-behov.
+Flere team deler nå databasen. Ved feil i en slettejobb eller en migrering
+kan en nattlig kopi mangle svar som andre team har fått i løpet av dagen.
+Vi velger derfor gjenoppretting til et bestemt tidspunkt (PITR) i produksjon,
+med sju dagers lagring av transaksjonslogger. Velg siste verifiserte tidspunkt
+før feilen og gjenopprett til en ny instans. Perioden er begrenset av hvilke
+sikkerhetskopier og sammenhengende logger som faktisk finnes.
+
+Vi beholder PostgreSQL 17, samme maskinstørrelse og én sone. Lagring av
+transaksjonslogger kan påvirke kostnadene. Vi betaler fortsatt for én
+instans i normal drift. Ved gjenoppretting koster den nye instansen ekstra
+så lenge begge kjører. Følg opp kostnader og diskbruk etter aktivering.
 
 ### Recovery-mål
 
-- **Mål-RPO: høyst 24 timer.** Ved recovery fra en vellykket planlagt backup
-  aksepteres tap av data skrevet etter den valgte backupen. Faktisk RPO skal
+- **Mål-RPO: høyst 24 timer.** Hvis vi må bruke en planlagt backup,
+  aksepterer vi tap av data skrevet etter den valgte backupen. Faktisk RPO skal
   beregnes og registreres i hendelsen.
 - **Mål-RTO: høyst én arbeidsdag fra beslutningen om restore.** Dette er et
   internt mål, ikke en garanti fra NAIS eller Google Cloud. Faktisk RTO avhenger
@@ -117,8 +124,8 @@ et faktisk behov for sonefailover eller finmasket recovery.
 
 - En sonefeil eller vedlikehold kan gjøre hele Lumi utilgjengelig til instansen
   er tilbake; det finnes ingen standby-instans for automatisk failover.
-- En planlagt backup kan være opptil ett døgn gammel. Uten PITR kan teamet ikke
-  velge et vilkårlig tidspunkt mellom backupene.
+- En planlagt backup kan være opptil ett døgn gammel. Hvis loggene mangler,
+  kan siste brukbare tidspunkt være eldre enn ønsket.
 - Restore er en manuell og potensielt destruktiv operasjon. Målet om én
   arbeidsdag er ikke verifisert som en plattformgaranti.
 - Konsumentene har ingen varig kø. Innsendinger under et databaseutfall kan
@@ -126,20 +133,17 @@ et faktisk behov for sonefailover eller finmasket recovery.
 
 ## Vurderte alternativer
 
-### HA og PITR nå
+### Regional HA
 
-Forkastet for dagens skala. HA oppretter en standby-instans og øker
-instanskostnaden vesentlig. PITR gir bedre presisjon ved feilaktig sletting, men
-krever WAL-lagring og omstart ved aktivering. Dagens datakritikalitet,
-backupfrekvens, lave volum og begrensede retention-batcher begrunner ikke disse
-tiltakene nå.
+Vi beholder én sone. En standby-instans ville omtrent doble
+instanskostnaden. Vurder regional HA på nytt hvis kravene til tilgjengelighet
+endrer seg. Ved feilaktig sletting ville også en standby-instans få endringen.
 
-### Bare PITR
+### Bare nattlig backup
 
-Forkastet nå, men er første alternativ dersom mål-RPO strammes inn eller en
-recovery-hendelse viser at døgnbackup ikke er tilstrekkelig. PITR skal vurderes
-uavhengig av HA; behov for mer presis recovery betyr ikke automatisk behov for
-en standby-instans.
+Dette var valget i august 2026. En nattlig kopi er fortsatt et alternativ
+dersom tidspunktet vi vil tilbake til ligger utenfor perioden med
+sammenhengende transaksjonslogger.
 
 ### Større tier før målt behov
 
@@ -159,5 +163,5 @@ undersøkes før tier oppgraderes.
 ## Kilder
 
 - [NAIS: Cloud SQL/Postgres-reference](https://docs.nais.io/persistence/cloudsql/reference/)
-- [NAIS: kostnadsoptimalisering for Cloud SQL](https://doc.nais.io/workloads/how-to/cost-optimization/)
+- [NAIS: kostnadsoptimalisering for Cloud SQL](https://docs.nais.io/workloads/how-to/cost-optimization/)
 - [Google Cloud: restore av PostgreSQL fra backup](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/restoring)
