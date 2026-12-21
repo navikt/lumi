@@ -177,6 +177,41 @@ test("every dashboard shard runs alongside the Node checks and counts towards th
   assert.ok(!node.steps.some((step) => step.run === "pnpm run e2e"));
 });
 
+test("manual and demo runs start Node and all dashboard shards together after the production guard", () => {
+  const { checks, "dashboard-e2e": browsers } = workflow.jobs;
+  for (const job of [checks, browsers]) {
+    assert.equal(job.needs, "production-ref");
+    assert.equal(
+      normalizeExpression(job.if),
+      "!cancelled() && github.event_name != 'workflow_run' && (inputs.target != 'prod' || needs.production-ref.result == 'success')",
+    );
+    assert.equal(job.steps[0].with.ref, expression("inputs.ref || github.sha"));
+    assert.equal(job["continue-on-error"], undefined);
+    assert.ok(job.steps.every((step) => !step["continue-on-error"]));
+  }
+  assert.deepEqual(
+    checks.steps.flatMap((step) => step.run ?? []),
+    [
+      "pnpm install --frozen-lockfile",
+      "pnpm audit --prod --audit-level=critical",
+      "pnpm run lint",
+      "pnpm run typecheck",
+      "pnpm test",
+    ],
+  );
+
+  const ciBrowsers = ciWorkflow.jobs["dashboard-e2e"];
+  assert.deepEqual(browsers.strategy, ciBrowsers.strategy);
+  assert.deepEqual(browsers.strategy.matrix.shard, [1, 2, 3, 4]);
+  assert.deepEqual(browsers.permissions, {
+    contents: "read",
+    packages: "read",
+  });
+  // Only the checkout ref differs from CI. Keep the same isolated servers,
+  // filtered install, shard command and failure reports on both paths.
+  assert.deepEqual(browsers.steps.slice(1), ciBrowsers.steps.slice(1));
+});
+
 test("API-only and docs-only pushes classify as unrelated to the dashboard", () => {
   assert.equal(
     requiresDashboardDeploy([
@@ -283,6 +318,7 @@ test("automatic dashboard builds require a relevant change from the successful C
 
   assert.deepEqual(workflow.jobs["build-demo"].needs, [
     "checks",
+    "dashboard-e2e",
     "deployment-scope",
   ]);
   assert.equal(
@@ -292,7 +328,7 @@ test("automatic dashboard builds require a relevant change from the successful C
         (github.event_name == 'workflow_run' &&
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
-        (needs.checks.result == 'success' && (
+        (needs.checks.result == 'success' && needs.dashboard-e2e.result == 'success' && (
           startsWith(github.ref_name, 'demo-') ||
           (github.event_name == 'workflow_dispatch' && inputs.target == 'demo')
         ))
@@ -302,6 +338,7 @@ test("automatic dashboard builds require a relevant change from the successful C
 
   assert.deepEqual(workflow.jobs["build-production"].needs, [
     "checks",
+    "dashboard-e2e",
     "deployment-scope",
   ]);
   assert.equal(
@@ -312,6 +349,7 @@ test("automatic dashboard builds require a relevant change from the successful C
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
         (needs.checks.result == 'success' &&
+          needs.dashboard-e2e.result == 'success' &&
           github.event_name == 'workflow_dispatch' &&
           (inputs.target == 'dev' || inputs.target == 'prod'))
       )
@@ -417,10 +455,6 @@ test("manual and demo deployments follow the complete routes with one exact ref"
   ]) {
     assert.equal(workflow.jobs[jobName].steps[0].with.ref, selectedRef);
   }
-  assert.equal(
-    workflow.jobs.checks.steps[0].with.ref,
-    expression("inputs.ref || github.sha"),
-  );
 });
 
 test("dashboard deploys are serialized per environment without cancelling a running deploy", () => {

@@ -119,24 +119,62 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm test
+
+  # Run alongside checks, with a separate Vite server and mock data per shard.
+  dashboard-e2e:
+    name: Dashboard E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: production-ref
+    if: |
+      !cancelled() && github.event_name != 'workflow_run' &&
+      (inputs.target != 'prod' || needs.production-ref.result == 'success')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter lumi-dashboard...
+        env:
+          NPM_AUTH_TOKEN: ${{ github.token }}
+          pnpm_config__auth: '{"https://npm.pkg.github.com":{"@":{"authToken":"${NPM_AUTH_TOKEN}"}}}'
+      - run: pnpm --filter @navikt/lumi-types run build
       - name: Install Playwright
         timeout-minutes: 10
         uses: ./.github/actions/install-playwright
-      - name: Run E2E tests
-        run: pnpm run e2e
+      - name: E2E tests
+        run: pnpm --filter lumi-dashboard run e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           USE_MOCK_DATA: 'true'
+      - name: Upload failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dashboard-e2e-${{ matrix.shard }}
+          path: apps/lumi-dashboard/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-demo:
     name: Build demo (mock data)
-    needs: [checks, deployment-scope]
+    needs: [checks, dashboard-e2e, deployment-scope]
     runs-on: ubuntu-latest
     if: |
       always() && (
         (github.event_name == 'workflow_run' &&
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
-        (needs.checks.result == 'success' && (
+        (needs.checks.result == 'success' && needs.dashboard-e2e.result == 'success' && (
           startsWith(github.ref_name, 'demo-') ||
           (github.event_name == 'workflow_dispatch' && inputs.target == 'demo')
         ))
@@ -193,7 +231,7 @@ jobs:
 
   build-production:
     name: Build production
-    needs: [checks, deployment-scope]
+    needs: [checks, dashboard-e2e, deployment-scope]
     runs-on: ubuntu-latest
     if: |
       always() && (
@@ -201,6 +239,7 @@ jobs:
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
         (needs.checks.result == 'success' &&
+          needs.dashboard-e2e.result == 'success' &&
           github.event_name == 'workflow_dispatch' &&
           (inputs.target == 'dev' || inputs.target == 'prod'))
       )
@@ -262,7 +301,7 @@ jobs:
     name: Deploy to dev-gcp (Demo)
     needs: build-demo
     runs-on: ubuntu-latest
-    # `checks` is skipped for workflow_run, so state the build result instead
+    # Both test jobs skip workflow_run, so state the build result instead
     # of relying on the implicit success() inherited through the needs chain.
     if: |
       always() && needs.build-demo.result == 'success' && (
