@@ -11,6 +11,7 @@ import { fetchQuestionTrendServerFn } from "~/server/actions/fetchQuestionTrend"
 import { fetchExportQuestions } from "~/server/actions/fetchStats";
 import { fetchSurveysByAppServerFn } from "~/server/actions/fetchSurveys";
 import type { QuestionTrendResponse } from "~/types/api";
+import type { BigQueryExportDestination } from "~/types/bigQueryExport";
 import { QuestionQueries } from "../QuestionQueries";
 
 vi.mock("~/server/actions/fetchSurveys", () => ({
@@ -51,7 +52,7 @@ const trend: QuestionTrendResponse = {
   ],
 };
 
-function renderQuestions() {
+function renderQuestions(overrides: Partial<BigQueryExportDestination> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -70,6 +71,7 @@ function renderQuestions() {
           includeFreeText: false,
           runState: "IDLE",
           stopping: false,
+          ...overrides,
         }}
       />
     </QueryClientProvider>,
@@ -89,6 +91,101 @@ afterEach(() => {
 });
 
 describe("QuestionQueries", () => {
+  it("offers the full response for a text-only survey without exposing text", async () => {
+    vi.mocked(fetchExportQuestions).mockResolvedValue([]);
+    renderQuestions({ selectedSurveys: null });
+    expect(
+      await screen.findByText(/Fant ingen vurderings-/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Vis hele besvarelsen" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Kopier spørring for besvarelsen" }),
+    ).toBeEnabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Vis spørringen for besvarelsen" }),
+    );
+    const sql = screen.getByRole("figure", {
+      name: "Spørring for besvarelsen",
+    });
+    expect(sql).toHaveTextContent("WHEN 'TEXT' THEN NULL");
+    expect(sql).not.toHaveTextContent("fritekst");
+    expect(sql).toHaveTextContent("ORDER BY svar_nr");
+    expect(
+      screen.queryByRole("button", { name: "Lag et view for deling" }),
+    ).toBeNull();
+    expect(fetchQuestionTrendServerFn).not.toHaveBeenCalled();
+  });
+
+  it("uses only exported app and survey pairs, clearing the local ID when changing survey", async () => {
+    const selectedSurveys = [
+      { app: "bro-frontend", surveyId: "soknad" },
+      { app: "bro-frontend", surveyId: "kvittering" },
+      { app: "annet", surveyId: "kartlegging" },
+    ];
+    renderQuestions({ selectedSurveys, includeFreeText: true });
+    fireEvent.change(screen.getByRole("combobox", { name: "App" }), {
+      target: { value: "bro-frontend" },
+    });
+    const survey = screen.getByRole("combobox", { name: "Survey" });
+    expect(
+      within(survey).queryByRole("option", { name: "kartlegging" }),
+    ).toBeNull();
+    fireEvent.change(survey, { target: { value: "soknad" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Vis hele besvarelsen" }),
+    );
+    const input = screen.getByRole("textbox", { name: /Innsendings-ID/ });
+    fireEvent.change(input, { target: { value: "ukjent" } });
+    expect(screen.getByText(/Bruk 32 tegn/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Kopier spørring for besvarelsen" }),
+    ).toBeNull();
+    const id = "ab12".repeat(8);
+    fireEvent.change(input, { target: { value: ` ${id} ` } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Vis spørringen for besvarelsen" }),
+    );
+    const sql = screen.getByRole("figure", {
+      name: "Spørring for besvarelsen",
+    });
+    expect(sql).toHaveTextContent("WHEN 'TEXT' THEN fritekst");
+    expect(sql).toHaveTextContent(`innsending_id = '${id}'`);
+    expect(sql).toHaveTextContent("survey_id = 'soknad'");
+    fireEvent.change(survey, { target: { value: "kvittering" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Vis hele besvarelsen" }),
+    );
+    expect(screen.getByRole("textbox", { name: /Innsendings-ID/ })).toHaveValue(
+      "",
+    );
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(fetchExportQuestions).toHaveBeenLastCalledWith({
+      data: { team: "team-esyfo", app: "bro-frontend", surveyId: "kvittering" },
+    });
+    expect(fetchSurveysByAppServerFn).not.toHaveBeenCalled();
+  });
+
+  it("does not broaden an empty scope to all surveys", () => {
+    renderQuestions({ selectedSurveys: [] });
+    expect(screen.getByText(/Fant ingen surveyer/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Vis hele besvarelsen" }),
+    ).toBeNull();
+    expect(fetchExportQuestions).not.toHaveBeenCalled();
+    expect(fetchSurveysByAppServerFn).not.toHaveBeenCalled();
+  });
+
+  it("explains unsupported IDs once without offering unusable queries", () => {
+    renderQuestions({ selectedSurveys: [{ app: "app", surveyId: "a'b" }] });
+    expect(screen.getByText(/Lumi kan ikke lage SQL/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Vis hele besvarelsen" }),
+    ).toBeNull();
+    expect(fetchExportQuestions).not.toHaveBeenCalled();
+  });
+
   it("prefills single choices and compares the last complete Oslo week with answers", async () => {
     renderQuestions();
     const table = await screen.findByRole("table");
@@ -188,6 +285,9 @@ describe("QuestionQueries", () => {
       buckets: [],
     });
     renderQuestions();
+    expect(
+      await screen.findByRole("button", { name: "Vis hele besvarelsen" }),
+    ).toBeEnabled();
     fireEvent.click(await screen.findByRole("button", { name: "Prøv igjen" }));
     expect(await screen.findByText(/Ingen hele uker/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();

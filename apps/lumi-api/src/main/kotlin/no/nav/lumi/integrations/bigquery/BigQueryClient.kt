@@ -65,6 +65,7 @@ data class BigQueryDatasetInfo(
 
 data class BigQueryTableInfo(
     val labels: Map<String, String>,
+    val type: String = "TABLE",
 )
 
 data class BigQueryTableListing(
@@ -233,7 +234,7 @@ class RestBigQueryGateway(
 
     override suspend fun getTable(ref: BigQueryTableRef): BigQueryResult<BigQueryTableInfo> =
         call({ client.get(tableUrl(ref)) { authorize() } }) { body ->
-            BigQueryTableInfo(labels = body.labels())
+            BigQueryTableInfo(labels = body.labels(), type = body.string("type").orEmpty())
         }
 
     override suspend fun createTable(spec: BigQueryTableSpec, expiresAt: Instant): BigQueryResult<Unit> =

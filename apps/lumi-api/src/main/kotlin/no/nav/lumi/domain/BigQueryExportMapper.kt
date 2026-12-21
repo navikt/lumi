@@ -27,12 +27,13 @@ data class BigQueryExportSourceRow(
     val definitionHash: String?,
     val surveyArchived: Boolean,
     val feedbackJson: String,
+    /** Field IDs in the pinned survey flow, in question order. */
+    val questionIds: List<String?> = emptyList(),
 )
 
 data class BigQueryExportMappedSubmission(
     val innsending: InnsendingExportRow,
     val svar: List<SvarExportRow>,
-    val fritekst: List<FritekstExportRow>,
 )
 
 /**
@@ -98,16 +99,16 @@ class BigQueryExportMapper(
         )
 
         val svar = mutableListOf<SvarExportRow>()
-        val fritekst = mutableListOf<FritekstExportRow>()
         val seenFields = HashSet<String>()
         var answered = 0
         var hasText = false
         var textRedacted = root.boolean("sensitiveDataRedacted") == true
-        val textAnswers = mutableListOf<Pair<FieldKey, String>>()
+        val answers = root["answers"] as? JsonArray ?: emptyList()
 
-        for (element in root["answers"] as? JsonArray ?: JsonArray(emptyList())) {
+        for ((index, element) in answers.withIndex()) {
             val answer = element as? JsonObject
-            val fieldId = answer?.string("fieldId")?.let(::cleanId)
+            val rawId = answer?.string("fieldId")
+            val fieldId = rawId?.let(::cleanId)
             if (answer == null || fieldId == null || !seenFields.add(fieldId)) {
                 skippedAnswers += 1
                 continue
@@ -117,36 +118,45 @@ class BigQueryExportMapper(
             observeLabels(key, question)
 
             val value = answer["value"] as? JsonObject
-            val parsed = value?.let { parseAnswer(answer.string("fieldType"), it) }
+            val fieldType = answer.string("fieldType")
+            val parsed = value?.let { parseAnswer(fieldType, it) }
                 ?.let { restrictToListedOptions(it, question) }
-            if (parsed == null) {
+            if (fieldType == null || parsed == null) {
                 skippedAnswers += 1
                 continue
             }
             answered += 1
+
+            val questionIndex = row.questionIds.indexOf(rawId)
+            val questionNr = (questionIndex + 1).takeIf { questionIndex >= 0 && row.questionIds.lastIndexOf(rawId) == questionIndex }
+            val answerRow = submission.svar(key, fieldType, index + 1, questionNr)
             when (parsed) {
-                is ParsedAnswer.Rating -> svar += submission.svar(key, questionLabel(key), "RATING").copy(
+                is ParsedAnswer.Rating -> svar += answerRow.copy(
                     ratingVerdi = parsed.value,
                     ratingVariant = parsed.variant,
                     ratingSkala = parsed.scale,
                 )
-                is ParsedAnswer.Choice -> parsed.optionIds.forEach { optionId ->
-                    val exportedId = cleanId(optionId) ?: return@forEach
-                    svar += submission.svar(key, questionLabel(key), parsed.fieldType).copy(
+                is ParsedAnswer.Choice -> parsed.optionIds.forEachIndexed { choiceIndex, optionId ->
+                    val exportedId = cleanId(optionId) ?: return@forEachIndexed
+                    svar += answerRow.copy(
+                        valgNr = (choiceIndex + 1).takeIf { fieldType == "MULTI_CHOICE" },
                         valgId = exportedId,
                         valgTekst = optionLabels[OptionKey(key, optionId)] ?: exportedId,
                     )
                 }
                 is ParsedAnswer.Text -> {
                     hasText = true
-                    if (includeFreeText) {
-                        val redaction = sensitiveDataFilter.redact(parsed.text)
-                        if (redaction.wasRedacted) textRedacted = true
-                        textAnswers += key to redaction.redactedText
-                    }
+                    val redaction = if (includeFreeText) sensitiveDataFilter.redact(parsed.text) else null
+                    if (redaction?.wasRedacted == true) textRedacted = true
+                    svar += answerRow.copy(fritekst = redaction?.redactedText)
                 }
                 ParsedAnswer.Date -> Unit
             }
+        }
+
+        // The stored redaction flag covers the whole submission, including later answers.
+        if (includeFreeText && hasText) {
+            svar.replaceAll { if (it.fritekst != null) it.copy(maskert = textRedacted) else it }
         }
 
         return BigQueryExportMappedSubmission(
@@ -166,28 +176,15 @@ class BigQueryExportMapper(
                 oppdatertTidspunkt = exportedAtText,
             ),
             svar = svar,
-            fritekst = textAnswers.map { (key, text) ->
-                FritekstExportRow(
-                    innsendingId = submission.innsendingId,
-                    innsendtTidspunkt = submission.receivedAt,
-                    innsendtDato = submission.receivedDate,
-                    app = submission.app,
-                    surveyId = submission.surveyId,
-                    surveyType = submission.surveyType,
-                    surveyArkivert = submission.archived,
-                    sporsmalId = key.fieldId,
-                    sporsmalTekst = questionLabel(key),
-                    tekst = text,
-                    maskert = textRedacted,
-                    enhetstype = submission.deviceType,
-                    skjemaversjon = submission.definitionHash,
-                    oppdatertTidspunkt = exportedAtText,
-                )
-            },
         )
     }
 
-    private fun SubmissionFacts.svar(key: FieldKey, label: String, fieldType: String) = SvarExportRow(
+    private fun SubmissionFacts.svar(
+        key: FieldKey,
+        fieldType: String,
+        answerNr: Int,
+        questionNr: Int?,
+    ) = SvarExportRow(
         innsendingId = innsendingId,
         innsendtTidspunkt = receivedAt,
         innsendtDato = receivedDate,
@@ -195,8 +192,10 @@ class BigQueryExportMapper(
         surveyId = surveyId,
         surveyType = surveyType,
         surveyArkivert = archived,
+        svarNr = answerNr,
+        sporsmalNr = questionNr,
         sporsmalId = key.fieldId,
-        sporsmalTekst = label,
+        sporsmalTekst = questionLabel(key),
         sporsmalType = fieldType,
         enhetstype = deviceType,
         skjemaversjon = definitionHash,
@@ -268,7 +267,7 @@ class BigQueryExportMapper(
 
     private sealed interface ParsedAnswer {
         data class Rating(val value: Int, val variant: String?, val scale: Int?) : ParsedAnswer
-        data class Choice(val fieldType: String, val optionIds: List<String>) : ParsedAnswer
+        data class Choice(val optionIds: List<String>) : ParsedAnswer
         data class Text(val text: String) : ParsedAnswer
         data object Date : ParsedAnswer
     }
@@ -278,7 +277,7 @@ class BigQueryExportMapper(
             "rating" -> if (fieldType == "RATING") parseRating(value) else null
             "singleChoice" -> if (fieldType == "SINGLE_CHOICE") {
                 value.string("selectedOptionId")?.takeIf { it.isNotBlank() }
-                    ?.let { ParsedAnswer.Choice("SINGLE_CHOICE", listOf(it)) }
+                    ?.let { ParsedAnswer.Choice(listOf(it)) }
             } else {
                 null
             }
@@ -288,7 +287,7 @@ class BigQueryExportMapper(
                     ?.filter { it.isNotBlank() }
                     ?.distinct()
                     ?.takeIf { it.isNotEmpty() }
-                    ?.let { ParsedAnswer.Choice("MULTI_CHOICE", it) }
+                    ?.let { ParsedAnswer.Choice(it) }
             } else {
                 null
             }

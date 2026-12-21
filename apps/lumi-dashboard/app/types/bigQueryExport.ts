@@ -18,8 +18,44 @@ export const BigQueryExportTargetSchema = z
   })
   .strict();
 
+export const MAX_SELECTED_SURVEYS = 200;
+const surveyId = z
+  .string()
+  .max(255)
+  .regex(/\S/)
+  .refine((id) => !/\p{Cc}/u.test(id));
+export const BigQuerySurveySchema = z
+  .object({ app: surveyId, surveyId })
+  .strict();
+export type BigQuerySurvey = z.infer<typeof BigQuerySurveySchema>;
+
+export function surveyKey({ app, surveyId }: BigQuerySurvey): string {
+  return JSON.stringify([app, surveyId]);
+}
+
+export function sameSurveys(
+  a: BigQuerySurvey[] | null,
+  b: BigQuerySurvey[] | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  const keys = new Set(a.map(surveyKey));
+  return b.every((item) => keys.has(surveyKey(item)));
+}
+
+// Null includes all surveys. Older status responses may omit the selection,
+// but a stale page cannot consent to the new table format or reset the scope.
+export const BigQuerySurveySelectionSchema = z
+  .array(BigQuerySurveySchema)
+  .min(1)
+  .max(MAX_SELECTED_SURVEYS)
+  .refine((items) => new Set(items.map(surveyKey)).size === items.length)
+  .nullable();
+
 export const BigQueryExportSaveSchema = BigQueryExportTargetSchema.extend({
   includeFreeText: z.boolean(),
+  selectedSurveys: BigQuerySurveySelectionSchema,
+  freeTextInAnswers: z.literal(true),
 }).strict();
 
 export const BigQueryExportProblemCodeSchema = z.enum([
@@ -68,6 +104,7 @@ export const BigQueryExportDestinationSchema = z.object({
   projectId: z.string().regex(GCP_PROJECT_ID_PATTERN),
   datasetId: z.string().regex(BIGQUERY_DATASET_ID_PATTERN),
   includeFreeText: z.boolean(),
+  selectedSurveys: BigQuerySurveySelectionSchema.optional(),
   createdAt: instant,
   updatedAt: instant,
   runState: z.enum(["IDLE", "QUEUED", "RUNNING"]),

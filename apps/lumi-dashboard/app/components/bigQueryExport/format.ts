@@ -54,13 +54,17 @@ export function formatCount(value: number): string {
 }
 
 export function rowSummary(rows: BigQueryExportRowCounts): string {
-  const parts = [
-    `${formatCount(rows.svar)} svar`,
-    `${formatCount(rows.innsendinger)} innsendinger`,
-  ];
-  if (rows.fritekst !== null && rows.fritekst !== undefined)
-    parts.push(`${formatCount(rows.fritekst)} fritekstsvar`);
-  return parts.join(" · ");
+  const submissions =
+    rows.innsendinger === 1
+      ? "1 innsending"
+      : `${formatCount(rows.innsendinger)} innsendinger`;
+  const answers =
+    rows.svar === 1 ? "1 svarverdi" : `${formatCount(rows.svar)} svarverdier`;
+  const text =
+    rows.fritekst == null
+      ? ""
+      : ` (inkl. ${formatCount(rows.fritekst)} fritekstsvar)`;
+  return `${submissions} · ${answers}${text}`;
 }
 
 /** The next run as the team reads it: soon, or the planned time. */
@@ -231,8 +235,8 @@ export function problemText(
       };
     case "FREE_TEXT_NOT_REMOVED":
       return {
-        title: "Lumi fikk ikke slettet tabellen fritekst",
-        hint: "Fritekst er ikke lenger med i eksporten, men tabellen ligger fortsatt i datasettet. De andre tabellene er oppdatert. Lumi prøver igjen automatisk, og team eSyfo får varsel. Vil du ikke vente, slett tabellen i BigQuery og velg Oppdater tabellene nå.",
+        title: "Lumi fikk ikke slettet den gamle tabellen fritekst",
+        hint: "De nye tabellene er oppdatert. Den gamle tabellen fritekst ligger fortsatt i datasettet. Kontroller hvem som har tilgang, og velg Oppdater tabellene nå for å prøve igjen.",
       };
     case "BIGQUERY_UNAVAILABLE":
       return {

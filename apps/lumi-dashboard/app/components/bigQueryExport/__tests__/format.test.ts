@@ -72,10 +72,10 @@ describe("BigQuery export formatting", () => {
 
   it("summarizes row counts with Norwegian number format", () => {
     expect(rowSummary({ svar: 12345, innsendinger: 512, fritekst: null })).toBe(
-      "12\u00A0345 svar · 512 innsendinger",
+      "512 innsendinger · 12\u00A0345 svarverdier",
     );
-    expect(rowSummary({ svar: 1, innsendinger: 1, fritekst: 0 })).toContain(
-      "0 fritekstsvar",
+    expect(rowSummary({ svar: 1, innsendinger: 1, fritekst: 0 })).toBe(
+      "1 innsending · 1 svarverdi (inkl. 0 fritekstsvar)",
     );
   });
 
@@ -132,12 +132,12 @@ describe("BigQuery export formatting", () => {
 
   it("says that free text is still in the dataset when Lumi could not delete it", () => {
     const text = problemText({ code: "FREE_TEXT_NOT_REMOVED" }, context);
-    expect(text.title).toBe("Lumi fikk ikke slettet tabellen fritekst");
-    expect(text.hint).toContain("tabellen ligger fortsatt i datasettet");
-    expect(text.hint).toContain("De andre tabellene er oppdatert.");
-    expect(text.hint).toContain(
-      "slett tabellen i BigQuery og velg Oppdater tabellene nå",
+    expect(text.title).toBe(
+      "Lumi fikk ikke slettet den gamle tabellen fritekst",
     );
+    expect(text.hint).toContain("fritekst ligger fortsatt i datasettet");
+    expect(text.hint).toContain("De nye tabellene er oppdatert.");
+    expect(text.hint).toContain("Oppdater tabellene nå");
   });
 
   it.each([

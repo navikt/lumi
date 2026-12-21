@@ -16,6 +16,7 @@ import no.nav.lumi.domain.BigQueryExportProblemCode
 import no.nav.lumi.domain.BigQueryExportRowCounts
 import no.nav.lumi.domain.BigQueryExportRunStatus
 import no.nav.lumi.domain.BigQueryExportSourceRow
+import no.nav.lumi.domain.BigQuerySurvey
 import no.nav.lumi.insertTestFeedbackWithJson
 import java.sql.SQLException
 import java.time.Instant
@@ -95,7 +96,7 @@ class BigQueryExportRepositoryTest : FunSpec({
     test("keeps the key when settings change and only queues a run when something changed") {
         val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull()
-        repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1))
+        repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1, formatVersion = 2))
 
         val unchanged = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "B234567", now.plusSeconds(10))
         unchanged.runRequestedAt.shouldBeNull()
@@ -107,10 +108,77 @@ class BigQueryExportRepositoryTest : FunSpec({
         withText.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
     }
 
+    test("a legacy replica cannot opt into text alongside answers or consume the format upgrade request") {
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.markStarted("team-a", now)
+        TestDatabase.dataSource.connection.use { connection ->
+            connection.createStatement().use {
+                it.execute("UPDATE bigquery_export.destinations SET include_free_text = TRUE WHERE team = 'team-a'")
+            }
+            connection.commit()
+        }
+        repository.markSucceeded("team-a", now, now.plusSeconds(2), BigQueryExportRowCounts(3, 1, 1))
+        val legacy = repository.findAll().single()
+        legacy.includeFreeText shouldBe false
+        legacy.runRequestedAt.shouldNotBeNull()
+        legacy.lastSuccessRows.shouldNotBeNull().formatVersion shouldBe 1
+        repository.markStopping("team-a", now.plusSeconds(10))
+        repository.find("team-a").shouldNotBeNull().runRequestedAt.shouldBeNull()
+    }
+
+    test("queues only changes in survey selection and keeps the same key when switching back to all") {
+        val selected = listOf(BigQuerySurvey("web", "s1"), BigQuerySurvey("app", "s2"))
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now, selected)
+        created.selectedSurveys shouldBe selected
+        repository.markStarted("team-a", now).shouldNotBeNull().selectedSurveys shouldBe selected
+        val unchanged = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(1), selected)
+            .shouldNotBeNull()
+        unchanged.runRequestedAt.shouldBeNull()
+        unchanged.lastRunStartedAt shouldBe now
+
+        val subset = selected.take(1)
+        val restricted = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(2), subset)
+        restricted.selectedSurveys shouldBe subset
+        restricted.runRequestedAt shouldBe now.plusSeconds(2)
+        restricted.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
+        restricted.lastRunStartedAt.shouldBeNull()
+        repository.markSucceeded("team-a", now, now.plusSeconds(3), BigQueryExportRowCounts(5, 2, formatVersion = 2)) shouldBe false
+        repository.markStarted("team-a", now.plusSeconds(3))
+        val all = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(4)).shouldNotBeNull()
+        all.selectedSurveys.shouldBeNull()
+        all.runRequestedAt shouldBe now.plusSeconds(4)
+        all.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
+    }
+
+    test("a change in text consent invalidates old runs but keeps the last snapshot and pending jobs") {
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", true, "A123456", now)
+        val previous = BigQueryExportRowCounts(3, 1, 1, formatVersion = 2)
+        repository.markStarted("team-a", now)
+        repository.markSucceeded("team-a", now, now.plusSeconds(1), previous) shouldBe true
+        val failed = now.plusSeconds(2)
+        repository.markStarted("team-a", failed)
+        repository.addPendingJob("team-a", "lumi_export_svarverdier_1") shouldBe true
+        repository.markFailed("team-a", failed, now.plusSeconds(3), BigQueryExportProblemCode.LOAD_FAILED) shouldBe true
+
+        val changed = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(4)).shouldNotBeNull()
+        changed.lastRunStartedAt.shouldBeNull()
+        changed.lastRunFinishedAt.shouldBeNull()
+        changed.lastRunStatus.shouldBeNull()
+        changed.lastRunErrorCode.shouldBeNull()
+        changed.consecutiveFailures shouldBe 0
+        changed.runRequestedAt shouldBe now.plusSeconds(4)
+        changed.teamLastRunStartedAt shouldBe failed
+        changed.lastSuccessAt shouldBe now
+        changed.lastSuccessRows shouldBe previous
+        changed.pendingJobIds shouldContainExactly listOf("lumi_export_svarverdier_1")
+        changed.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
+        repository.markFailed("team-a", failed, now.plusSeconds(5), BigQueryExportProblemCode.LOAD_FAILED) shouldBe false
+    }
+
     test("moving to another dataset gives a new key and a fresh run history") {
         val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull()
-        repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1))
+        repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1, formatVersion = 2))
 
         val moved = repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", false, "A123456", now.plusSeconds(10))
 
@@ -134,11 +202,11 @@ class BigQueryExportRepositoryTest : FunSpec({
         }
         repository.markStarted("team-b", started).shouldBeNull()
 
-        repository.markSucceeded("team-a", started, started.plusSeconds(9), BigQueryExportRowCounts(10, 4, 2)) shouldBe true
+        repository.markSucceeded("team-a", started, started.plusSeconds(9), BigQueryExportRowCounts(10, 4, 2, formatVersion = 2)) shouldBe true
         repository.find("team-a").shouldNotBeNull().let {
             it.lastRunStatus shouldBe BigQueryExportRunStatus.SUCCEEDED
             it.lastSuccessAt shouldBe started
-            it.lastSuccessRows shouldBe BigQueryExportRowCounts(10, 4, 2)
+            it.lastSuccessRows shouldBe BigQueryExportRowCounts(10, 4, 2, formatVersion = 2)
             it.consecutiveFailures shouldBe 0
         }
 
@@ -185,7 +253,8 @@ class BigQueryExportRepositoryTest : FunSpec({
         repository.update("team-a", "team-a-prod-1234", "lumi", true, "B234567", now.plusSeconds(10)).shouldNotBeNull().let {
             it.includeFreeText shouldBe true
             it.runRequestedAt shouldBe now.plusSeconds(10)
-            it.lastRunStartedAt shouldBe now.plusSeconds(1)
+            it.lastRunStartedAt.shouldBeNull()
+            it.teamLastRunStartedAt shouldBe now.plusSeconds(1)
             it.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
         }
         repository.update("team-a", "team-a-prod-1234", "lumi_ny", true, "B234567", now.plusSeconds(20)).shouldNotBeNull().let {
@@ -297,6 +366,62 @@ class BigQueryExportRepositoryTest : FunSpec({
         rows.map { it.surveyId }.distinct() shouldContainExactly listOf("s1")
         rows.all { it.surveyArchived } shouldBe true
         rows.first().receivedAt shouldBe fresh.minusDays(1).toInstant()
+    }
+
+    test("selects exact app and survey pairs within the team and uses the stored survey ID as fallback") {
+        val selected = listOf(BigQuerySurvey("web", "s1"), BigQuerySurvey("app", "s2"))
+        insertTestFeedbackWithJson("web-s1", "team-a", "web", """{"surveyId":"s1"}""")
+        insertTestFeedbackWithJson("app-s1", "team-a", "app", """{"surveyId":"s1"}""")
+        insertTestFeedbackWithJson("web-s2", "team-a", "web", """{"surveyId":"s2"}""")
+        insertTestFeedbackWithJson("app-s2", "team-a", "app", """{"surveyId":""}""")
+        insertTestFeedbackWithJson("other", "team-b", "app", """{"surveyId":"s2"}""")
+        TestDatabase.dataSource.connection.use { connection ->
+            connection.createStatement().use { it.execute("UPDATE feedback SET survey_id = 's2' WHERE id = 'app-s2'") }
+            connection.commit()
+        }
+
+        val ids = mutableListOf<String>()
+        repository.withExportLock { lock ->
+            lock.readExportSnapshot("team-a", 12, selected) { snapshot -> snapshot.forEachRow { ids += it.feedbackId } }
+        }.shouldNotBeNull()
+        ids.sorted() shouldContainExactly listOf("app-s2", "web-s1")
+    }
+
+    test("reads ordered fields only for the exact flow stored with the submission") {
+        TestDatabase.dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                        INSERT INTO analysis_control.analysis_source_contracts
+                            (team, app, survey_id, definition_hash, flow_hash, definition, flow_definition)
+                        VALUES
+                            ('team-a', 'web', 's1', repeat('a', 64), repeat('b', 64), '{}',
+                             '{"schemaVersion":1,"evaluatorVersion":"visible-if-v1","fields":[{"fieldId":"z"},{"fieldId":"a"}]}'),
+                            ('team-a', 'web', 's1', repeat('a', 64), repeat('c', 64), '{}',
+                             '{"schemaVersion":1,"evaluatorVersion":"visible-if-v1","fields":[{"fieldId":"a"},{"fieldId":"z"}]}')
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                        INSERT INTO feedback (id, opprettet, team, app, survey_id, definition_hash, flow_hash, feedback_json)
+                        VALUES
+                            ('exact', now(), 'team-a', 'web', 's1', repeat('a', 64), repeat('b', 64), '{"surveyId":"s1"}'),
+                            ('legacy', now(), 'team-a', 'web', 's1', repeat('a', 64), NULL, '{"surveyId":"s1"}'),
+                            ('mismatch', now(), 'team-a', 'web', 's1', repeat('a', 64), repeat('c', 64), '{"surveyId":"s2"}')
+                    """.trimIndent(),
+                )
+            }
+            connection.commit()
+        }
+
+        val rows = mutableListOf<BigQueryExportSourceRow>()
+        repository.withExportLock { lock ->
+            lock.readExportSnapshot("team-a", 12) { snapshot -> snapshot.forEachRow { rows += it } }
+        }.shouldNotBeNull()
+
+        rows.size shouldBe 3
+        rows.single { it.feedbackId == "exact" }.questionIds shouldContainExactly listOf("z", "a")
+        rows.filter { it.feedbackId != "exact" }.all { it.questionIds.isEmpty() } shouldBe true
     }
 
     test("a run holds one connection: the snapshot runs on the lock's connection, and the lock stays after it") {

@@ -228,6 +228,7 @@ export function BigQueryExportView({ team }: { team: string }) {
                 projectId: status.suggestedProjectId ?? "",
                 datasetId: DEFAULT_DATASET_ID,
                 includeFreeText: false,
+                selectedSurveys: null,
               }}
               onStarted={() => {
                 setStop(NO_STOP);
@@ -422,7 +423,7 @@ function ActiveExport({
   const queryClient = useQueryClient();
   const [stopOpen, setStopOpen] = useState(false);
   // The stored setting can say free text is on after Lumi has closed it for
-  // the team. The next run deletes the table, so the page shows it as off.
+  // the team. The next successful refresh removes text from the answers.
   const freeTextOn = destination.includeFreeText && status.freeTextAvailable;
   const run = useMutation({
     mutationFn: () => runBigQueryExport({ data: { team } }),
@@ -464,25 +465,6 @@ function ActiveExport({
         runError={runError}
         focusHeading={focusStatus}
       />
-      {destination.lastSuccessAt &&
-        destination.runState === "IDLE" &&
-        destination.lastRun?.status !== "FAILED" &&
-        (destination.lastSuccessRows?.svar === 0 ? (
-          <BodyShort>
-            Eksporten lyktes. Det var ingen vurderinger eller valg å vise i
-            tabellen svar.
-          </BodyShort>
-        ) : (
-          <QuestionQueries
-            key={`${destination.projectId}.${destination.datasetId}`}
-            team={team}
-            destination={destination}
-          />
-        ))}
-      <Tables
-        includeFreeText={freeTextOn}
-        freeTextAvailable={status.freeTextAvailable}
-      />
       <ExpansionCard
         aria-label="Innstillinger for BigQuery-eksporten"
         size="small"
@@ -493,8 +475,8 @@ function ActiveExport({
           </ExpansionCard.Title>
           <ExpansionCard.Description>
             {status.freeTextAvailable
-              ? "Bytt datasett, eller slå fritekst av eller på."
-              : "Bytt datasett."}
+              ? "Velg surveyer, endre fritekst eller bytt datasett."
+              : "Velg surveyer eller bytt datasett."}
           </ExpansionCard.Description>
         </ExpansionCard.Header>
         <ExpansionCard.Content>
@@ -506,10 +488,27 @@ function ActiveExport({
               projectId: destination.projectId,
               datasetId: destination.datasetId,
               includeFreeText: freeTextOn,
+              selectedSurveys: destination.selectedSurveys ?? null,
             }}
           />
         </ExpansionCard.Content>
       </ExpansionCard>
+      {destination.lastSuccessAt &&
+        destination.runState === "IDLE" &&
+        destination.lastRun?.status !== "FAILED" &&
+        (destination.lastSuccessRows?.svar === 0 ? (
+          <BodyShort>
+            Eksporten lyktes. Det var ingen svarverdier i utvalget de siste 12
+            månedene.
+          </BodyShort>
+        ) : (
+          <QuestionQueries
+            key={`${destination.projectId}.${destination.datasetId}`}
+            team={team}
+            destination={{ ...destination, includeFreeText: freeTextOn }}
+          />
+        ))}
+      <Tables includeFreeText={freeTextOn} />
       <div>
         <Button
           type="button"
@@ -535,37 +534,26 @@ function ActiveExport({
   );
 }
 
-function Tables({
-  includeFreeText,
-  freeTextAvailable,
-}: {
-  includeFreeText: boolean;
-  freeTextAvailable: boolean;
-}) {
+function Tables({ includeFreeText }: { includeFreeText: boolean }) {
   return (
     <ReadMore header="Hva inneholder tabellene?">
       <VStack gap="space-8">
         <BodyShort size="small">
           Hver natt etter kl. 01 erstatter Lumi tabellene med svar fra de siste
           tolv månedene. Svar du sletter i dashboardet, forsvinner fra BigQuery
-          etter noen minutter, når Lumi har kjørt eksporten på nytt.
+          ved neste vellykkede oppdatering.
         </BodyShort>
         <List as="ul" size="small">
-          <List.Item title="svar">
-            Én rad per svarverdi på vurderings- og valgspørsmål, med
-            spørsmålstekst og svartekst. Flervalg gir én rad per valgt
-            alternativ.
-          </List.Item>
           <List.Item title="innsendinger">
-            Én rad per innsending, det dashboardet kaller et svar. Bruk tabellen
-            når du teller svar eller regner ut andeler.
+            Én rad per innsendt survey. Bruk tabellen for å telle innsendinger.
           </List.Item>
-          <List.Item title="fritekst">
+          <List.Item title="svarverdier">
+            Én rad per svarverdi. Flervalg gir én rad per valgt alternativ.
+            Sorter en innsending på <code>svar_nr</code> og <code>valg_nr</code>{" "}
+            for å se svarene i innsendt rekkefølge.{" "}
             {includeFreeText
-              ? "Fritekstsvar med kjente mønstre for personopplysninger maskert."
-              : freeTextAvailable
-                ? "Ikke med. Slå det på under Innstillinger hvis teamet trenger fritekst."
-                : "Ikke med. Fritekst er ikke åpnet for teamet."}
+              ? "Fritekstsvar står i kolonnen fritekst."
+              : "En rad med typen TEXT viser at feltet er besvart. Kolonnen fritekst er NULL."}
           </List.Item>
         </List>
         <ExternalLink href={`${BIGQUERY_GUIDE_URL}#kolonner`}>

@@ -108,7 +108,9 @@ class BigQueryExportRoutesTest : FunSpec({
             put(body(datasetId = "lumi-data")) shouldBe HttpStatusCode.BadRequest
             put(body(extra = ""","team":"another-team"""")) shouldBe HttpStatusCode.BadRequest
             put("{not json") shouldBe HttpStatusCode.BadRequest
-            put(body(extra = ""","x":"${"a".repeat(5000)}"""")) shouldBe HttpStatusCode.PayloadTooLarge
+            put(body(extra = ""","x":"${"a".repeat(330_000)}"""")) shouldBe HttpStatusCode.PayloadTooLarge
+            put(body(extra = ""","selectedSurveys":[]""")) shouldBe HttpStatusCode.BadRequest
+            put(body(extra = ""","selectedSurveys":[{"app":"demo","surveyId":" "}]""")) shouldBe HttpStatusCode.BadRequest
             // Free text is closed for teams Lumi has not opened it for.
             put("""{"projectId":"$project","datasetId":"lumi","includeFreeText":true}""") shouldBe HttpStatusCode.BadRequest
             client.get("$path?team=team-test") { header(HttpHeaders.Authorization, "Bearer token") }
@@ -148,6 +150,29 @@ class BigQueryExportRoutesTest : FunSpec({
             saved.status shouldBe HttpStatusCode.OK
             saved.bodyAsText() shouldContain "\"runState\":\"QUEUED\""
             saved.bodyAsText().contains("pseudonym") shouldBe false
+        }
+    }
+
+    test("a larger selection round-trips and cannot be reset by a dashboard from before the upgrade") {
+        val gateway = FakeBigQueryGateway().apply { addDataset(project, "lumi", mapOf("lumi-team" to "team-test")) }
+        val service = availableService(gateway)
+        testApplication {
+            application { testModule(bigQueryExportService = { service }) }
+            val client = createTestClient()
+            val selection = (1..120).joinToString(",") { """{"app":"app","surveyId":"kartlegging-$it"}""" }
+            val saved = client.put("$path?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer token")
+                contentType(ContentType.Application.Json)
+                setBody(body(extra = ""","freeTextInAnswers":true,"selectedSurveys":[$selection]"""))
+            }
+            saved.status shouldBe HttpStatusCode.OK
+            saved.bodyAsText() shouldContain "kartlegging-120"
+            client.put("$path?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer token")
+                contentType(ContentType.Application.Json)
+                setBody(body())
+            }.status shouldBe HttpStatusCode.BadRequest
+            service.status("team-test").destination.shouldNotBeNull().selectedSurveys?.size shouldBe 120
         }
     }
 

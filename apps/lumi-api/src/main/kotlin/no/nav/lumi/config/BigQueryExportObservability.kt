@@ -94,7 +94,6 @@ class BigQueryExportObservability(
         succeededRuns.increment()
         exportedRows.getValue(BigQueryExportTable.SVAR).increment(rows.svar.toDouble())
         exportedRows.getValue(BigQueryExportTable.INNSENDINGER).increment(rows.innsendinger.toDouble())
-        rows.fritekst?.let { exportedRows.getValue(BigQueryExportTable.FRITEKST).increment(it.toDouble()) }
         lastSuccessTimestamp.accumulateAndGet(finishedAt.epochSecond) { current, next -> maxOf(current, next) }
     }
 

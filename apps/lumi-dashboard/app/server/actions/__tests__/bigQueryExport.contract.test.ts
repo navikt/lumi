@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BigQueryExportSaveSchema,
+  BigQuerySurveySelectionSchema,
+} from "~/types/bigQueryExport";
+import {
   getBigQueryExport,
   runBigQueryExport,
   saveBigQueryExport,
@@ -111,27 +115,85 @@ describe("BigQuery export server action contracts", () => {
     ).resolves.toEqual({ ok: true, value: { ok: false, problems } });
   });
 
-  it("sends only the destination fields when saving", async () => {
-    doubles.request.mockResolvedValueOnce(Response.json(status));
-    await saveBigQueryExport({
-      data: {
-        team: "team-test",
+  it.each([true, false])(
+    "sends the selection and table format with free text set to %s",
+    async (includeFreeText) => {
+      doubles.request.mockResolvedValueOnce(Response.json(status));
+      const fields = {
         projectId: "team-test-dev-1234",
         datasetId: "lumi",
-        includeFreeText: true,
-      },
-    });
-    expect(doubles.request).toHaveBeenCalledWith(
-      doubles.context,
-      "team-test",
-      "",
-      "PUT",
-      {
-        projectId: "team-test-dev-1234",
-        datasetId: "lumi",
-        includeFreeText: true,
-      },
-    );
+        includeFreeText,
+        selectedSurveys: [{ app: "a", surveyId: "landing" }],
+      };
+      await saveBigQueryExport({
+        data: { team: "team-test", ...fields, freeTextInAnswers: true },
+      });
+      expect(doubles.request).toHaveBeenCalledWith(
+        doubles.context,
+        "team-test",
+        "",
+        "PUT",
+        { ...fields, freeTextInAnswers: true },
+      );
+    },
+  );
+
+  it("rejects empty, duplicate, oversized and malformed selections without widening to all", () => {
+    const fields = {
+      team: "team-test",
+      projectId: "team-test-dev-1234",
+      datasetId: "lumi",
+      includeFreeText: false,
+    };
+    const surveys = Array.from({ length: 200 }, (_, index) => ({
+      app: String(index),
+      surveyId: "same",
+    }));
+    const valid = (selectedSurveys: unknown) =>
+      BigQueryExportSaveSchema.safeParse({
+        ...fields,
+        selectedSurveys,
+        freeTextInAnswers: true,
+      }).success;
+    expect(valid(null)).toBe(true);
+    expect(valid(undefined)).toBe(false);
+    expect(valid(surveys)).toBe(true);
+    for (const bad of [
+      [],
+      [surveys[0], surveys[0]],
+      [...surveys, { app: "more", surveyId: "same" }],
+      [{ app: " ", surveyId: "x" }],
+      [{ app: "app", surveyId: "x\ny" }],
+      [{ app: "app", surveyId: "x".repeat(256) }],
+    ]) {
+      expect(valid(bad)).toBe(false);
+      expect(BigQuerySurveySelectionSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it("requires a new dashboard tab to explicitly send both scope and table format", () => {
+    const old = {
+      team: "team-test",
+      projectId: "team-test-dev-1234",
+      datasetId: "lumi",
+      includeFreeText: true,
+    };
+    expect(BigQueryExportSaveSchema.safeParse(old).success).toBe(false);
+    expect(
+      BigQueryExportSaveSchema.safeParse({ ...old, selectedSurveys: null })
+        .success,
+    ).toBe(false);
+    expect(
+      BigQueryExportSaveSchema.safeParse({ ...old, freeTextInAnswers: true })
+        .success,
+    ).toBe(false);
+    expect(
+      BigQueryExportSaveSchema.safeParse({
+        ...old,
+        selectedSurveys: null,
+        freeTextInAnswers: true,
+      }).success,
+    ).toBe(true);
   });
 
   it("returns the problems that stopped a save", async () => {
@@ -151,6 +213,8 @@ describe("BigQuery export server action contracts", () => {
           projectId: "team-test-dev-1234",
           datasetId: "lumi",
           includeFreeText: false,
+          selectedSurveys: null,
+          freeTextInAnswers: true,
         },
       }),
     ).resolves.toEqual({

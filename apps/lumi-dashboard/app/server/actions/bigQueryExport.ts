@@ -63,6 +63,8 @@ export const saveBigQueryExport = createServerFn({ method: "POST" })
           projectId: data.projectId,
           datasetId: data.datasetId,
           includeFreeText: data.includeFreeText,
+          selectedSurveys: data.selectedSurveys,
+          freeTextInAnswers: data.freeTextInAnswers,
         },
       ),
       statusFor(data.team),

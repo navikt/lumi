@@ -4,7 +4,10 @@ import {
   type BigQueryExportDestination,
   type BigQueryExportProblem,
   type BigQueryExportStatus,
+  type BigQuerySurvey,
+  BigQuerySurveySelectionSchema,
   GCP_PROJECT_ID_PATTERN,
+  sameSurveys,
 } from "~/types/bigQueryExport";
 
 /**
@@ -33,6 +36,7 @@ interface MockDestination {
   projectId: string;
   datasetId: string;
   includeFreeText: boolean;
+  selectedSurveys: BigQuerySurvey[] | null;
   createdAt: string;
   updatedAt: string;
   queuedAt: number | null;
@@ -138,6 +142,7 @@ function toDto(
     projectId: destination.projectId,
     datasetId: destination.datasetId,
     includeFreeText: destination.includeFreeText,
+    selectedSurveys: destination.selectedSurveys,
     createdAt: destination.createdAt,
     updatedAt: destination.updatedAt,
     runState: running ? "RUNNING" : start !== null ? "QUEUED" : "IDLE",
@@ -213,25 +218,37 @@ export function mockBigQueryExportRequest(
   }
   if (path === "" && method === "PUT") {
     const problems = problemsFor(team, input.projectId, input.datasetId);
+    const selection = BigQuerySurveySelectionSchema.safeParse(
+      input.selectedSurveys ?? null,
+    );
     if (
       problems === null ||
+      !selection.success ||
       typeof input.includeFreeText !== "boolean" ||
       (input.includeFreeText && !freeTextTeams.has(team))
     )
       return json({ message: "Bad request" }, 400);
     if (problems.length > 0) return json({ ok: false, problems }, 422);
     const existing = destinations.get(team);
+    const selectedSurveys = selection.data;
+    if (
+      (input.includeFreeText || existing?.selectedSurveys) &&
+      input.freeTextInAnswers !== true
+    )
+      return json({ message: "Bad request" }, 400);
     if (existing) advance(existing, now);
     const timestamp = new Date(now).toISOString();
     const changed =
       !existing ||
       existing.projectId !== input.projectId ||
       existing.datasetId !== input.datasetId ||
-      existing.includeFreeText !== input.includeFreeText;
+      existing.includeFreeText !== input.includeFreeText ||
+      !sameSurveys(existing.selectedSurveys, selectedSurveys);
     destinations.set(team, {
       projectId: input.projectId as string,
       datasetId: input.datasetId as string,
       includeFreeText: input.includeFreeText,
+      selectedSurveys,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       queuedAt: changed

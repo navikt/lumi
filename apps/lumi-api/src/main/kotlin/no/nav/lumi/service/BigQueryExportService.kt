@@ -29,7 +29,7 @@ import no.nav.lumi.domain.BigQueryExportStatusResponse
 import no.nav.lumi.domain.BigQueryExportStopResponse
 import no.nav.lumi.domain.BigQueryExportTable
 import no.nav.lumi.domain.BigQueryExportVerificationResponse
-import no.nav.lumi.domain.FritekstExportRow
+import no.nav.lumi.domain.BigQuerySurvey
 import no.nav.lumi.domain.InnsendingExportRow
 import no.nav.lumi.domain.SvarExportRow
 import no.nav.lumi.integrations.bigquery.BigQueryDatasetInfo
@@ -115,7 +115,7 @@ class BigQueryExportService(
     suspend fun verify(team: String, projectId: String, datasetId: String): BigQueryExportCommandResult<BigQueryExportVerificationResponse> {
         val gateway = gatewayFor(team) ?: return BigQueryExportCommandResult.Unavailable
         validateIds(projectId, datasetId)
-        val problems = checkNewDestination(gateway, team, projectId, datasetId, includeFreeText = false)
+        val problems = checkNewDestination(gateway, team, projectId, datasetId)
         return BigQueryExportCommandResult.Done(problems.toResponse())
     }
 
@@ -127,7 +127,17 @@ class BigQueryExportService(
         val gateway = gatewayFor(team) ?: return BigQueryExportCommandResult.Unavailable
         validateIds(request.projectId, request.datasetId)
         require(!request.includeFreeText || env.allowsFreeText(team)) { "Free text is not available for the team" }
+        val selected = request.selectedSurveys?.let { surveys ->
+            require(surveys.size in 1..200 && surveys.distinct().size == surveys.size) { "Invalid survey selection" }
+            fun valid(id: String) = id.isNotBlank() && id.length <= 255 && id.none(Char::isISOControl)
+            require(surveys.all { valid(it.app) && valid(it.surveyId) }) { "Invalid app or survey ID" }
+            surveys.sortedWith(compareBy(BigQuerySurvey::app, BigQuerySurvey::surveyId))
+        }
         val previous = repository.find(team)
+        // An old dashboard cannot consent to text in the shared table or reset a restricted export.
+        require(request.freeTextInAnswers || (!request.includeFreeText && previous?.selectedSurveys == null)) {
+            "Reload the BigQuery export page before saving"
+        }
         if (previous?.stopRequestedAt != null) return BigQueryExportCommandResult.Stopping
         // Keeping the dataset without adding free text writes nothing new, and the next run checks
         // the dataset anyway. Turning free text off must then work even if a check would fail.
@@ -136,7 +146,7 @@ class BigQueryExportService(
             previous.datasetId == request.datasetId
         val addsFreeText = request.includeFreeText && previous?.includeFreeText != true
         if (!sameDataset || addsFreeText) {
-            val problems = checkNewDestination(gateway, team, request.projectId, request.datasetId, request.includeFreeText)
+            val problems = checkNewDestination(gateway, team, request.projectId, request.datasetId)
             if (problems.isNotEmpty()) {
                 return BigQueryExportCommandResult.Done(BigQueryExportSaveResult.Rejected(problems.toResponse()))
             }
@@ -144,22 +154,14 @@ class BigQueryExportService(
 
         val now = clock.instant().truncatedTo(ChronoUnit.MICROS)
         if (previous == null) {
-            val created = repository.upsert(team, request.projectId, request.datasetId, request.includeFreeText, actor, now)
+            val created = repository.upsert(team, request.projectId, request.datasetId, request.includeFreeText, actor, now, selected)
             if (created.stopRequestedAt != null) return BigQueryExportCommandResult.Stopping
-        } else if (repository.update(team, request.projectId, request.datasetId, request.includeFreeText, actor, now) == null) {
+        } else if (repository.update(team, request.projectId, request.datasetId, request.includeFreeText, actor, now, selected) == null) {
             // The team stopped the export while the settings were checked.
             return if (repository.find(team) == null) BigQueryExportCommandResult.NotConfigured else BigQueryExportCommandResult.Stopping
         }
-        // A fritekst table that cannot be removed here is removed by the run the save queued. Tables
-        // in a dataset the team has left expire if they cannot be removed.
-        if (previous != null) {
-            val movedDataset = previous.projectId != request.projectId || previous.datasetId != request.datasetId
-            when {
-                movedDataset ->
-                    removeLumiTables(gateway, team, previous.projectId, previous.datasetId, BigQueryExportTable.entries)
-                previous.includeFreeText && !request.includeFreeText ->
-                    removeLumiTables(gateway, team, previous.projectId, previous.datasetId, listOf(BigQueryExportTable.FRITEKST))
-            }
+        if (previous != null && !sameDataset) {
+            removeLumiTables(gateway, team, previous.projectId, previous.datasetId)
         }
         log.info("BigQuery export destination saved for team {}", team)
         return BigQueryExportCommandResult.Done(BigQueryExportSaveResult.Saved(status(team)))
@@ -239,14 +241,15 @@ class BigQueryExportService(
             repository.markStopAttemptFailed(team, now)
             return StopOutcome.NOT_FINISHED
         }
-        val removal = removeLumiTables(gateway, team, destination.projectId, destination.datasetId, BigQueryExportTable.entries)
+        val removal = removeLumiTables(gateway, team, destination.projectId, destination.datasetId)
         if (removal == TableRemoval.FAILED && !waitedLongEnough) {
             repository.markStopAttemptFailed(team, now)
             log.warn("BigQuery export stop for team {} could not remove the tables yet", team)
             return StopOutcome.NOT_FINISHED
         }
         repository.delete(team, onlyIfStopping = true)
-        if (removal == TableRemoval.REMOVED && unfinishedJobs.isEmpty()) {
+        val removed = removal == TableRemoval.REMOVED && unfinishedJobs.isEmpty()
+        if (removed) {
             log.info("BigQuery export stopped for team {}, and Lumi's tables are removed", team)
         } else {
             log.warn(
@@ -254,7 +257,7 @@ class BigQueryExportService(
                 team, removal, unfinishedJobs,
             )
         }
-        return if (removal == TableRemoval.REMOVED) StopOutcome.TABLES_REMOVED else StopOutcome.TABLES_LEFT
+        return if (removed) StopOutcome.TABLES_REMOVED else StopOutcome.TABLES_LEFT
     }
 
     /** Runs every due export once. Returns the number of runs, or null when another replica is exporting. */
@@ -331,18 +334,21 @@ class BigQueryExportService(
         }
         val finishedAt = clock.instant().truncatedTo(ChronoUnit.MICROS)
         when (outcome) {
+            ExportOutcome.Superseded -> log.info("BigQuery export settings changed during the run for team {}", team)
             is ExportOutcome.Succeeded -> {
-                repository.markSucceeded(team, startedAt, finishedAt, outcome.rows)
-                observability.recordSucceeded(finishedAt, outcome.rows)
-                log.info(
-                    "BigQuery export finished for team {}: svar={}, innsendinger={}, fritekst={}",
-                    team, outcome.rows.svar, outcome.rows.innsendinger, outcome.rows.fritekst,
-                )
+                if (repository.markSucceeded(team, startedAt, finishedAt, outcome.rows)) {
+                    observability.recordSucceeded(finishedAt, outcome.rows)
+                    log.info(
+                        "BigQuery export finished for team {}: svarverdier={}, innsendinger={}, fritekst={}",
+                        team, outcome.rows.svar, outcome.rows.innsendinger, outcome.rows.fritekst,
+                    )
+                }
             }
             is ExportOutcome.Failed -> {
-                repository.markFailed(team, startedAt, finishedAt, outcome.code)
-                observability.recordFailed(outcome.code)
-                log.warn("BigQuery export failed for team {}: {}", team, outcome.code)
+                if (repository.markFailed(team, startedAt, finishedAt, outcome.code)) {
+                    observability.recordFailed(outcome.code)
+                    log.warn("BigQuery export failed for team {}: {}", team, outcome.code)
+                }
             }
         }
         cleanUpIfDestinationChanged(gateway, destination)
@@ -356,11 +362,7 @@ class BigQueryExportService(
     ): ExportOutcome {
         val team = destination.team
         val includeFreeText = destination.includeFreeText && env.allowsFreeText(team)
-        val tables = exportedTables(includeFreeText)
-        // Free text that is off is removed first, also when a check fails. A removal that fails,
-        // fails the run, but only after the checks and the other tables, so problems the checks find
-        // are reported first, and deleted responses still leave the other tables.
-        val freeTextProblem = if (includeFreeText) null else removeFreeText(gateway, team, destination)
+        val tables = BigQueryExportTable.entries
         checkExistingDestination(gateway, destination, tables).firstOrNull()?.let { return ExportOutcome.Failed(it.code) }
         earlierJobProblem(gateway, destination)?.let { return ExportOutcome.Failed(it) }
 
@@ -383,7 +385,8 @@ class BigQueryExportService(
         }
 
         val uploads = specs.mapValues { (_, spec) -> CountingUpload(gateway.startUpload(spec, jobLabels)) }
-        val skipped = lock.readExportSnapshot(team, retentionMonths) { snapshot ->
+        var textCount = 0L
+        val skipped = lock.readExportSnapshot(team, retentionMonths, destination.selectedSurveys) { snapshot ->
             val mapper = BigQueryExportMapper(
                 pseudonymKey = destination.pseudonymKey,
                 includeFreeText = includeFreeText,
@@ -392,9 +395,9 @@ class BigQueryExportService(
             snapshot.forEachRow { row ->
                 val mapped = mapper.map(row) ?: return@forEachRow
                 uploads.getValue(BigQueryExportTable.INNSENDINGER).write(json.encodeToString(InnsendingExportRow.serializer(), mapped.innsending))
-                mapped.svar.forEach { uploads.getValue(BigQueryExportTable.SVAR).write(json.encodeToString(SvarExportRow.serializer(), it)) }
-                uploads[BigQueryExportTable.FRITEKST]?.let { upload ->
-                    mapped.fritekst.forEach { upload.write(json.encodeToString(FritekstExportRow.serializer(), it)) }
+                mapped.svar.forEach { answer ->
+                    if (answer.fritekst != null) textCount++
+                    uploads.getValue(BigQueryExportTable.SVAR).write(json.encodeToString(SvarExportRow.serializer(), answer))
                 }
             }
             Skipped(mapper.skippedSubmissions, mapper.skippedAnswers)
@@ -416,6 +419,9 @@ class BigQueryExportService(
                 BigQueryResult.NotFound -> return ExportOutcome.Failed(BigQueryExportProblemCode.LOAD_FAILED)
                 else -> problemFor(current, team, spec)?.let { return ExportOutcome.Failed(it) }
             }
+            // A change to the scope, text setting or destination clears the start time and queues
+            // a fresh run. Discard the staged upload before it can replace a table with stale data.
+            if (repository.find(team)?.lastRunStartedAt != startedAt) return ExportOutcome.Superseded
             val loaded = when {
                 upload.rows > 0 -> tracked(team, upload.jobId) { upload.finish() }
                 table in createdNow -> BigQueryResult.Success(Unit)
@@ -426,12 +432,19 @@ class BigQueryExportService(
             problemFor(loaded, team, spec)?.let { return ExportOutcome.Failed(it) }
             problemFor(gateway.updateTableMetadata(spec, expiresAt), team, spec)?.let { return ExportOutcome.Failed(it) }
         }
-        freeTextProblem?.let { return ExportOutcome.Failed(it) }
+        // Retire v1 only after both replacement tables have been written and verified.
+        if (destination.lastSuccessRows?.formatVersion != FORMAT_VERSION) {
+            if (repository.find(team)?.lastRunStartedAt != startedAt) return ExportOutcome.Superseded
+            for (legacyId in LEGACY_TABLES) {
+                retireLegacyTable(gateway, destination, legacyId)?.let { return ExportOutcome.Failed(it) }
+            }
+        }
         return ExportOutcome.Succeeded(
             BigQueryExportRowCounts(
                 svar = uploads.getValue(BigQueryExportTable.SVAR).rows,
                 innsendinger = uploads.getValue(BigQueryExportTable.INNSENDINGER).rows,
-                fritekst = uploads[BigQueryExportTable.FRITEKST]?.rows,
+                fritekst = textCount.takeIf { includeFreeText },
+                formatVersion = FORMAT_VERSION,
             ),
         )
     }
@@ -448,17 +461,13 @@ class BigQueryExportService(
         return job().also { result -> if (result is BigQueryResult.Success) repository.removePendingJob(team, jobId) }
     }
 
-    /**
-     * Removes Lumi's `fritekst` table when free text is off or closed for the team. Returns why it
-     * may still be there, so the status does not say the export is fine while free text remains.
-     * FREE_TEXT_NOT_REMOVED means that Lumi found the table and BigQuery did not delete it.
-     */
-    private suspend fun removeFreeText(
+    private suspend fun retireLegacyTable(
         gateway: BigQueryGateway,
-        team: String,
         destination: BigQueryExportDestination,
+        tableId: String,
     ): BigQueryExportProblemCode? {
-        val ref = BigQueryTableRef(destination.projectId, destination.datasetId, BigQueryExportTable.FRITEKST.tableId)
+        val team = destination.team
+        val ref = BigQueryTableRef(destination.projectId, destination.datasetId, tableId)
         val removed = when (val existing = gateway.getTable(ref)) {
             is BigQueryResult.Success -> if (existing.value.isLumiTableFor(team)) gateway.deleteTable(ref) else return null
             BigQueryResult.NotFound -> return null
@@ -472,8 +481,8 @@ class BigQueryExportService(
             is BigQueryResult.Success, BigQueryResult.NotFound -> null
             BigQueryResult.AccessDenied, BigQueryResult.JobDenied -> BigQueryExportProblemCode.TABLE_WRITE_DENIED
             is BigQueryResult.Failure -> {
-                log.warn("BigQuery export for team {} could not delete the fritekst table: {}", team, removed.message)
-                BigQueryExportProblemCode.FREE_TEXT_NOT_REMOVED
+                log.warn("BigQuery export for team {} could not retire {}: {}", team, tableId, removed.message)
+                if (tableId == "fritekst") BigQueryExportProblemCode.FREE_TEXT_NOT_REMOVED else BigQueryExportProblemCode.LOAD_FAILED
             }
         }
     }
@@ -525,18 +534,9 @@ class BigQueryExportService(
         team: String,
         projectId: String,
         datasetId: String,
-        includeFreeText: Boolean,
     ): List<BigQueryExportProblem> {
         checkTeamProject(team, projectId)?.let { return listOf(it) }
-        when (val jobAccess = gateway.checkJobAccess()) {
-            is BigQueryResult.Success -> Unit
-            BigQueryResult.JobDenied, BigQueryResult.AccessDenied, BigQueryResult.NotFound ->
-                return listOf(BigQueryExportProblem(BigQueryExportProblemCode.EXPORT_JOB_DENIED))
-            is BigQueryResult.Failure -> {
-                log.warn("BigQuery job check for team {} failed: {}", team, jobAccess.message)
-                return listOf(BigQueryExportProblem(BigQueryExportProblemCode.BIGQUERY_UNAVAILABLE))
-            }
-        }
+        jobProblem(gateway, team)?.let { return listOf(it) }
         val dataset = when (val result = readDataset(gateway, team, projectId, datasetId)) {
             is DatasetCheck.Problem -> return listOf(result.problem)
             is DatasetCheck.Found -> result
@@ -548,7 +548,7 @@ class BigQueryExportService(
         when (val listed = gateway.listTables(projectId, datasetId)) {
             is BigQueryResult.Success -> {
                 listed.value.tables
-                    .firstOrNull { it.type != "VIEW" && !BigQueryTableInfo(it.labels).isLumiTableFor(team) }
+                    .firstOrNull { it.type != "VIEW" && !BigQueryTableInfo(it.labels, it.type).isLumiTableFor(team) }
                     ?.let { return listOf(BigQueryExportProblem(BigQueryExportProblemCode.DATASET_NOT_DEDICATED, it.tableId)) }
                 if (!listed.value.complete) {
                     return listOf(BigQueryExportProblem(BigQueryExportProblemCode.DATASET_NOT_DEDICATED))
@@ -562,9 +562,20 @@ class BigQueryExportService(
                 return listOf(BigQueryExportProblem(BigQueryExportProblemCode.BIGQUERY_UNAVAILABLE))
             }
         }
-        tableProblems(gateway, team, projectId, datasetId, exportedTables(includeFreeText)).takeIf { it.isNotEmpty() }?.let { return it }
+        tableProblems(gateway, team, projectId, datasetId, BigQueryExportTable.entries).takeIf { it.isNotEmpty() }?.let { return it }
         return probeWrite(gateway, team, projectId, datasetId)
     }
+
+    private suspend fun jobProblem(gateway: BigQueryGateway, team: String): BigQueryExportProblem? =
+        when (val jobAccess = gateway.checkJobAccess()) {
+            is BigQueryResult.Success -> null
+            BigQueryResult.JobDenied, BigQueryResult.AccessDenied, BigQueryResult.NotFound ->
+                BigQueryExportProblem(BigQueryExportProblemCode.EXPORT_JOB_DENIED)
+            is BigQueryResult.Failure -> {
+                log.warn("BigQuery job check for team {} failed: {}", team, jobAccess.message)
+                BigQueryExportProblem(BigQueryExportProblemCode.BIGQUERY_UNAVAILABLE)
+            }
+        }
 
     /** The checks before every run: project, dataset, label, location, time travel and Lumi's own tables. */
     private suspend fun checkExistingDestination(
@@ -574,9 +585,7 @@ class BigQueryExportService(
     ): List<BigQueryExportProblem> {
         val team = destination.team
         checkTeamProject(team, destination.projectId)?.let { return listOf(it) }
-        if (gateway.checkJobAccess() is BigQueryResult.JobDenied) {
-            return listOf(BigQueryExportProblem(BigQueryExportProblemCode.EXPORT_JOB_DENIED))
-        }
+        jobProblem(gateway, team)?.let { return listOf(it) }
         val dataset = when (val result = readDataset(gateway, team, destination.projectId, destination.datasetId)) {
             is DatasetCheck.Problem -> return listOf(result.problem)
             is DatasetCheck.Found -> result
@@ -668,15 +677,21 @@ class BigQueryExportService(
         datasetId: String,
     ): List<BigQueryExportProblem> {
         val probe = BigQueryTableSpec(
-            ref = BigQueryTableRef(projectId, datasetId, "lumi_tilkoblingstest_${UUID.randomUUID().toString().take(8)}"),
+            ref = BigQueryTableRef(projectId, datasetId, "lumi_tilkoblingstest_${UUID.randomUUID().toString().replace("-", "")}"),
             description = "Midlertidig tabell Lumi lager for å sjekke skrivetilgangen. Lumi sletter den med en gang.",
             columns = listOf(BigQueryColumn("ok", "BOOLEAN", false, "Ingen data.")),
             labels = mapOf(BIGQUERY_EXPORT_TABLE_LABEL to BIGQUERY_EXPORT_TABLE_LABEL_VALUE, BIGQUERY_TEAM_LABEL to team),
         )
         return when (val created = gateway.createTable(probe, clock.instant().plus(PROBE_LIFETIME))) {
             is BigQueryResult.Success -> {
-                gateway.deleteTable(probe.ref)
-                emptyList()
+                // A retry may report success on a name conflict. Only delete our own probe.
+                val table = gateway.getTable(probe.ref)
+                if (table is BigQueryResult.Success && table.value.isLumiTableFor(team)) {
+                    gateway.deleteTable(probe.ref)
+                    emptyList()
+                } else {
+                    listOf(BigQueryExportProblem(BigQueryExportProblemCode.BIGQUERY_UNAVAILABLE))
+                }
             }
             BigQueryResult.AccessDenied, BigQueryResult.JobDenied ->
                 listOf(BigQueryExportProblem(BigQueryExportProblemCode.TABLE_WRITE_DENIED))
@@ -697,10 +712,9 @@ class BigQueryExportService(
         team: String,
         projectId: String,
         datasetId: String,
-        tables: List<BigQueryExportTable>,
     ): TableRemoval {
-        val results = tables.map { table ->
-            val ref = BigQueryTableRef(projectId, datasetId, table.tableId)
+        val results = (BigQueryExportTable.entries.map { it.tableId } + LEGACY_TABLES).map { tableId ->
+            val ref = BigQueryTableRef(projectId, datasetId, tableId)
             val removed = when (val existing = gateway.getTable(ref)) {
                 is BigQueryResult.Success -> if (existing.value.isLumiTableFor(team)) gateway.deleteTable(ref) else existing
                 else -> existing
@@ -718,19 +732,11 @@ class BigQueryExportService(
         }
     }
 
-    /**
-     * If the team moved the export or turned free text off during a run, the tables the run should
-     * no longer have written are removed. If a removal fails, the tables expire, or the next run
-     * removes `fritekst`. A stop of the dataset the run wrote to is finished by [finishStop].
-     */
+    /** A moved export no longer owns its old destination. Scope changes queue a fresh snapshot. */
     private suspend fun cleanUpIfDestinationChanged(gateway: BigQueryGateway, written: BigQueryExportDestination) {
         val current = repository.find(written.team)
-        when {
-            current == null || current.projectId != written.projectId || current.datasetId != written.datasetId ->
-                removeLumiTables(gateway, written.team, written.projectId, written.datasetId, BigQueryExportTable.entries)
-            current.stopRequestedAt != null -> Unit
-            written.includeFreeText && !current.includeFreeText ->
-                removeLumiTables(gateway, written.team, written.projectId, written.datasetId, listOf(BigQueryExportTable.FRITEKST))
+        if (current == null || current.projectId != written.projectId || current.datasetId != written.datasetId) {
+            removeLumiTables(gateway, written.team, written.projectId, written.datasetId)
         }
     }
 
@@ -743,13 +749,6 @@ class BigQueryExportService(
     private fun enabledGateway(): BigQueryGateway? = gateway?.takeIf { env.enabled && teamProjects != null }
 
     private fun gatewayFor(team: String): BigQueryGateway? = enabledGateway()?.takeIf { env.isOpenFor(team) }
-
-    /** The order the tables are replaced in: the most sensitive first. */
-    private fun exportedTables(includeFreeText: Boolean): List<BigQueryExportTable> = buildList {
-        if (includeFreeText) add(BigQueryExportTable.FRITEKST)
-        add(BigQueryExportTable.INNSENDINGER)
-        add(BigQueryExportTable.SVAR)
-    }
 
     private fun tableSpec(destination: BigQueryExportDestination, table: BigQueryExportTable) = BigQueryTableSpec(
         ref = BigQueryTableRef(destination.projectId, destination.datasetId, table.tableId),
@@ -765,6 +764,7 @@ class BigQueryExportService(
         projectId = projectId,
         datasetId = datasetId,
         includeFreeText = includeFreeText,
+        selectedSurveys = selectedSurveys,
         createdAt = createdAt.toString(),
         updatedAt = updatedAt.toString(),
         runState = when {
@@ -782,8 +782,8 @@ class BigQueryExportService(
                 )
             }
         },
-        lastSuccessAt = lastSuccessAt?.toString(),
-        lastSuccessRows = lastSuccessRows,
+        lastSuccessAt = lastSuccessAt?.takeIf { lastSuccessRows?.formatVersion == FORMAT_VERSION }?.toString(),
+        lastSuccessRows = lastSuccessRows?.takeIf { it.formatVersion == FORMAT_VERSION },
         nextScheduledRunAt = schedule.nextRunAt(this, now).toString(),
         stopping = stopRequestedAt != null,
     )
@@ -800,7 +800,7 @@ class BigQueryExportService(
 
     /** A table Lumi created for this team: it has Lumi's label and the team's label. */
     private fun BigQueryTableInfo.isLumiTableFor(team: String): Boolean =
-        labels[BIGQUERY_EXPORT_TABLE_LABEL] != null && labels[BIGQUERY_TEAM_LABEL] == team
+        type == "TABLE" && labels[BIGQUERY_EXPORT_TABLE_LABEL] == BIGQUERY_EXPORT_TABLE_LABEL_VALUE && labels[BIGQUERY_TEAM_LABEL] == team
 
     /** NO_ACCESS: Lumi has lost access to some of the tables, which then expire on their own. */
     private enum class TableRemoval { REMOVED, NO_ACCESS, FAILED }
@@ -815,6 +815,7 @@ class BigQueryExportService(
     private data class Skipped(val submissions: Long, val answers: Long)
 
     private sealed interface ExportOutcome {
+        data object Superseded : ExportOutcome
         data class Succeeded(val rows: BigQueryExportRowCounts) : ExportOutcome
         data class Failed(val code: BigQueryExportProblemCode) : ExportOutcome
     }
@@ -843,6 +844,9 @@ class BigQueryExportService(
     }
 
     companion object {
+        private const val FORMAT_VERSION = 2
+        private val LEGACY_TABLES = listOf("fritekst", "svar")
+
         /** Tables expire unless a run renews them, so data disappears even if Lumi stops exporting. */
         val TABLE_LIFETIME: Duration = Duration.ofDays(7)
         private val PROBE_LIFETIME: Duration = Duration.ofHours(1)

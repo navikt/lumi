@@ -27,6 +27,7 @@ import {
   rowSummary,
 } from "./format";
 import { ProblemList } from "./ProblemList";
+import { SurveySummary } from "./SurveyScope";
 import { useFocusAfterLoading } from "./useFocusAfterLoading";
 
 type RunView = {
@@ -174,6 +175,18 @@ export function StatusPanel({
           />
         )}
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
+          <Fact label="Surveyer i eksporten">
+            <SurveySummary
+              team={team}
+              selected={destination.selectedSurveys ?? null}
+            />
+          </Fact>
+          <Fact label="Innhold">
+            Siste 12 måneder · Fritekst{" "}
+            {destination.includeFreeText && status.freeTextAvailable
+              ? "på"
+              : "av"}
+          </Fact>
           <Fact label="Datasett">
             <HStack gap="space-4" align="center" wrap>
               <code style={{ overflowWrap: "anywhere" }}>{datasetName}</code>
@@ -233,13 +246,13 @@ export function StatusPanel({
         {destination.includeFreeText &&
           (status.freeTextAvailable ? (
             <Alert variant="info" size="small">
-              Fritekstsvar er med i tabellen fritekst. Ikke del den utenfor
-              teamet.
+              Alle med tilgang til svarverdier kan lese friteksten. Del bare et
+              avgrenset view uten fritekst utenfor teamet.
             </Alert>
           ) : (
             <Alert variant="info" size="small">
-              Lumi har stengt fritekst for teamet. Tabellen fritekst blir
-              slettet ved neste kjøring.
+              Lumi har stengt fritekst for teamet. Teksten fjernes fra
+              svarverdier ved neste vellykkede oppdatering.
             </Alert>
           ))}
       </VStack>

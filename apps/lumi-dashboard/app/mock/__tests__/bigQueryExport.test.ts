@@ -58,11 +58,60 @@ describe("mock BigQuery export", () => {
     expect(await problems("lumi")).toEqual([]);
   });
 
+  it("keeps the selected app and survey pairs and queues a run when they change", async () => {
+    const fields = {
+      projectId: project,
+      datasetId: "lumi",
+      includeFreeText: false,
+    };
+    const selectedSurveys = [
+      { app: "a", surveyId: "pulse" },
+      { app: "b", surveyId: "pulse" },
+    ];
+    const restricted = { ...fields, freeTextInAnswers: true, selectedSurveys };
+    await call("", "PUT", restricted);
+    expect((await call("", "GET")).body.destination.selectedSurveys).toEqual(
+      selectedSurveys,
+    );
+    expect(
+      (await call("", "PUT", { ...restricted, selectedSurveys: [] })).status,
+    ).toBe(400);
+    expect((await call("", "PUT", fields)).status).toBe(400);
+    const reordered = await call(
+      "",
+      "PUT",
+      { ...restricted, selectedSurveys: [...selectedSurveys].reverse() },
+      1_005_000,
+    );
+    expect(reordered.body.destination.runState).toBe("IDLE");
+    const changed = await call(
+      "",
+      "PUT",
+      { ...restricted, selectedSurveys: [selectedSurveys[0]] },
+      1_006_000,
+    );
+    expect(changed.body.destination.runState).toBe("QUEUED");
+    expect(changed.body.destination.selectedSurveys).toEqual([
+      selectedSurveys[0],
+    ]);
+    expect(
+      (
+        await call(
+          "",
+          "PUT",
+          { ...restricted, selectedSurveys: null },
+          1_007_000,
+        )
+      ).body.destination.selectedSurveys,
+    ).toBeNull();
+  });
+
   it("queues, runs and finishes an export over time", async () => {
     await call("", "PUT", {
       projectId: project,
       datasetId: "lumi",
       includeFreeText: true,
+      freeTextInAnswers: true,
     });
     expect(
       (await call("", "GET", undefined, 1_000_100)).body.destination.runState,
@@ -107,6 +156,7 @@ describe("mock BigQuery export", () => {
           projectId: project,
           datasetId: "lumi",
           includeFreeText: true,
+          freeTextInAnswers: true,
         })
       ).status,
     ).toBe(400);

@@ -114,7 +114,7 @@ class RestBigQueryGatewayTest : FunSpec({
             if (attempts == 1) {
                 respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders())
             } else {
-                respond("""{"labels":{"lumi-eksport":"v1"}}""", HttpStatusCode.OK, jsonHeaders())
+                respond("""{"type":"TABLE","labels":{"lumi-eksport":"v1"}}""", HttpStatusCode.OK, jsonHeaders())
             }
         }.getTable(spec.ref)
 

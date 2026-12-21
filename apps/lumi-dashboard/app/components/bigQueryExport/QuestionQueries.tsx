@@ -15,35 +15,59 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { fetchExportQuestions } from "~/server/actions/fetchStats";
-import { fetchSurveysByAppServerFn } from "~/server/actions/fetchSurveys";
-import type { BigQueryExportDestination } from "~/types/bigQueryExport";
+import {
+  type BigQueryExportDestination,
+  type BigQuerySurvey,
+  surveyKey,
+} from "~/types/bigQueryExport";
 import { ExternalLink, ExternalLinkButton } from "./ExternalLink";
 import { BIGQUERY_GUIDE_URL, bigQueryConsoleUrl } from "./format";
 import { NextSteps } from "./NextSteps";
-import { type QuestionSelection, questionSql } from "./questionSql";
+import {
+  canQuerySurvey,
+  type QuestionSelection,
+  questionSql,
+  submissionSql,
+} from "./questionSql";
 import { SqlBlock } from "./SetupSql";
+import { useTeamSurveys } from "./SurveyScope";
 import { WeeklyComparison } from "./WeeklyComparison";
+
+const queryLabels = {
+  submission: {
+    title: "Spørring for besvarelsen",
+    copy: "Kopier spørring for besvarelsen",
+    show: "Vis spørringen for besvarelsen",
+  },
+  week: {
+    title: "Spørring for uketall",
+    copy: "Kopier spørring for uketall",
+    show: "Vis spørringen",
+  },
+  view: {
+    title: "SQL for viewet",
+    copy: "Kopier SQL for viewet",
+    show: "Vis SQL for viewet",
+  },
+};
 
 function Query({
   sql,
-  title,
+  kind,
   projectId,
 }: {
   sql: string;
-  title: "Spørring for uketall" | "SQL for viewet";
+  kind: keyof typeof queryLabels;
   projectId: string;
 }) {
+  const { title, copy, show } = queryLabels[kind];
   return (
     <VStack gap="space-8">
       <HStack gap="space-8" wrap>
         <CopyButton
           data-color="accent"
           copyText={sql}
-          text={
-            title === "SQL for viewet"
-              ? "Kopier SQL for viewet"
-              : "Kopier spørring for uketall"
-          }
+          text={copy}
           activeText="Kopiert"
           size="small"
         />
@@ -51,12 +75,7 @@ function Query({
           Åpne BigQuery
         </ExternalLinkButton>
       </HStack>
-      <ReadMore
-        size="small"
-        header={
-          title === "SQL for viewet" ? "Vis SQL for viewet" : "Vis spørringen"
-        }
-      >
+      <ReadMore size="small" header={show}>
         <SqlBlock sql={sql} title={title} />
       </ReadMore>
     </VStack>
@@ -73,39 +92,42 @@ export function QuestionQueries({
   const [chosenApp, setApp] = useState("");
   const [chosenSurvey, setSurveyId] = useState("");
   const [chosenField, setFieldId] = useState("");
-  const surveys = useQuery({
-    queryKey: ["surveysByApp", { team }],
-    queryFn: () => fetchSurveysByAppServerFn({ data: { team } }),
-    staleTime: 60_000,
-  });
-  const apps = Object.keys(surveys.data ?? {}).sort();
+  const selected = destination.selectedSurveys;
+  const { query, surveys } = useTeamSurveys(team, !selected);
+  const choices = selected ?? surveys;
+  const apps = [...new Set(choices.map((s) => s.app))].sort();
   const app = apps.includes(chosenApp)
     ? chosenApp
     : apps.length === 1
       ? apps[0]
       : "";
-  const ids = app ? (surveys.data?.[app] ?? []) : [];
+  const ids = choices
+    .filter((s) => s.app === app)
+    .map((s) => s.surveyId)
+    .sort();
   const surveyId = ids.includes(chosenSurvey)
     ? chosenSurvey
     : ids.length === 1
       ? ids[0]
       : "";
-  const hasSurvey = ids.includes(surveyId);
+  const survey = app && surveyId ? { app, surveyId } : null;
+  const supported = !!survey && canQuerySurvey(destination, survey);
   const questions = useQuery({
     queryKey: ["bigQueryQuestions", team, app, surveyId],
     queryFn: () => fetchExportQuestions({ data: { team, app, surveyId } }),
-    enabled: hasSurvey,
+    enabled: supported,
     staleTime: 60_000,
   });
-  const fields = hasSurvey ? (questions.data ?? []) : [];
+  const fields = supported ? (questions.data ?? []) : [];
   const field =
     fields.find((q) => q.fieldId === chosenField) ??
     (fields.length === 1 ? fields[0] : undefined);
-  const failed = surveys.isError
-    ? surveys
-    : hasSurvey && questions.isError
-      ? questions
-      : null;
+  const failed =
+    !selected && query.isError
+      ? query
+      : supported && questions.isError
+        ? questions
+        : null;
   return (
     <Box
       background="raised"
@@ -117,11 +139,11 @@ export function QuestionQueries({
       <VStack gap="space-16">
         <VStack gap="space-4">
           <Heading level="2" size="medium">
-            Sjekk uketallene i BigQuery
+            Se svar og uketall i BigQuery
           </Heading>
           <BodyShort size="small">
-            Velg ett spørsmål for å få en ferdig spørring. Du trenger ikke dele
-            dataene.
+            Velg app og survey for å lese en besvarelse. Velg også et spørsmål
+            for å se uketall.
           </BodyShort>
         </VStack>
         <HGrid
@@ -143,7 +165,7 @@ export function QuestionQueries({
           >
             {apps.length !== 1 && (
               <option value="">
-                {surveys.isPending ? "Henter apper …" : "Velg app"}
+                {!selected && query.isPending ? "Henter apper …" : "Velg app"}
               </option>
             )}
             {apps.map((name) => (
@@ -180,7 +202,7 @@ export function QuestionQueries({
           >
             {fields.length !== 1 && (
               <option value="">
-                {hasSurvey && questions.isPending
+                {supported && questions.isPending
                   ? "Henter spørsmål …"
                   : "Velg spørsmål"}
               </option>
@@ -192,6 +214,16 @@ export function QuestionQueries({
             ))}
           </Select>
         </HGrid>
+        {survey &&
+          (supported ? (
+            <SubmissionQuery
+              key={surveyKey(survey)}
+              destination={destination}
+              survey={survey}
+            />
+          ) : (
+            <UnsupportedIds />
+          ))}
         {failed ? (
           <HStack align="center" gap="space-8" wrap>
             <InlineMessage status="error">
@@ -206,9 +238,11 @@ export function QuestionQueries({
               Prøv igjen
             </Button>
           </HStack>
-        ) : (surveys.isSuccess && !apps.length) ||
-          (app && !ids.length) ||
-          (hasSurvey && questions.data?.length === 0) ? (
+        ) : (selected || query.isSuccess) && !apps.length ? (
+          <BodyShort size="small" role="status">
+            Fant ingen surveyer i eksporten.
+          </BodyShort>
+        ) : supported && questions.data?.length === 0 ? (
           <BodyShort size="small" role="status">
             Fant ingen vurderings- eller valgspørsmål for utvalget.
           </BodyShort>
@@ -232,6 +266,60 @@ export function QuestionQueries({
   );
 }
 
+function SubmissionQuery({
+  destination,
+  survey,
+}: {
+  destination: BigQueryExportDestination;
+  survey: BigQuerySurvey;
+}) {
+  const [id, setId] = useState("");
+  const sql = submissionSql(destination, survey, id.trim());
+
+  return (
+    <ReadMore header="Vis hele besvarelsen" size="small">
+      <VStack gap="space-12">
+        <BodyShort size="small">
+          Kjør spørringen i BigQuery. Du får én rad per spørsmål i samme
+          rekkefølge som svarene ble sendt inn. Flervalg står samlet. Datosvar
+          er utelatt.{" "}
+          {destination.includeFreeText
+            ? "Spørringen viser fritekst og er bare til intern bruk."
+            : "Fritekstsvar vises som NULL."}
+        </BodyShort>
+        <TextField
+          label="Innsendings-ID (valgfritt)"
+          description="Lim inn innsending_id fra BigQuery. Uten ID får du én besvarelse fra siste time med svar."
+          size="small"
+          autoComplete="off"
+          spellCheck={false}
+          value={id}
+          onChange={(event) => setId(event.target.value)}
+          error={!sql ? "Bruk 32 tegn med tall og bokstavene a–f." : undefined}
+        />
+        {sql && (
+          <Query
+            kind="submission"
+            sql={sql}
+            projectId={destination.projectId}
+          />
+        )}
+      </VStack>
+    </ReadMore>
+  );
+}
+
+function UnsupportedIds() {
+  return (
+    <InlineMessage status="warning">
+      Lumi kan ikke lage SQL for disse ID-ene.{" "}
+      <ExternalLink href={`${BIGQUERY_GUIDE_URL}#sporringer`}>
+        Se eksemplene i guiden
+      </ExternalLink>
+    </InlineMessage>
+  );
+}
+
 function SelectedQuestion({
   team,
   destination,
@@ -243,22 +331,14 @@ function SelectedQuestion({
 }) {
   const [viewName, setViewName] = useState("");
   const sql = questionSql(destination, selection, viewName);
-  if (!sql)
-    return (
-      <InlineMessage status="warning">
-        Lumi kan ikke lage SQL for disse ID-ene.{" "}
-        <ExternalLink href={`${BIGQUERY_GUIDE_URL}#sporringer`}>
-          Se eksemplene i guiden
-        </ExternalLink>
-      </InlineMessage>
-    );
+  if (!sql) return <UnsupportedIds />;
   return (
     <VStack gap="space-16">
       <Box background="neutral-soft" padding="space-16" borderRadius="8">
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-20">
           <VStack gap="space-8">
             <Heading level="3" size="small">
-              Kjør spørringen i BigQuery
+              Sjekk uketallene i BigQuery
             </Heading>
             <BodyShort size="small">
               Lim inn spørringen og velg Run. Finn samme dato i kolonnen{" "}
@@ -268,7 +348,7 @@ function SelectedQuestion({
             </BodyShort>
             <Query
               sql={sql.counts}
-              title="Spørring for uketall"
+              kind="week"
               projectId={destination.projectId}
             />
           </VStack>
@@ -286,9 +366,9 @@ function SelectedQuestion({
       <ReadMore header="Lag et view for deling" size="small">
         <VStack gap="space-12">
           <BodyShort size="small">
-            Viewet viser enkeltsvar med dato for dette spørsmålet. Sjekk
-            innholdet før teamet gir andre tilgang. SQL-en oppretter bare
-            viewet.
+            Viewet viser enkeltsvar med dato for dette spørsmålet, uten fritekst
+            og innsendings-ID. Sjekk innholdet før teamet gir andre tilgang.
+            SQL-en oppretter bare viewet.
           </BodyShort>
           <TextField
             label="Navn på viewet"
@@ -306,7 +386,7 @@ function SelectedQuestion({
             <>
               <Query
                 sql={sql.view}
-                title="SQL for viewet"
+                kind="view"
                 projectId={destination.projectId}
               />
               <NextSteps team={team} />

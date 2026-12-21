@@ -84,7 +84,7 @@ class FakeBigQueryGateway(
 
     override suspend fun getTable(ref: BigQueryTableRef): BigQueryResult<BigQueryTableInfo> =
         tableLookups[ref.toString()]
-            ?: tables[ref.toString()]?.let { BigQueryResult.Success(BigQueryTableInfo(it.labels)) }
+            ?: tables[ref.toString()]?.let { BigQueryResult.Success(BigQueryTableInfo(it.labels, it.type)) }
             ?: BigQueryResult.NotFound
 
     override suspend fun createTable(spec: BigQueryTableSpec, expiresAt: Instant): BigQueryResult<Unit> {

@@ -98,11 +98,12 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   const freeText = page.getByRole("checkbox", { name: "Ta med fritekstsvar" });
   await expect(freeText).not.toBeChecked();
   await freeText.check();
-  await expect(
-    page.getByText(
-      "Tabellen fritekst skal ikke deles utenfor teamet. Sjekk at PVK-en og behandlingen i Behandlingskatalogen dekker fritekst.",
-    ),
-  ).toBeVisible();
+  const confirmText = page.getByRole("checkbox", {
+    name: "Jeg har sjekket hvem som har tilgang til svarverdier",
+  });
+  await expect(start).toBeDisabled();
+  await confirmText.check();
+  await expect(start).toBeEnabled();
   await freeText.uncheck();
   await expectAccessibleAtBothWidths(page);
 
@@ -112,7 +113,7 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   });
   await expect(
     page.getByRole("heading", {
-      name: "Sjekk uketallene i BigQuery",
+      name: "Se svar og uketall i BigQuery",
       level: 2,
     }),
   ).toBeVisible();
@@ -124,6 +125,22 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await app.selectOption("dialogmote-frontend");
   const survey = page.getByRole("combobox", { name: "Survey", exact: true });
   await survey.selectOption("survey-top-tasks");
+  const showSubmission = page.getByRole("button", {
+    name: "Vis hele besvarelsen",
+  });
+  await showSubmission.click();
+  await page
+    .getByRole("button", { name: "Vis spørringen for besvarelsen" })
+    .click();
+  const submission = page.getByRole("figure", {
+    name: "Spørring for besvarelsen",
+  });
+  await expect(submission).toContainText(
+    "team-esyfo-dev-1a2b.lumi.svarverdier",
+  );
+  await expect(submission).toContainText("svar_nr");
+  await expect(submission).toContainText("valg_nr");
+  await showSubmission.click();
   const question = page.getByRole("combobox", { name: "Spørsmål" });
   await question.selectOption("task");
   await expect(
@@ -210,6 +227,62 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   ).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+test("keeps the selected surveys when editing an active export", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto("/bigquery?team=team-esyfo");
+  await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
+  await page.getByRole("radio", { name: "Velg surveyer" }).check();
+  const start = page.getByRole("button", { name: "Start eksporten" });
+  await expect(start).toBeDisabled();
+  const app = page.getByRole("group", {
+    name: "dialogmote-frontend",
+    exact: true,
+  });
+  const tasks = app.getByRole("checkbox", {
+    name: "survey-top-tasks",
+    exact: true,
+  });
+  await tasks.check();
+  await expectAccessibleAtBothWidths(page);
+  await start.click();
+  await expect(page.getByText("Tabellene er oppdatert")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByRole("button", { name: "1 survey valgt" }),
+  ).toBeVisible();
+  const settings = page.getByRole("region", {
+    name: "Innstillinger for BigQuery-eksporten",
+  });
+  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await expect(tasks).toBeChecked();
+  const save = settings.getByRole("button", { name: "Lagre endringer" });
+  await tasks.uncheck();
+  await expect(save).toBeDisabled();
+  await expect(settings.getByText(/Bruk «Stopp eksporten»/)).toBeVisible();
+  const other = settings
+    .getByRole("group", { name: "nav-no-frontend", exact: true })
+    .getByRole("checkbox")
+    .last();
+  await other.check();
+  await save.click();
+  await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
+  await page.reload();
+  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await expect(tasks).not.toBeChecked();
+  await expect(other).toBeChecked();
+
+  await page.getByRole("button", { name: "Stopp eksporten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stopp BigQuery-eksporten" });
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Stopp eksporten" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
+  ).toBeVisible();
 });
 
 test("explains that free text is closed for the team", async ({ page }) => {

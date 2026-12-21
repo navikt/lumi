@@ -32,7 +32,10 @@ import {
   type BigQueryExportStatus,
   BigQueryExportTargetSchema,
   type BigQueryExportVerification,
+  type BigQuerySurvey,
   GCP_PROJECT_ID_PATTERN,
+  MAX_SELECTED_SURVEYS,
+  sameSurveys,
 } from "~/types/bigQueryExport";
 import { writeErrorText } from "~/utils/publicDemo";
 import { ExternalLink } from "./ExternalLink";
@@ -41,12 +44,13 @@ import { LUMI_SLACK_URL, RATE_LIMIT_TEXT } from "./format";
 import { ProblemList } from "./ProblemList";
 import { bigQueryExportQueryKey } from "./queryKey";
 import { SetupSql, type SqlTarget } from "./SetupSql";
+import { SurveyScope } from "./SurveyScope";
 import { useFocusAfterLoading } from "./useFocusAfterLoading";
 
 const FAILURE_TEXTS: Record<BigQueryExportFailureReason, string> = {
   unavailable: "BigQuery-eksport er ikke tilgjengelig for teamet nå.",
   "not-configured": "Teamet har ikke satt opp BigQuery-eksport.",
-  "invalid-input": "Sjekk at prosjekt og datasett er skrevet riktig.",
+  "invalid-input": "Sjekk prosjekt, datasett og hvilke surveyer du har valgt.",
   limit: RATE_LIMIT_TEXT,
   problems: "Datasettet må ordnes før Lumi kan bruke det.",
 };
@@ -55,6 +59,7 @@ export interface DestinationValues {
   projectId: string;
   datasetId: string;
   includeFreeText: boolean;
+  selectedSurveys: BigQuerySurvey[] | null;
 }
 
 type Mode = "setup" | "edit";
@@ -63,12 +68,9 @@ function sameValues(a: DestinationValues, b: DestinationValues): boolean {
   return (
     a.projectId === b.projectId &&
     a.datasetId === b.datasetId &&
-    a.includeFreeText === b.includeFreeText
+    a.includeFreeText === b.includeFreeText &&
+    sameSurveys(a.selectedSurveys, b.selectedSurveys)
   );
-}
-
-function valuesKey(values: DestinationValues): string {
-  return `${values.projectId}|${values.datasetId}|${values.includeFreeText}`;
 }
 
 // Keep only the destination in this tab. Free text and a successful check
@@ -141,12 +143,15 @@ export function DestinationForm({
   if (!sameValues(initial, synced)) {
     setSynced(initial);
     if (sameValues(values, synced)) setValues(initial);
+    else if (!sameSurveys(initial.selectedSurveys, synced.selectedSurveys))
+      setValues({ ...values, selectedSurveys: initial.selectedSurveys });
   }
   const [touched, setTouched] = useState({
     projectId: false,
     datasetId: false,
   });
   const [submitted, setSubmitted] = useState(false);
+  const [confirmedReaders, setConfirmedReaders] = useState(false);
   const projectRef = useRef<HTMLInputElement>(null);
   const datasetRef = useRef<HTMLInputElement>(null);
   const savedMessageRef = useRef<HTMLDivElement>(null);
@@ -172,10 +177,16 @@ export function DestinationForm({
   // existing destination still has it. Saving then turns it off.
   const includeFreeText = status.freeTextAvailable && values.includeFreeText;
   const next: DestinationValues = {
-    projectId: values.projectId,
-    datasetId: values.datasetId,
+    ...values,
     includeFreeText,
   };
+  const needsConfirmation =
+    includeFreeText && (!initial.includeFreeText || datasetChanged);
+  const invalidSelection =
+    values.selectedSurveys !== null &&
+    (values.selectedSurveys.length === 0 ||
+      values.selectedSurveys.length > MAX_SELECTED_SURVEYS);
+  const blocked = invalidSelection || (needsConfirmation && !confirmedReaders);
   const sqlTarget: SqlTarget = {
     projectId: values.projectId,
     datasetId: values.datasetId,
@@ -203,7 +214,7 @@ export function DestinationForm({
   });
   const save = useMutation({
     mutationFn: (saved: DestinationValues) =>
-      saveBigQueryExport({ data: { team, ...saved } }),
+      saveBigQueryExport({ data: { team, ...saved, freeTextInAnswers: true } }),
     retry: false,
     onSuccess: (result) => {
       if (!result.ok) {
@@ -231,9 +242,7 @@ export function DestinationForm({
   const verifiedOk =
     verification?.data?.ok === true && verification.data.value.ok;
   const saveResult =
-    save.variables && valuesKey(save.variables) === valuesKey(next)
-      ? save
-      : undefined;
+    save.variables && sameValues(save.variables, next) ? save : undefined;
 
   // A failed server-side recheck supersedes the earlier green check.
   const rejected =
@@ -265,6 +274,7 @@ export function DestinationForm({
     changes: Partial<Pick<DestinationValues, "projectId" | "datasetId">>,
   ) => {
     const updated = { ...values, ...changes };
+    setConfirmedReaders(false);
     if (mode === "setup") {
       verify.reset();
       save.reset();
@@ -288,7 +298,7 @@ export function DestinationForm({
   const submit = () => {
     setSubmitted(true);
     if (!inputsValid) return focusFirstInvalidField();
-    if (save.isPending || (mode === "setup" && !ready)) return;
+    if (blocked || save.isPending || (mode === "setup" && !ready)) return;
     save.mutate(next);
   };
 
@@ -335,24 +345,49 @@ export function DestinationForm({
 
   const sql = <SetupSql target={sqlTarget} inputsValid={inputsValid} />;
 
+  const scope = (
+    <SurveyScope
+      team={team}
+      editing={mode === "edit"}
+      disabled={save.isPending}
+      initial={initial.selectedSurveys}
+      selected={values.selectedSurveys}
+      onChange={(selectedSurveys) => setValues({ ...values, selectedSurveys })}
+    />
+  );
+
   const freeText = status.freeTextAvailable ? (
     <div>
       <Checkbox
         checked={values.includeFreeText}
         disabled={save.isPending}
-        onChange={(event) =>
-          setValues({ ...values, includeFreeText: event.target.checked })
-        }
-        description="Fritekst kan inneholde navn og helseopplysninger. Lumi maskerer bare kjente mønstre som fødselsnummer."
+        onChange={(event) => {
+          setConfirmedReaders(false);
+          setValues({ ...values, includeFreeText: event.target.checked });
+        }}
+        description="Alle med tilgang til svarverdier kan da lese friteksten. Den kan inneholde navn og helseopplysninger."
       >
         Ta med fritekstsvar
       </Checkbox>
       <LiveRegion gap="space-8">
         {values.includeFreeText && (
-          <InlineMessage status="warning" size="small">
-            Tabellen fritekst skal ikke deles utenfor teamet. Sjekk at PVK-en og
-            behandlingen i Behandlingskatalogen dekker fritekst.
-          </InlineMessage>
+          <VStack gap="space-8">
+            <InlineMessage status="warning" size="small">
+              Lumi maskerer bare kjente mønstre som fødselsnummer. Sjekk at
+              PVK-en og behandlingen i Behandlingskatalogen dekker fritekst. Del
+              bare et avgrenset view uten fritekst utenfor teamet.
+            </InlineMessage>
+            {needsConfirmation && (
+              <Checkbox
+                size="small"
+                disabled={save.isPending}
+                checked={confirmedReaders}
+                onChange={(event) => setConfirmedReaders(event.target.checked)}
+              >
+                Jeg har sjekket hvem som har tilgang til svarverdier
+              </Checkbox>
+            )}
+          </VStack>
         )}
       </LiveRegion>
     </div>
@@ -364,6 +399,22 @@ export function DestinationForm({
     </BodyShort>
   );
 
+  const content = (
+    <VStack gap="space-12">
+      {scope}
+      {freeText}
+      <BodyShort size="small">
+        Lumi tar med svar fra de siste 12 månedene.{" "}
+        {!includeFreeText && (
+          <>
+            Fritekst er av. En rad med typen TEXT viser at feltet er besvart,
+            men selve teksten er NULL.
+          </>
+        )}
+      </BodyShort>
+    </VStack>
+  );
+
   const verificationFeedback = feedbackForVerification(verification, sqlTarget);
   const saveFeedback = feedbackForSave(saveResult, {
     mode,
@@ -372,21 +423,20 @@ export function DestinationForm({
   });
 
   if (mode === "edit") {
-    const changed =
-      datasetChanged || includeFreeText !== initial.includeFreeText;
+    const changed = !sameValues(next, initial);
     const deleteWarning = datasetChanged
       ? `Når du lagrer, sletter Lumi tabellene i ${initial.projectId}.${initial.datasetId}. Views, dataprodukter, Metabase-spørsmål og datafortellinger som bruker dem, slutter å virke.`
       : initial.includeFreeText && !includeFreeText
-        ? "Når du lagrer, sletter Lumi tabellen fritekst."
+        ? "Lumi fjerner friteksten fra svarverdier ved neste vellykkede oppdatering."
         : null;
 
     return (
       <VStack gap="space-16">
+        {content}
         {fields}
         {datasetChanged && (
           <ReadMore header="Opprett et nytt datasett">{sql}</ReadMore>
         )}
-        {freeText}
         {deleteWarning && (
           <InlineMessage status="warning" size="small" id={warningId}>
             {deleteWarning}
@@ -402,7 +452,7 @@ export function DestinationForm({
               submit();
             }}
             loading={save.isPending}
-            disabled={!changed}
+            disabled={!changed || blocked}
             aria-describedby={deleteWarning ? warningId : undefined}
           >
             Lagre endringer
@@ -432,7 +482,7 @@ export function DestinationForm({
               Datasettet er klart. Lumi kan lage tabeller i det.
             </InlineMessage>
             <HStack gap="space-8" justify="space-between" align="center" wrap>
-              <code>
+              <code style={{ overflowWrap: "anywhere" }}>
                 {values.projectId}.{values.datasetId}
               </code>
               <Button
@@ -448,16 +498,13 @@ export function DestinationForm({
           </VStack>
         </Box>
         <Heading level="2" size="medium">
-          {status.freeTextAvailable
-            ? "Velg innhold og start"
-            : "Start eksporten uten fritekst"}
+          Velg innhold og start
         </Heading>
+        {content}
         <BodyLong size="small">
-          Lumi eksporterer vurderinger og valg fra alle teamets surveyer de
-          siste tolv månedene. Oppdater teamets kopi av E726 og behandlingen i
-          Behandlingskatalogen før dere starter.
+          Oppdater teamets kopi av E726 og behandlingen i Behandlingskatalogen
+          før dere starter.
         </BodyLong>
-        {freeText}
         <div>
           <Button
             ref={saveButton.ref}
@@ -467,6 +514,7 @@ export function DestinationForm({
               submit();
             }}
             loading={save.isPending}
+            disabled={blocked}
           >
             Start eksporten
           </Button>
