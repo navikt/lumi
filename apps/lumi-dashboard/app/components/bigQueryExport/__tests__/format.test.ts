@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { BigQueryExportProblemCodeSchema } from "~/types/bigQueryExport";
 import {
   bigQueryConsoleUrl,
-  fixedBySql,
   formatClock,
   formatTimestamp,
   nextRunText,
@@ -15,7 +14,7 @@ import {
 const context = { team: "team-esyfo", location: "europe-north1" };
 
 describe("BigQuery export formatting", () => {
-  it("builds setup SQL that can run again on an existing dataset", () => {
+  it("stops at CREATE before granting access if the dataset already exists", () => {
     const sql = setupSql({
       projectId: "team-esyfo-prod-1a2b",
       datasetId: "lumi",
@@ -28,11 +27,9 @@ describe("BigQuery export formatting", () => {
       [
         "SET @@location = 'europe-north1';",
         "",
-        "CREATE SCHEMA IF NOT EXISTS `team-esyfo-prod-1a2b.lumi`",
-        "  OPTIONS (location = 'europe-north1');",
-        "",
-        "ALTER SCHEMA `team-esyfo-prod-1a2b.lumi`",
-        "  SET OPTIONS (",
+        "CREATE SCHEMA `team-esyfo-prod-1a2b.lumi`",
+        "  OPTIONS (",
+        "    location = 'europe-north1',",
         "    labels = [('lumi-team', 'team-esyfo')],",
         "    max_time_travel_hours = 48,",
         "    description = 'Svar fra Lumi. Lumi oppdaterer tabellene hver natt.'",
@@ -75,10 +72,10 @@ describe("BigQuery export formatting", () => {
 
   it("summarizes row counts with Norwegian number format", () => {
     expect(rowSummary({ svar: 12345, innsendinger: 512, fritekst: null })).toBe(
-      "12\u00A0345 svar · 512 innsendinger",
+      "512 innsendinger · 12\u00A0345 svarverdier",
     );
-    expect(rowSummary({ svar: 1, innsendinger: 1, fritekst: 0 })).toContain(
-      "0 fritekstsvar",
+    expect(rowSummary({ svar: 1, innsendinger: 1, fritekst: 0 })).toBe(
+      "1 innsending · 1 svarverdi (inkl. 0 fritekstsvar)",
     );
   });
 
@@ -123,7 +120,7 @@ describe("BigQuery export formatting", () => {
         context,
       ).hint,
     ).toBe(
-      "BigQuery tar vare på slettede rader i 168 timer i dette datasettet. Kjør SQL-en på nytt i BigQuery, så blir det 48 timer.",
+      "BigQuery tar vare på slettede rader i 168 timer i dette datasettet. Sjekk at datasettet bare brukes til Lumi før du setter time travel til 48 timer i BigQuery.",
     );
     expect(problemText({ code: "TEAM_PROJECT_UNKNOWN" }, context).title).toBe(
       "Lumi fikk ikke sjekket prosjektet",
@@ -135,24 +132,29 @@ describe("BigQuery export formatting", () => {
 
   it("says that free text is still in the dataset when Lumi could not delete it", () => {
     const text = problemText({ code: "FREE_TEXT_NOT_REMOVED" }, context);
-    expect(text.title).toBe("Lumi fikk ikke slettet tabellen fritekst");
-    expect(text.hint).toContain("tabellen ligger fortsatt i datasettet");
-    expect(text.hint).toContain("De andre tabellene er oppdatert.");
-    expect(text.hint).toContain(
-      "slett tabellen i BigQuery og velg Oppdater tabellene nå",
+    expect(text.title).toBe(
+      "Lumi fikk ikke slettet den gamle tabellen fritekst",
     );
+    expect(text.hint).toContain("fritekst ligger fortsatt i datasettet");
+    expect(text.hint).toContain("De nye tabellene er oppdatert.");
+    expect(text.hint).toContain("Oppdater tabellene nå");
   });
 
-  it("offers the SQL for the problems it fixes", () => {
-    const fixed = BigQueryExportProblemCodeSchema.options.filter(fixedBySql);
-    expect(fixed).toEqual([
-      "DATASET_NOT_FOUND",
-      "DATASET_ACCESS_DENIED",
-      "DATASET_TEAM_LABEL_MISSING",
-      "TABLE_WRITE_DENIED",
-      "DATASET_TIME_TRAVEL_TOO_LONG",
-    ]);
-    for (const code of fixed)
-      expect(problemText({ code }, context).hint).toContain("Kjør SQL-en");
+  it.each([
+    { datasetId: "lumi.other" },
+    { projectId: "other\nproject" },
+    { serviceAccount: 'account" extra' },
+    { team: "other' team" },
+    { location: "north'" },
+  ])("does not build a script for invalid input %o", (invalid) => {
+    expect(
+      setupSql({
+        ...context,
+        projectId: "team-esyfo-prod-1a2b",
+        datasetId: "lumi",
+        serviceAccount: "lumi-api@nais-prod.iam.gserviceaccount.com",
+        ...invalid,
+      }),
+    ).toBeNull();
   });
 });

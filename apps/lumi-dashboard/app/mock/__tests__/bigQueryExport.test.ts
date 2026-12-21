@@ -8,6 +8,16 @@ import {
 const team = "team-esyfo";
 const project = "team-esyfo-dev-1a2b";
 
+const scope = {
+  selectedSurveys: null,
+  freeTextSurveys: [],
+  freeTextInAnswers: true,
+};
+const withText = {
+  app: "syfo-oppfolgingsplan-frontend",
+  surveyId: "survey-vurdering",
+};
+
 async function call(
   path: string,
   method: string,
@@ -35,7 +45,7 @@ describe("mock BigQuery export", () => {
         await call("", "PUT", {
           projectId: project,
           datasetId: "mangler_tilgang",
-          includeFreeText: false,
+          ...scope,
         })
       ).status,
     ).toBe(422);
@@ -58,11 +68,83 @@ describe("mock BigQuery export", () => {
     expect(await problems("lumi")).toEqual([]);
   });
 
+  it("keeps the selected app and survey pairs and queues a run when they change", async () => {
+    const fields = {
+      projectId: project,
+      datasetId: "lumi",
+      ...scope,
+    };
+    const selectedSurveys = [
+      { app: "a", surveyId: "pulse" },
+      { app: "b", surveyId: "pulse" },
+    ];
+    const restricted = { ...fields, selectedSurveys };
+    await call("", "PUT", restricted);
+    expect((await call("", "GET")).body.destination.selectedSurveys).toEqual(
+      selectedSurveys,
+    );
+    expect(
+      (await call("", "PUT", { ...restricted, selectedSurveys: [] })).status,
+    ).toBe(400);
+    expect(
+      (await call("", "PUT", { ...fields, freeTextSurveys: undefined })).status,
+    ).toBe(400);
+    const reordered = await call(
+      "",
+      "PUT",
+      { ...restricted, selectedSurveys: [...selectedSurveys].reverse() },
+      1_005_000,
+    );
+    expect(reordered.body.destination.runState).toBe("IDLE");
+    const changed = await call(
+      "",
+      "PUT",
+      { ...restricted, selectedSurveys: [selectedSurveys[0]] },
+      1_006_000,
+    );
+    expect(changed.body.destination.runState).toBe("QUEUED");
+    expect(changed.body.destination.selectedSurveys).toEqual([
+      selectedSurveys[0],
+    ]);
+    expect(
+      (
+        await call(
+          "",
+          "PUT",
+          { ...restricted, selectedSurveys: null },
+          1_007_000,
+        )
+      ).body.destination.selectedSurveys,
+    ).toBeNull();
+  });
+
+  it("keeps free text explicit in all-surveys mode and requeues when removed", async () => {
+    const fields = { projectId: project, datasetId: "lumi", ...scope };
+    const { body } = await call("", "GET");
+    expect(body.freeTextEligibleSurveys).toContainEqual(withText);
+    const save = { ...fields, freeTextSurveys: [withText] };
+    expect(
+      (
+        await call("", "PUT", {
+          ...save,
+          freeTextSurveys: [{ ...withText, app: "other" }],
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call("", "PUT", save)).body.destination.freeTextSurveys,
+    ).toEqual([withText]);
+    expect(
+      (await call("", "PUT", fields, 1_006_000)).body.destination,
+    ).toMatchObject({ runState: "QUEUED", freeTextSurveys: [] });
+  });
+
   it("queues, runs and finishes an export over time", async () => {
     await call("", "PUT", {
       projectId: project,
       datasetId: "lumi",
-      includeFreeText: true,
+      ...scope,
+      freeTextSurveys: [withText],
     });
     expect(
       (await call("", "GET", undefined, 1_000_100)).body.destination.runState,
@@ -80,7 +162,7 @@ describe("mock BigQuery export", () => {
     await call("", "PUT", {
       projectId: project,
       datasetId: "lumi",
-      includeFreeText: false,
+      ...scope,
     });
     const firstStart = 1_001_000;
     const queued = (await call("/run", "POST", undefined, 1_010_000)).body
@@ -106,7 +188,8 @@ describe("mock BigQuery export", () => {
         await call("", "PUT", {
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: true,
+          ...scope,
+          freeTextSurveys: [withText],
         })
       ).status,
     ).toBe(400);
@@ -115,7 +198,7 @@ describe("mock BigQuery export", () => {
         await call("", "PUT", {
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: false,
+          ...scope,
         })
       ).status,
     ).toBe(200);
@@ -127,7 +210,7 @@ describe("mock BigQuery export", () => {
     await call("", "PUT", {
       projectId: project,
       datasetId: "lumi",
-      includeFreeText: false,
+      ...scope,
     });
     expect((await call("", "DELETE")).body).toEqual({
       tablesRemoved: true,
@@ -141,7 +224,7 @@ describe("mock BigQuery export", () => {
     await call("", "PUT", {
       projectId: project,
       datasetId: "lumi",
-      includeFreeText: false,
+      ...scope,
     });
     const duringRun = 1_002_000;
     expect((await call("", "DELETE", undefined, duringRun)).body).toEqual({
@@ -157,7 +240,7 @@ describe("mock BigQuery export", () => {
         await call(
           "",
           "PUT",
-          { projectId: project, datasetId: "lumi", includeFreeText: false },
+          { projectId: project, datasetId: "lumi", ...scope },
           duringRun,
         )
       ).status,

@@ -1,19 +1,25 @@
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  ShieldLockIcon,
+} from "@navikt/aksel-icons";
+import {
   Alert,
   BodyLong,
   BodyShort,
   Box,
   Button,
-  ExpansionCard,
   Heading,
   HGrid,
   HStack,
   List,
   Loader,
+  ReadMore,
   VStack,
 } from "@navikt/ds-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   getBigQueryExport,
   runBigQueryExport,
@@ -22,13 +28,14 @@ import {
   type BigQueryExportStatus,
   type BigQueryExportStop,
   DEFAULT_DATASET_ID,
+  surveyKey,
 } from "~/types/bigQueryExport";
 import { writeErrorText } from "~/utils/publicDemo";
 import styles from "./BigQueryExportView.module.css";
 import { DestinationForm } from "./DestinationForm";
 import { ExternalLink } from "./ExternalLink";
 import { BIGQUERY_GUIDE_URL, LUMI_SLACK_URL, RATE_LIMIT_TEXT } from "./format";
-import { NextSteps } from "./NextSteps";
+import { QuestionQueries } from "./QuestionQueries";
 import { bigQueryExportQueryKey } from "./queryKey";
 import { StatusPanel } from "./StatusPanel";
 import { StopExportDialog } from "./StopExportDialog";
@@ -203,25 +210,40 @@ export function BigQueryExportView({ team }: { team: string }) {
     );
   else if (!status.destination)
     content = (
-      <VStack gap="space-32">
+      <VStack gap="space-20">
         {stoppedNotice}
-        <Introduction />
-        <DestinationForm
-          key={`setup:${team}`}
-          team={team}
-          status={status}
-          mode="setup"
-          initial={{
-            projectId: status.suggestedProjectId ?? "",
-            datasetId: DEFAULT_DATASET_ID,
-            includeFreeText: false,
-          }}
-          onStarted={() => {
-            setStop(NO_STOP);
-            setAnnouncement("");
-            setStarted(true);
-          }}
-        />
+        <HGrid
+          columns={{ xs: 1, lg: "minmax(0, 2fr) minmax(0, 1fr)" }}
+          gap="space-24"
+          align="start"
+        >
+          <Box
+            background="raised"
+            borderWidth="1"
+            borderColor="neutral-subtle"
+            borderRadius="12"
+            padding={{ xs: "space-16", md: "space-24" }}
+          >
+            <DestinationForm
+              key={`setup:${team}`}
+              team={team}
+              status={status}
+              mode="setup"
+              initial={{
+                projectId: status.suggestedProjectId ?? "",
+                datasetId: DEFAULT_DATASET_ID,
+                freeTextSurveys: [],
+                selectedSurveys: null,
+              }}
+              onStarted={() => {
+                setStop(NO_STOP);
+                setAnnouncement("");
+                setStarted(true);
+              }}
+            />
+          </Box>
+          <Introduction />
+        </HGrid>
       </VStack>
     );
   else if (stopping) content = stopping;
@@ -354,53 +376,39 @@ function StoppingNotice({
 
 function Introduction() {
   return (
-    <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
-      <Box
-        background="raised"
-        borderWidth="1"
-        borderColor="neutral-subtle"
-        borderRadius="8"
-        padding="space-20"
-      >
-        <Heading level="2" size="small" spacing>
-          Slik fungerer det
-        </Heading>
-        <List as="ul" size="small">
-          <List.Item>
-            Hver natt etter kl. 01 erstatter Lumi tabellene med svar fra de
-            siste tolv månedene.
-          </List.Item>
-          <List.Item>
-            Svar du sletter i dashboardet, forsvinner fra BigQuery etter noen
-            minutter, når Lumi har kjørt eksporten på nytt.
-          </List.Item>
-          <List.Item>
-            Tabellene forsvinner av seg selv sju dager etter siste oppdatering.
-          </List.Item>
-        </List>
-      </Box>
-      <Box
-        background="raised"
-        borderWidth="1"
-        borderColor="neutral-subtle"
-        borderRadius="8"
-        padding="space-20"
-      >
-        <Heading level="2" size="small" spacing>
-          Teamets ansvar
-        </Heading>
-        <BodyLong size="small" spacing>
-          Nav er behandlingsansvarlig, og teamet har ansvaret for kopien på
-          vegne av Nav. Teamet godkjenner tilgang på Datamarkedsplassen.
-          Oppdater teamets kopi av etterlevelsesmalen E726 og behandlingen i
-          Behandlingskatalogen. Skriv at svarene lagres i BigQuery og deles på
-          Datamarkedsplassen, og hva de skal brukes til.
+    <VStack gap="space-24">
+      <VStack gap="space-8">
+        <HStack gap="space-8" align="center">
+          <ClockIcon aria-hidden fontSize="1.5rem" />
+          <Heading level="2" size="small">
+            Slik oppdateres kopien
+          </Heading>
+        </HStack>
+        <BodyLong size="small">
+          Hver natt etter kl. 01 henter Lumi svar fra de siste tolv månedene.
+          Sletter du et svar i Lumi, forsvinner det fra BigQuery ved neste
+          vellykkede kjøring.
+        </BodyLong>
+        <BodyLong size="small">
+          Tabellene utløper sju dager etter siste oppdatering.
+        </BodyLong>
+      </VStack>
+      <VStack gap="space-8">
+        <HStack gap="space-8" align="center">
+          <ShieldLockIcon aria-hidden fontSize="1.5rem" />
+          <Heading level="2" size="small">
+            Teamets ansvar
+          </Heading>
+        </HStack>
+        <BodyLong size="small">
+          Teamet har ansvaret for kopien på vegne av Nav og godkjenner hvem som
+          får tilgang. Dere kan sjekke egne tall uten å dele data.
         </BodyLong>
         <ExternalLink href={`${BIGQUERY_GUIDE_URL}#ansvar`}>
           Les guiden før du starter
         </ExternalLink>
-      </Box>
-    </HGrid>
+      </VStack>
+    </VStack>
   );
 }
 
@@ -419,9 +427,24 @@ function ActiveExport({
 }) {
   const queryClient = useQueryClient();
   const [stopOpen, setStopOpen] = useState(false);
-  // The stored setting can say free text is on after Lumi has closed it for
-  // the team. The next run deletes the table, so the page shows it as off.
-  const freeTextOn = destination.includeFreeText && status.freeTextAvailable;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
+  const settingsDescriptionId = useId();
+  // Keep stale opt-ins in the form so the team can remove them, but never
+  // include their text in SQL examples.
+  const eligible = new Set(
+    status.freeTextAvailable
+      ? status.freeTextEligibleSurveys.map(surveyKey)
+      : [],
+  );
+  const selected =
+    destination.selectedSurveys &&
+    new Set(destination.selectedSurveys.map(surveyKey));
+  const freeTextSurveys = destination.freeTextSurveys.filter(
+    (survey) =>
+      eligible.has(surveyKey(survey)) &&
+      (!selected || selected.has(surveyKey(survey))),
+  );
   const run = useMutation({
     mutationFn: () => runBigQueryExport({ data: { team } }),
     retry: false,
@@ -450,11 +473,14 @@ function ActiveExport({
       : null;
 
   return (
-    <VStack gap="space-32">
+    <VStack gap="space-20">
       <StatusPanel
         team={team}
         status={status}
         destination={destination}
+        hasUnavailableText={
+          freeTextSurveys.length < destination.freeTextSurveys.length
+        }
         onRun={() => {
           if (!run.isPending) run.mutate();
         }}
@@ -462,26 +488,51 @@ function ActiveExport({
         runError={runError}
         focusHeading={focusStatus}
       />
-      {destination.lastSuccessAt && <NextSteps team={team} />}
-      <Tables
-        includeFreeText={freeTextOn}
-        freeTextAvailable={status.freeTextAvailable}
-      />
-      <ExpansionCard
+      <Box
+        as="section"
         aria-label="Innstillinger for BigQuery-eksporten"
-        size="small"
+        background="raised"
+        borderWidth="1"
+        borderColor="neutral-subtle"
+        borderRadius="12"
+        padding={{ xs: "space-16", md: "space-24" }}
       >
-        <ExpansionCard.Header>
-          <ExpansionCard.Title as="h2" size="small">
-            Innstillinger
-          </ExpansionCard.Title>
-          <ExpansionCard.Description>
-            {status.freeTextAvailable
-              ? "Bytt datasett, eller slå fritekst av eller på."
-              : "Bytt datasett."}
-          </ExpansionCard.Description>
-        </ExpansionCard.Header>
-        <ExpansionCard.Content>
+        <HStack justify="space-between" align="center" wrap gap="space-12">
+          <VStack gap="space-4">
+            <Heading level="2" size="small">
+              Innstillinger
+            </Heading>
+            <BodyShort size="small" id={settingsDescriptionId}>
+              {eligible.size > 0
+                ? "Velg surveyer og fritekst per survey, eller bytt datasett."
+                : "Start og stopp eksport per survey eller bytt datasett."}
+            </BodyShort>
+          </VStack>
+          <Button
+            type="button"
+            size="small"
+            variant={settingsOpen ? "secondary" : "primary"}
+            icon={
+              settingsOpen ? (
+                <ChevronUpIcon aria-hidden />
+              ) : (
+                <ChevronDownIcon aria-hidden />
+              )
+            }
+            iconPosition="right"
+            aria-expanded={settingsOpen}
+            aria-controls={settingsId}
+            aria-describedby={settingsDescriptionId}
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            {settingsOpen ? "Lukk innstillinger" : "Velg surveyer"}
+          </Button>
+        </HStack>
+        <Box
+          id={settingsId}
+          hidden={!settingsOpen}
+          paddingBlock="space-20 space-0"
+        >
           <DestinationForm
             team={team}
             status={status}
@@ -489,11 +540,28 @@ function ActiveExport({
             initial={{
               projectId: destination.projectId,
               datasetId: destination.datasetId,
-              includeFreeText: freeTextOn,
+              freeTextSurveys: destination.freeTextSurveys,
+              selectedSurveys: destination.selectedSurveys ?? null,
             }}
           />
-        </ExpansionCard.Content>
-      </ExpansionCard>
+        </Box>
+      </Box>
+      {destination.lastSuccessAt &&
+        destination.runState === "IDLE" &&
+        destination.lastRun?.status !== "FAILED" &&
+        (destination.lastSuccessRows?.svar === 0 ? (
+          <BodyShort>
+            Eksporten lyktes. Det var ingen svarverdier i utvalget de siste 12
+            månedene.
+          </BodyShort>
+        ) : (
+          <QuestionQueries
+            key={`${destination.projectId}.${destination.datasetId}`}
+            team={team}
+            destination={{ ...destination, freeTextSurveys }}
+          />
+        ))}
+      <Tables />
       <div>
         <Button
           type="button"
@@ -519,44 +587,32 @@ function ActiveExport({
   );
 }
 
-function Tables({
-  includeFreeText,
-  freeTextAvailable,
-}: {
-  includeFreeText: boolean;
-  freeTextAvailable: boolean;
-}) {
+function Tables() {
   return (
-    <VStack gap="space-8">
-      <Heading level="2" size="medium">
-        Tabellene
-      </Heading>
-      <BodyShort size="small">
-        Hver natt etter kl. 01 erstatter Lumi tabellene med svar fra de siste
-        tolv månedene. Svar du sletter i dashboardet, forsvinner fra BigQuery
-        etter noen minutter, når Lumi har kjørt eksporten på nytt.
-      </BodyShort>
-      <List as="ul" size="small">
-        <List.Item title="svar">
-          Én rad per svarverdi på vurderings- og valgspørsmål, med
-          spørsmålstekst og svartekst. Flervalg gir én rad per valgt alternativ.
-        </List.Item>
-        <List.Item title="innsendinger">
-          Én rad per innsending, det dashboardet kaller et svar. Bruk tabellen
-          når du teller svar eller regner ut andeler.
-        </List.Item>
-        <List.Item title="fritekst">
-          {includeFreeText
-            ? "Fritekstsvar med kjente mønstre for personopplysninger maskert."
-            : freeTextAvailable
-              ? "Ikke med. Slå det på under Innstillinger hvis teamet trenger fritekst."
-              : "Ikke med. Fritekst er ikke åpnet for teamet."}
-        </List.Item>
-      </List>
-      <ExternalLink href={`${BIGQUERY_GUIDE_URL}#kolonner`}>
-        Se alle kolonnene
-      </ExternalLink>
-    </VStack>
+    <ReadMore header="Hva inneholder tabellene?">
+      <VStack gap="space-8">
+        <BodyShort size="small">
+          Hver natt etter kl. 01 erstatter Lumi tabellene med svar fra de siste
+          tolv månedene. Svar du sletter i dashboardet, forsvinner fra BigQuery
+          ved neste vellykkede oppdatering.
+        </BodyShort>
+        <List as="ul" size="small">
+          <List.Item title="innsendinger">
+            Én rad per innsendt survey. Bruk tabellen for å telle innsendinger.
+          </List.Item>
+          <List.Item title="svarverdier">
+            Én rad per svarverdi. Flervalg gir én rad per valgt alternativ.
+            Sorter en innsending på <code>svar_nr</code> og <code>valg_nr</code>{" "}
+            for å se svarene i innsendt rekkefølge. En rad med typen TEXT viser
+            at feltet er besvart. Kolonnen fritekst er NULL med mindre dere har
+            valgt fritekst for surveyen.
+          </List.Item>
+        </List>
+        <ExternalLink href={`${BIGQUERY_GUIDE_URL}#kolonner`}>
+          Se alle kolonnene
+        </ExternalLink>
+      </VStack>
+    </ReadMore>
   );
 }
 

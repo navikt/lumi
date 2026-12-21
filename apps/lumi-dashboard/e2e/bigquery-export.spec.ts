@@ -43,55 +43,158 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
 
   const project = page.getByRole("textbox", { name: /GCP-prosjekt/ });
   await expect(project).toHaveValue("team-esyfo-dev-1a2b");
+  const check = page.getByRole("button", { name: "Sjekk tilkoblingen" });
+  const start = page.getByRole("button", { name: "Start eksporten" });
+  await expect(start).toHaveCount(0);
+  await expect(check).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(check).toBeInViewport();
+  await page.getByRole("button", { name: "Opprett et nytt datasett" }).click();
+  await page.getByRole("button", { name: "Vis SQL-en" }).click();
   await expect(
     page.getByRole("figure", { name: "SQL for BigQuery" }),
   ).toContainText("labels = [('lumi-team', 'team-esyfo')]");
-  await expect(
-    page.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-  ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
-  await page.getByRole("textbox", { name: /Datasett/ }).fill("mangler_tilgang");
+  const dataset = page.getByRole("textbox", { name: /Datasett/ });
+  await dataset.fill("mangler_datasett");
+  await page.reload();
+  await expect(dataset).toHaveValue("mangler_datasett");
+  await check.click();
+  await expect(page.getByText("Lumi finner ikke datasettet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kopier SQL" })).toBeVisible();
+  await expect(start).toHaveCount(0);
+
+  await dataset.fill("mangler_tilgang");
   await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
   await expect(
     page.getByText("Lumi har ikke tilgang til datasettet"),
   ).toBeVisible();
-  // The problem comes with the SQL that fixes it.
-  await expect(page.getByRole("button", { name: "Kopier SQL" })).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Vis SQL-en" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kopier SQL" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /^Åpne datasettet/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Kopier tjenestekontoen" }),
+  ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
-  await page.getByRole("textbox", { name: /Datasett/ }).fill("lumi");
-  const check = page.getByRole("button", { name: "Sjekk tilkoblingen" });
+  await dataset.fill("lumi");
   await check.focus();
   await page.keyboard.press("Enter");
   await expect(
     page.getByText("Datasettet er klart. Lumi kan lage tabeller i det."),
   ).toBeVisible();
-  // Aksel disables the button while it loads; focus comes back afterwards.
-  await expect(check).toBeFocused();
-
-  const freeText = page.getByRole("checkbox", { name: "Ta med fritekstsvar" });
-  await freeText.check();
+  await expect(page.locator(":focus")).toContainText("Datasettet er klart.");
   await expect(
-    page.getByText(
-      "Tabellen fritekst skal ikke deles utenfor teamet. Sjekk at PVK-en og behandlingen i Behandlingskatalogen dekker fritekst.",
-    ),
+    page.getByText("team-esyfo-dev-1a2b.lumi", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Endre datasett" }).click();
+  await expect(dataset).toBeFocused();
+  await expect(dataset).toHaveValue("lumi");
+  await expect(start).toHaveCount(0);
+  await check.click();
+
+  const chooseText = page.getByRole("button", {
+    name: /Velg fritekst per survey/,
+  });
+  await expect(chooseText).toHaveAttribute("aria-expanded", "false");
+  await expect(start).toBeEnabled();
+  await chooseText.click();
+  const freeText = page.getByRole("checkbox", {
+    name: "Ta med fritekst fra survey-vurdering i syfo-oppfolgingsplan-frontend",
+  });
+  await expect(
+    page.getByRole("checkbox", {
+      name: /Ta med fritekst fra survey-shared-apps/,
+    }),
+  ).toHaveCount(0);
+  await expect(freeText).not.toBeChecked();
+  await freeText.check();
+  const confirmText = page.getByRole("checkbox", {
+    name: "Jeg har sjekket hvem som har tilgang til svarverdier",
+  });
+  await expect(start).toBeDisabled();
+  await confirmText.check();
+  await expect(start).toBeEnabled();
   await freeText.uncheck();
+  await expectAccessibleAtBothWidths(page);
 
   await page.getByRole("button", { name: "Start eksporten" }).click();
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible({
     timeout: 15_000,
   });
+  const examples = page.getByRole("button", { name: "SQL-eksempler" });
+  await expect(examples).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByRole("heading", { name: "Neste steg", level: 2 }),
+    page.getByRole("button", { name: "Velg surveyer", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "App", exact: true }),
+  ).toHaveCount(0);
+  await expectAccessibleAtBothWidths(page);
+  await examples.click();
   await expect(page.getByText("Aktiv", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Åpne Datamarkedsplassen/ }),
+  ).toHaveCount(0);
+  const app = page.getByRole("combobox", { name: "App", exact: true });
+  await app.selectOption("dialogmote-frontend");
+  const survey = page.getByRole("combobox", { name: "Survey", exact: true });
+  await survey.selectOption("survey-top-tasks");
+  const showSubmission = page.getByRole("button", {
+    name: "Vis hele besvarelsen",
+  });
+  await showSubmission.click();
+  await page
+    .getByRole("button", { name: "Vis spørringen for besvarelsen" })
+    .click();
+  const submission = page.getByRole("figure", {
+    name: "Spørring for besvarelsen",
+  });
+  await expect(submission).toContainText(
+    "team-esyfo-dev-1a2b.lumi.svarverdier",
+  );
+  await expect(submission).toContainText("svar_nr");
+  await expect(submission).toContainText("valg_nr");
+  await showSubmission.click();
+  const question = page.getByRole("combobox", { name: "Spørsmål" });
+  await question.selectOption("task");
+  await expect(
+    page.getByRole("table", { name: "Antall i Lumi per svarverdi" }),
+  ).toContainText("valg_id");
+  await page.getByRole("button", { name: "Vis spørringen" }).click();
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toContainText("ISOWEEK");
+  await page.getByRole("button", { name: "Lag et view for deling" }).click();
+  await page.getByRole("textbox", { name: "Navn på viewet" }).fill("uketall");
+  await page.getByRole("button", { name: "Vis SQL for viewet" }).click();
+  await expect(
+    page.getByRole("link", { name: /Åpne Datamarkedsplassen/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("figure", { name: "SQL for viewet" }),
+  ).toContainText("CREATE VIEW `team-esyfo-dev-1a2b.lumi.uketall`");
+
   await expect(
     page.getByRole("link", { name: /^Åpne datasettet i BigQuery/ }),
   ).toHaveAttribute("target", "_blank");
   await expectAccessibleAtBothWidths(page);
+
+  await question.selectOption("success");
+  await page.getByRole("button", { name: "Vis spørringen" }).click();
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toContainText("sporsmal_id = 'success'");
+  await expect(
+    page.getByRole("figure", { name: "SQL for viewet" }),
+  ).toHaveCount(0);
+  await app.selectOption("nav-no-frontend");
+  await expect(
+    page.getByRole("figure", { name: "Spørring for uketall" }),
+  ).toHaveCount(0);
+  await expect(survey).not.toHaveValue("survey-top-tasks");
 
   await page.reload();
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible();
@@ -99,7 +202,9 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   const settings = page.getByRole("region", {
     name: "Innstillinger for BigQuery-eksporten",
   });
-  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
   await settings.getByRole("textbox", { name: /Datasett/ }).fill("lumi_ny");
   await expect(
     settings.getByText(
@@ -137,13 +242,107 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   ).toBeVisible();
   await expect(page.locator(":focus")).toContainText("Eksporten er stoppet");
   await expect(
-    page.getByRole("button", { name: "Start eksporten" }),
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
   ).toBeVisible();
 
   expect(errors).toEqual([]);
 });
 
-test("explains that free text is closed for the team", async ({ page }) => {
+test("keeps the selected surveys when editing an active export", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto("/bigquery?team=team-esyfo");
+  await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
+  await page.getByRole("radio", { name: "Velg surveyer" }).check();
+  const start = page.getByRole("button", { name: "Start eksporten" });
+  await expect(start).toBeDisabled();
+  const app = page.getByRole("group", {
+    name: "dialogmote-frontend",
+    exact: true,
+  });
+  const tasks = app.getByRole("checkbox", {
+    name: "survey-top-tasks",
+    exact: true,
+  });
+  await tasks.check();
+  await expectAccessibleAtBothWidths(page);
+  await start.click();
+  await expect(page.getByText("Tabellene er oppdatert")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByRole("button", { name: "1 survey valgt" }),
+  ).toBeVisible();
+  const settings = page.getByRole("region", {
+    name: "Innstillinger for BigQuery-eksporten",
+  });
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
+  await expect(tasks).toBeChecked();
+  const save = settings.getByRole("button", { name: "Lagre endringer" });
+  await tasks.uncheck();
+  await expect(save).toBeDisabled();
+  await expect(settings.getByText(/Bruk «Stopp eksporten»/)).toBeVisible();
+  const group = settings.getByRole("group", {
+    name: "syfo-oppfolgingsplan-frontend",
+    exact: true,
+  });
+  const other = group.getByRole("checkbox", {
+    name: "survey-vurdering",
+    exact: true,
+  });
+  const text = group.getByRole("checkbox", {
+    name: /Ta med fritekst fra survey-vurdering/,
+  });
+  const noText = group.getByRole("checkbox", {
+    name: "survey-shared-apps",
+    exact: true,
+  });
+  await noText.check();
+  await expect(
+    group.getByRole("checkbox", {
+      name: /Ta med fritekst fra survey-shared-apps/,
+    }),
+  ).toHaveCount(0);
+  await other.check();
+  await text.check();
+  await expect(save).toBeDisabled();
+  await other.uncheck();
+  await other.check();
+  await expect(text).not.toBeChecked();
+  await text.check();
+  await settings
+    .getByRole("checkbox", { name: /Jeg har sjekket hvem som har tilgang/ })
+    .check();
+  await expectAccessibleAtBothWidths(page);
+  await save.click();
+  await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
+  await page.reload();
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
+  await expect(tasks).not.toBeChecked();
+  await expect(other).toBeChecked();
+  await expect(noText).toBeChecked();
+  await expect(text).toBeChecked();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: /Jeg har sjekket hvem som har tilgang/,
+    }),
+  ).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Stopp eksporten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stopp BigQuery-eksporten" });
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Stopp eksporten" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
+  ).toBeVisible();
+});
+
+test("hides free text when closed for the team", async ({ page }) => {
   const closed = {
     team: "team-esyfo",
     available: true,
@@ -153,6 +352,7 @@ test("explains that free text is closed for the team", async ({ page }) => {
       "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
     suggestedProjectId: "team-esyfo-dev-1a2b",
     freeTextAvailable: false,
+    freeTextEligibleSurveys: [],
     destination: null,
   };
   // The mock opens free text for team-esyfo, so replace only its status.
@@ -179,16 +379,16 @@ test("explains that free text is closed for the team", async ({ page }) => {
   });
 
   await page.goto("/bigquery?team=team-esyfo");
+  await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
   await expect(
-    page.getByText(/Fritekst kan ikke eksporteres for teamet ennå/),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^#lumi/ })).toHaveAttribute(
-    "href",
-    "https://nav-it.slack.com/archives/C0AG2FKSSMD",
+    page.getByRole("button", { name: "Start eksporten" }),
+  ).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: /fritekst/i })).toHaveCount(
+    0,
   );
+  await expect(
+    page.getByRole("button", { name: /Velg fritekst per survey/ }),
+  ).toHaveCount(0);
   await expectAccessibleAtBothWidths(page);
 });
 
@@ -198,7 +398,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
   const destination = {
     projectId: "team-esyfo-dev-1a2b",
     datasetId: "lumi",
-    includeFreeText: false,
+    freeTextSurveys: [],
     createdAt: "2026-10-20T10:00:00Z",
     updatedAt: "2026-10-20T10:00:00Z",
     runState: "RUNNING",
@@ -236,6 +436,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
             "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
           suggestedProjectId: "team-esyfo-dev-1a2b",
           freeTextAvailable: true,
+          freeTextEligibleSurveys: [],
           destination: stopping ? destination : null,
         },
         context: {},
@@ -258,7 +459,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
     page.getByText("Eksporten er stoppet.", { exact: true }).last(),
   ).toBeVisible({ timeout: 10_000 });
   await expect(
-    page.getByRole("button", { name: "Start eksporten" }),
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
   ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 });
@@ -269,7 +470,7 @@ test("keeps focus when a poll shows the stop before the stop request answers", a
   const destination = {
     projectId: "team-esyfo-dev-1a2b",
     datasetId: "lumi",
-    includeFreeText: false,
+    freeTextSurveys: [],
     createdAt: "2026-10-20T10:00:00Z",
     updatedAt: "2026-10-20T10:00:00Z",
     runState: "RUNNING",
@@ -324,6 +525,7 @@ test("keeps focus when a poll shows the stop before the stop request answers", a
             "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
           suggestedProjectId: "team-esyfo-dev-1a2b",
           freeTextAvailable: true,
+          freeTextEligibleSurveys: [],
           destination:
             stage === "stopped"
               ? null

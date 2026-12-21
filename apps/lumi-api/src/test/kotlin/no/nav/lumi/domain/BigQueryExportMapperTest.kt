@@ -18,8 +18,9 @@ class BigQueryExportMapperTest : FunSpec({
     val key = ByteArray(32) { it.toByte() }
     val exportedAt = Instant.parse("2026-10-20T02:00:00Z")
 
-    fun mapper(includeFreeText: Boolean = false, pseudonymKey: ByteArray = key) =
-        BigQueryExportMapper(pseudonymKey, includeFreeText, exportedAt)
+    val withText = setOf(BigQuerySurvey("bro-frontend", "kartlegging"))
+    fun mapper(freeText: Set<BigQuerySurvey> = emptySet(), pseudonymKey: ByteArray = key) =
+        BigQueryExportMapper(pseudonymKey, freeText, exportedAt)
 
     fun row(
         json: String,
@@ -53,6 +54,8 @@ class BigQueryExportMapperTest : FunSpec({
 
         mapped.svar shouldHaveSize 1
         val svar = mapped.svar.single()
+        svar.svarNr shouldBe 1
+        svar.sporsmalNr.shouldBeNull()
         svar.sporsmalId shouldBe "opplevelse"
         svar.sporsmalTekst shouldBe "Hvordan var det?"
         svar.sporsmalType shouldBe "RATING"
@@ -121,6 +124,7 @@ class BigQueryExportMapperTest : FunSpec({
             ),
         ).shouldNotBeNull()
 
+        mapped.svar.single().valgNr.shouldBeNull()
         mapped.svar.single().valgId shouldBe "enklere"
         mapped.svar.single().valgTekst shouldBe "enklere"
         mapped.svar.single().sporsmalType shouldBe "SINGLE_CHOICE"
@@ -133,19 +137,77 @@ class BigQueryExportMapperTest : FunSpec({
         """.trimIndent()
 
         val without = mapper().map(row(submission(text))).shouldNotBeNull()
-        without.fritekst.shouldBeEmpty()
+        val marker = without.svar.single()
+        marker.sporsmalType shouldBe "TEXT"
+        marker.fritekst.shouldBeNull()
+        marker.maskert.shouldBeNull()
+        Json.encodeToString(SvarExportRow.serializer(), marker) shouldNotContain "Send svar"
         without.innsending.harFritekst shouldBe true
         without.innsending.antallSvar shouldBe 1
 
-        val with = mapper(includeFreeText = true).map(row(submission(text))).shouldNotBeNull()
-        val fritekst = with.fritekst.single()
-        fritekst.tekst shouldNotContain "ola.nordmann@example.com"
+        val with = mapper(withText).map(row(submission(text))).shouldNotBeNull()
+        val fritekst = with.svar.single()
+        fritekst.fritekst.shouldNotBeNull() shouldNotContain "ola.nordmann@example.com"
         fritekst.maskert shouldBe true
         fritekst.sporsmalTekst shouldBe "Innspill"
     }
 
+    test("matches free text permissions on the exact stored app and survey before cleaning IDs") {
+        val source = row(submission(
+            """{"fieldId":"innspill","fieldType":"TEXT","value":{"type":"text","text":"Personlig svar"}}""",
+        ))
+        val m = mapper(withText)
+        val allowed = m.map(source).shouldNotBeNull().svar.single()
+        allowed.fritekst shouldBe "Personlig svar"
+        allowed.maskert shouldBe false
+        allowed.sporsmalType shouldBe "TEXT"
+        for (other in listOf(source.copy(app = "annen"), source.copy(surveyId = "annen"), source.copy(surveyId = "kartlegging "))) {
+            val marker = m.map(other).shouldNotBeNull().svar.single()
+            marker.sporsmalType shouldBe "TEXT"
+            marker.fritekst.shouldBeNull()
+            marker.maskert.shouldBeNull()
+            Json.encodeToString(SvarExportRow.serializer(), marker) shouldNotContain "Personlig svar"
+        }
+    }
+
+    test("keeps submitted order separate from survey order and numbers each choice within its answer") {
+        val submitted = submission(
+            rating("opplevelse", 4, "emoji", 5),
+            """{"fieldId":"innspill","fieldType":"TEXT","value":{"type":"text","text":"Bra"}}""",
+            """{"fieldId":"hjelp","fieldType":"MULTI_CHOICE","value":{"type":"multiChoice","selectedOptionIds":["b","a"]}}""",
+        )
+        val source = row(submitted).copy(questionIds = listOf("opplevelse", "skjult", "hjelp", "innspill"))
+        val mapped = mapper().map(source).shouldNotBeNull()
+
+        mapped.innsending.antallSvar shouldBe 3
+        mapped.svar.map { it.svarNr } shouldContainExactly listOf(1, 2, 3, 3)
+        mapped.svar.map { it.sporsmalNr } shouldContainExactly listOf(1, 4, 3, 3)
+        mapped.svar.map { it.valgNr } shouldContainExactly listOf(null, null, 1, 2)
+        mapped.svar.map { it.valgId } shouldContainExactly listOf(null, null, "b", "a")
+        mapped.svar.all { it.innsendingId == mapped.innsending.innsendingId } shouldBe true
+    }
+
+    test("does not guess a position for unknown or ambiguous fields") {
+        val submitted = submission(rating("ukjent", 4, "emoji", 5), rating("duplikat", 3, "emoji", 5))
+        val source = row(submitted).copy(questionIds = listOf("duplikat", "duplikat"))
+        mapper().map(source).shouldNotBeNull().svar.all { it.sporsmalNr == null } shouldBe true
+    }
+
+    test("applies the submission redaction flag only to exported text") {
+        val first = """{"fieldId":"a","fieldType":"TEXT","value":{"type":"text","text":"Bra"}}"""
+        val second = """{"fieldId":"b","fieldType":"TEXT","value":{"type":"text","text":"test@example.com"}}"""
+        val submitted = submission(first, rating("opplevelse", 4, "emoji", 5), second)
+        val rows = mapper(withText).map(row(submitted)).shouldNotBeNull().svar
+        rows.map { it.maskert } shouldContainExactly listOf(true, null, true)
+        rows.first().fritekst shouldBe "Bra"
+        rows.last().fritekst.shouldNotBeNull() shouldNotContain "test@example.com"
+        mapper(withText).map(row(submission(first))).shouldNotBeNull().svar.single().maskert shouldBe false
+        val redactedAtIngest = submission(first, extra = ""","sensitiveDataRedacted":true""")
+        mapper(withText).map(row(redactedAtIngest)).shouldNotBeNull().svar.single().maskert shouldBe true
+    }
+
     test("never exports context tags from the app") {
-        val mapped = mapper(includeFreeText = true).map(row(submission(rating("opplevelse", 5, "emoji", 5)))).shouldNotBeNull()
+        val mapped = mapper(withText).map(row(submission(rating("opplevelse", 5, "emoji", 5)))).shouldNotBeNull()
         val json = Json { explicitNulls = false }
 
         json.encodeToString(InnsendingExportRow.serializer(), mapped.innsending) shouldNotContain "sykmeldt"
@@ -185,6 +247,7 @@ class BigQueryExportMapperTest : FunSpec({
             ),
         ).shouldNotBeNull()
 
+        mapped.svar.single().svarNr shouldBe 2
         mapped.svar.single().ratingVerdi shouldBe 3
         m.skippedAnswers shouldBe 2
     }

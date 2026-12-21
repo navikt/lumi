@@ -91,8 +91,8 @@ export function StopExportDialog({
       <Modal.Body>
         <VStack gap="space-16">
           <BodyLong>
-            Lumi slutter å oppdatere tabellene og sletter svar, innsendinger og
-            fritekst fra{" "}
+            Lumi stopper eksporten og sletter tabellene innsendinger og
+            svarverdier i{" "}
             <code style={{ overflowWrap: "anywhere" }}>{datasetName}</code>.
             Datasettet og kopier teamet har laget, blir stående.
           </BodyLong>

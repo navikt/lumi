@@ -708,7 +708,10 @@ function getMockItemsForTeam(team?: string): FeedbackDto[] {
   });
 }
 
-export function getMockSurveysByApp(team?: string): Record<string, string[]> {
+export function getMockSurveysByApp(
+  team?: string,
+  textOnly = false,
+): Record<string, string[]> {
   const surveysByApp: Record<string, string[]> = {};
   const hiddenSurveyIds = new Set(["survey-ordering"]);
 
@@ -717,6 +720,8 @@ export function getMockSurveysByApp(team?: string): Record<string, string[]> {
     const surveyId = item.surveyId;
 
     if (hiddenSurveyIds.has(surveyId)) continue;
+    if (textOnly && !item.answers.some((answer) => answer.fieldType === "TEXT"))
+      continue;
 
     if (!surveysByApp[app]) {
       surveysByApp[app] = [];

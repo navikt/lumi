@@ -4,7 +4,7 @@ title: BigQuery og Metabase
 
 # BigQuery og Metabase
 
-Lumi kan legge en kopi av teamets svar i et BigQuery-datasett i teamets eget GCP-prosjekt. Et datasett i BigQuery er en mappe med tabeller. Lumi oppdaterer kopien hver natt, og derfra kan dere dele dataene på Datamarkedsplassen og bruke dem i Metabase og datafortellinger.
+Velg hvilke surveyer Lumi skal kopiere til teamets GCP-prosjekt. Dere kan [lese én besvarelse i innsendt rekkefølge](#besvarelse) eller [sjekke uketallene](#uketall) i BigQuery uten å dele noe på Datamarkedsplassen.
 
 ::: info Pilot
 I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis teamet vil være med.
@@ -12,43 +12,54 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 
 ## Før dere begynner
 
-- SQL-en fra dashboardet må kjøres av noen som kan lage datasett og gi tilgang til dem i teamets GCP-prosjekt for produksjon.
-- Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Skriv at svarene lagres i BigQuery og deles på Datamarkedsplassen, og hva de skal brukes til. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
+- Skal dere opprette et nytt datasett, må den som kjører SQL-en kunne lage datasett og gi tilgang i teamets GCP-prosjekt.
+- Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Beskriv hva dere skal bruke svarene i BigQuery til og hvem dere eventuelt deler dem med. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
 - Vurder på nytt om dere trenger en personvernkonsekvensvurdering (PVK). Er dere i tvil, avklar med personvernombudet.
-- Bestem om fritekst skal være med. Les [Fritekst](#fritekst-valg) først.
-
-## Fritekst {#fritekst-valg}
-
-Fritekst er bare tilgjengelig for team som Lumi har åpnet det for, og i produksjon har ingen team det ennå. Teamet må ha en PVK som dekker fritekst i BigQuery. Vil dere ha fritekst med, ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD). Før Lumi har åpnet for teamet, vises ikke valget **Ta med fritekstsvar**.
-
-Brukerne kan skrive navn og helseopplysninger i fritekst. Lumi maskerer kjente mønstre som fødselsnummer, e-post og telefonnummer, men ikke navn, se [PII-maskering](/referanse/sikkerhet#pii-maskering). Tekstene havner i en egen tabell, `fritekst`. Ikke del den utenfor teamet. Datamarkedsplassen lar dere velge at et datasett inneholder personopplysninger, men har ikke noe eget valg for særlige kategorier som helseopplysninger.
-
-Slår dere av fritekst under **Innstillinger**, sletter Lumi tabellen `fritekst`.
+- Hold [fritekst](#fritekst-valg) utenfor piloten.
 
 ## Slik setter dere opp eksporten
 
-Oppsettet står under **Sett opp eksporten** på siden **BigQuery-eksport** og har trinnene **Opprett datasettet**, **Sjekk tilkoblingen** og **Velg innhold og start**.
+1. Velg **Eksporter** og **Gå til BigQuery-eksport**. Sjekk at dere har valgt riktig team. Lumi fyller inn **GCP-prosjekt** fra Nais og foreslår `lumi` som **Datasett**.
+2. Fyll inn navnet på teamets Lumi-datasett og velg **Sjekk tilkoblingen**. Lumi kontrollerer blant annet prosjekt, region og innhold. For å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
+3. Mangler datasettet, [opprett det i BigQuery](#nytt-datasett) og velg **Sjekk tilkoblingen** igjen. Se [Når noe feiler](#feil) hvis Lumi fortsatt ikke får kontakt.
+4. Når Lumi bekrefter at datasettet er klart, sjekk navnet. Velg **Endre datasett** hvis navnet er feil.
+5. [Velg surveyene](#utvalg) og eventuelt [fritekst per survey](#fritekst-valg). Velg **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
 
-1. Velg **Eksporter** i menyen og deretter **Gå til BigQuery-eksport**.
-2. Kontroller **GCP-prosjekt** og **Datasett**. Lumi fyller inn teamets prosjekt fra Nais, og datasettet heter `lumi` hvis dere ikke endrer det.
-3. Velg **Kopier SQL** og deretter **Åpne BigQuery**. Lim inn SQL-en i en ny spørring og velg **Run**.
-4. Velg **Sjekk tilkoblingen**. Står det **Datasettet er klart. Lumi kan lage tabeller i det.**, kan dere gå videre.
-5. Kryss av for **Ta med fritekstsvar** hvis fritekst skal være med og er åpnet for teamet, og velg **Start eksporten**.
+### Velg surveyer {#utvalg}
 
-Første kjøring starter med en gang. Se [Når Lumi oppdaterer tabellene](#oppdatering) for kjøringene etterpå.
+- **Alle teamets surveyer** er valgt på forhånd. Nye og arkiverte surveyer blir med.
+- Med **Velg surveyer** kan dere krysse av for opptil 200 surveyer. Lumi viser surveyer med registrerte svar, gruppert etter app. Krysser dere av for alle i en app, gjelder det surveyene i lista nå. Nye surveyer må dere legge til selv. En valgt survey blir med selv om dere arkiverer den.
+
+Under **Surveyer i eksporten** ser dere utvalget. Merket **Fritekst** viser hvilke surveyer dere tar med fritekst fra. Lista kan inneholde surveyer uten svar de siste tolv månedene. Bare svar fra denne perioden blir med i tabellene.
+
+Vil dere stoppe én survey, trykk på **Velg surveyer** under **Innstillinger**. Bytt fra alle til et utvalg hvis det trengs. Fjern krysset for surveyen. Velg **Lagre endringer**. Svarene forsvinner fra begge tabellene ved neste vellykkede oppdatering. Krysser dere av igjen, får dere også med tidligere svar fra de siste tolv månedene. Bruk [**Stopp eksporten**](#stopp) hvis dere vil stoppe alle.
+
+### Har dere allerede en eksport? {#eksisterende-eksport}
+
+Behold datasettet. Lumi oppdaterer `innsendinger` og oppretter `svarverdier` der. Først når Lumi har skrevet begge tabellene, fjerner Lumi de gamle tabellene `svar` og `fritekst` som er merket for teamet. Dere trenger ikke slette noe eller kjøre oppsettet på nytt.
+
+Oppdater spørringer og views som leser `svar` eller `fritekst`, slik at de leser `svarverdier`. Sjekk hvilke kolonner dere deler. Bruk `sporsmal_type IN ('RATING', 'SINGLE_CHOICE', 'MULTI_CHOICE')` for å få de samme spørsmålstypene som i `svar`. Kolonnen `tekst` i den gamle friteksttabellen heter nå `fritekst`.
+
+Lumi beholder utvalget av surveyer. Hadde dere slått på fritekst for hele eksporten, slår Lumi den av og setter en oppdatering i kø. Teksten forsvinner ved neste vellykkede oppdatering. Dere kan da [velge hvilke surveyer dere trenger fritekst fra](#fritekst-valg).
+
+### Opprett et nytt datasett {#nytt-datasett}
+
+Vet dere at teamet mangler et datasett, kan dere gå rett til **Opprett et nytt datasett**. Har dere allerede sjekket tilkoblingen og fått beskjed om at datasettet mangler, ligger SQL-en under meldingen.
+
+Velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**. Den som kjører skriptet, må kunne opprette datasett og gi tilgang i prosjektet.
+
+Gå tilbake til fanen i Lumi og velg **Sjekk tilkoblingen** når datasettet er klart. Lumi husker prosjektet og datasettet i samme fane.
 
 ### Hva SQL-en gjør {#sql}
 
-Dashboardet fyller inn teamets prosjekt, datasettet, teamnavnet og Lumis tjenestekonto der det står `PROSJEKT`, `lumi`, `TEAM` og `LUMIS-TJENESTEKONTO`:
+Dashboardet fyller inn teamets prosjekt, datasettet, teamnavnet og Lumis tjenestekonto der det står `PROSJEKT`, `lumi`, `TEAM` og `LUMIS-TJENESTEKONTO`.
 
 ```sql
 SET @@location = 'europe-north1';
 
-CREATE SCHEMA IF NOT EXISTS `PROSJEKT.lumi`
-  OPTIONS (location = 'europe-north1');
-
-ALTER SCHEMA `PROSJEKT.lumi`
-  SET OPTIONS (
+CREATE SCHEMA `PROSJEKT.lumi`
+  OPTIONS (
+    location = 'europe-north1',
     labels = [('lumi-team', 'TEAM')],
     max_time_travel_hours = 48,
     description = 'Svar fra Lumi. Lumi oppdaterer tabellene hver natt.'
@@ -60,13 +71,60 @@ GRANT `roles/bigquery.dataEditor`
 ```
 
 - `SET @@location` kjører SQL-en i `europe-north1`. Lumi skriver bare til datasett i den regionen.
-- `CREATE SCHEMA IF NOT EXISTS` lager datasettet hvis det ikke finnes fra før.
-- `ALTER SCHEMA` setter labelen `lumi-team` til teamnavnet, time travel til 48 timer og en beskrivelse av datasettet. Time travel er hvor lenge BigQuery tar vare på rader som er slettet eller erstattet. Lumi skriver ikke til et datasett der labelen mangler eller viser et annet team, eller der time travel er mer enn 48 timer.
-- `GRANT` gir Lumis tjenestekonto rollen BigQuery Data Editor på datasettet. Lumi får ingen tilgang til resten av prosjektet, og rollen gir ikke Lumi rett til å gi andre tilgang.
+- `CREATE SCHEMA` lager et nytt datasett og setter time travel til 48 timer. Det er hvor lenge BigQuery tar vare på slettede eller erstattede rader.
+- `lumi-team` er navnet på en merkelapp på datasettet. Verdien er teamnavnet fra Nais, for eksempel `team-esyfo`. Lumi stopper eksporten hvis merkelappen mangler eller viser et annet team.
+- `GRANT` gir Lumis tjenestekonto rollen BigQuery Data Editor på hele det nye datasettet. Rollen gir ingen tilgang til resten av prosjektet.
 
-Dere kan kjøre SQL-en på nytt. Da retter den tilgangen, labelen og time travel hvis noen har endret dem. Når eksporten er startet, finner dere SQL-en under **Innstillinger** og **Vis SQL-en**.
+Kjør hele skriptet samlet. Hvis navnet er i bruk, stopper skriptet før `GRANT`. Velg et annet navn hvis datasettet brukes til noe annet. Ikke kjør `GRANT` alene.
 
-Bruk datasettet bare til Lumi. Rollen gjelder hele datasettet, så Lumis tjenestekonto kan lese og endre alle tabellene i det. Lumi godtar derfor ikke et datasett med tabeller som Lumi ikke har laget. Views går fint.
+Hvis Lumi mangler tilgang etter at datasettet er opprettet, sjekk at datasettet bare brukes til Lumi. Velg **Åpne datasettet** og gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på dette datasettet. Velg **Sjekk tilkoblingen** på nytt i Lumi.
+
+### Les én besvarelse i innsendt rekkefølge {#besvarelse}
+
+Etter første vellykkede kjøring viser Lumi tidspunkt og antall rader i hver tabell. Bruk `innsendinger` når dere teller besvarelser. Vil dere se hva noen svarte på hvert spørsmål, finner dere det i `svarverdier` alene.
+
+1. Åpne **SQL-eksempler** og velg **App** og **Survey**. Felt med bare ett valg er fylt inn. Valgene i SQL-eksemplene endrer ikke hvilke surveyer som eksporteres.
+2. Åpne **Vis hele besvarelsen**. Lim inn en `innsending_id` fra BigQuery i **Innsendings-ID (valgfritt)** eller la feltet stå tomt. Da velger spørringen én besvarelse fra den siste timen med svar i tabellen.
+3. Velg **Kopier spørring for besvarelsen** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
+
+Spørringen samler flervalg på én rad per spørsmål. Den følger rekkefølgen på svarene som ble sendt inn. Datospørsmål er utelatt. Når fritekst er av for surveyen, viser raden for et besvart tekstfelt `NULL` som svarverdi.
+
+Skriver dere SQL selv, kan dere se hvert valgte alternativ på en egen rad. Bytt ut `PROSJEKT`, `lumi` og `INNSENDING_ID` med egne verdier.
+
+```sql
+SELECT svar_nr, sporsmal_nr, sporsmal_tekst, sporsmal_type,
+       rating_verdi, valg_nr, valg_tekst
+FROM `PROSJEKT.lumi.svarverdier`
+WHERE innsending_id = 'INNSENDING_ID'
+ORDER BY svar_nr, valg_nr
+```
+
+### Sjekk uketallene {#uketall}
+
+1. Åpne **SQL-eksempler** og velg **App**, **Survey** og **Spørsmål**. Lumi viser antall per verdi for den siste hele uken med svar på vurderings- eller valgspørsmålet.
+2. Velg **Kopier spørring for uketall** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
+3. Finn samme mandagsdato i kolonnen `uke`. Sammenlign `antall` for hver `rating_verdi` eller `valg_id` med tallene i Lumi. Ved flervalg teller hvert valgte alternativ én gang.
+
+Uken går fra mandag til søndag i norsk tid. Spørringen viser også uker som bare delvis er med i eksporten. Hvis noen har slettet svar siden siste eksport, kan tallene i Lumi ha endret seg. [Sjekk når tabellene ble oppdatert](#ferskhet).
+
+## Velg fritekst per survey {#fritekst-valg}
+
+Fritekst er av som standard, også for nye surveyer. Dere kan ta med fritekst fra opptil 200 surveyer i eksporten. Bruker to apper samme survey-ID, velger dere fritekst for hver app.
+
+Teamet må ha en PVK som dekker fritekst i BigQuery. Ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis dere trenger fritekst.
+
+Når Lumi har åpnet for teamet, vises valget for surveyer med tekstfelt i skjemaer som er sendt inn de siste tolv månedene. Mangler skjemaet, ser Lumi etter fritekstsvar i samme periode.
+
+Sjekk hvem som har tilgang til `svarverdier`, også via datasettet. Alle med tilgang kan lese all teksten i tabellen. Brukerne kan skrive navn og helseopplysninger. Lumi [maskerer kjente mønstre](/referanse/sikkerhet#pii-maskering) som fødselsnummer, e-post og telefonnummer, men ikke navn. Del bare [avgrensede views uten fritekst](#datamarkedsplassen) utenfor teamet.
+
+Har dere allerede en eksport, åpner dere **Velg surveyer** under **Innstillinger**.
+
+- Med **Alle teamets surveyer** åpner dere **Velg fritekst per survey (valgfritt)** og krysser av for **Ta med fritekst fra …** under riktig app.
+- Med **Velg surveyer** krysser dere av for **Ta med fritekst** ved siden av en valgt survey.
+
+Bekreft **Jeg har sjekket hvem som har tilgang til svarverdier** én gang for hele utvalget. Velg **Start eksporten** eller **Lagre endringer**. Lumi tar også med tidligere fritekstsvar fra de siste tolv månedene.
+
+Slå av fritekst ved å fjerne krysset for fritekst eller velge **Fjern fritekst fra …**. Velg **Lagre endringer**. Neste vellykkede oppdatering setter `fritekst` og `maskert` til `NULL` for surveyen. Besvarte tekstfelt beholder raden med `sporsmal_type = 'TEXT'`.
 
 ## Når Lumi oppdaterer tabellene {#oppdatering}
 
@@ -79,9 +137,9 @@ Lumi erstatter innholdet i tabellene med svarene fra de siste tolv månedene
 
 Lumi kjører høyst én gang per fem minutter for hvert team, også når dere bytter datasett eller stopper eksporten og setter den opp igjen. Feiler en kjøring, prøver Lumi igjen etter én time, og ventetiden dobles for hver ny feil, opp til ett døgn.
 
-Tabellene oppdateres én om gangen, den mest følsomme først: `fritekst`, `innsendinger` og `svar`. Feiler en kjøring underveis, kan tabellene komme fra ulike kjøringer. Kolonnen `oppdatert_tidspunkt` viser når Lumi skrev tabellen. Sjekk den før dere bruker tallene, se [Sjekk at tabellene er oppdatert](#ferskhet).
+Lumi oppdaterer først `svarverdier`, deretter `innsendinger`. Feiler en kjøring underveis, kan tabellene komme fra ulike kjøringer. [Sjekk når tabellene ble oppdatert](#ferskhet) før dere bruker tallene.
 
-Er det ingen svar til en tabell, tømmer Lumi den. Tabellen og tilgangene på den blir stående. Lumi sletter ikke `svar` og `innsendinger` ved vanlige kjøringer. `fritekst` slettes når fritekst er slått av eller ikke er åpnet for teamet. Får ikke Lumi slettet `fritekst`, oppdateres de andre tabellene likevel, men kjøringen feiler, og Lumi prøver igjen.
+Er det ingen svar til en tabell, tømmer Lumi den. Tabellen og tilgangene på den blir stående.
 
 Velg **Åpne datasettet i BigQuery** for å se tabellene i Google Cloud-konsollen.
 
@@ -95,27 +153,29 @@ Nav er behandlingsansvarlig. På vegne av Nav har dere ansvaret for kopien i tea
 - Lumi oppdaterer ikke kopier dere lager selv, for eksempel lagrede resultater i Metabase, tabeller i notebooks og statiske datafortellinger. Sletter dere et svar, må dere slette det der også og si fra til dem dere har delt dataene med.
 - Hver tabell forsvinner sju dager etter at Lumi sist skrev den, for eksempel hvis dere fjerner Lumis tilgang eller kjøringene feiler.
 
-`svar` og `innsendinger` har ingen kolonner for navn eller fødselsnummer, men `fritekst` kan inneholde det. Når få har svart, kan tidspunkt, app, enhetstype og svar likevel avsløre hvem som svarte. Registrer derfor tabellene som personopplysninger. Ikke koble tabellene med andre data om brukerne, for eksempel på tidspunkt, uten at PVK-en dekker det.
+Kolonnen `fritekst` i `svarverdier` kan inneholde personopplysninger. Når få har svart, kan tidspunkt, app, enhetstype og svar likevel avsløre hvem som svarte. Registrer derfor tabellene som personopplysninger. Ikke koble tabellene med andre data om brukerne, for eksempel på tidspunkt, uten at PVK-en dekker det.
 
 `innsending_id` er pseudonymisert, ikke anonymisert. Team eSyfo, som drifter Lumi, har nøkkelen og kan i prinsippet koble ID-en tilbake til svaret i Lumi.
 
 ## Del dataene på Datamarkedsplassen {#datamarkedsplassen}
 
-Datamarkedsplassen kaller hver tabell eller view et datasett. Del views som er filtrert på app og survey. Lumis tabeller har svar fra alle teamets apper og surveyer, så de bør ikke deles direkte.
+Andre i Nav kan lese beskrivelsen av dataproduktet. Teamet godkjenner hvem som får lese dataene. Datamarkedsplassen kaller hver tabell eller view et datasett. Del et view som bare viser de kolonnene og spørsmålene mottakeren trenger. Filtrer på app og survey. En tilgang til hele tabellen omfatter også nye surveyer og fritekst som dere senere tar med.
 
-1. Lag et view i datasettet. Velg bare kolonnene det andre teamet trenger. I dette eksempelet skal teamet se fordelingen av vurderinger per uke for ett spørsmål i én survey.
+1. Når dere har [sjekket uketallene](#uketall), velger dere **Lag et view for deling** og fyller inn **Navn på viewet**. Velg **Kopier SQL for viewet** og kjør SQL-en i BigQuery. Viewet viser enkeltsvar med dato for det valgte spørsmålet. Se gjennom radene før dere deler. SQL-en gir ingen nye tilganger.
+
+   I piloten deler eSyfo vurderingene for spørsmålet `opplevelse` med iSyfo. Bruk navnet `vurderinger_bro_kartlegging` slik at det stemmer med kontrollspørringen.
 
    ```sql
    CREATE VIEW `PROSJEKT.lumi.vurderinger_bro_kartlegging` AS
    SELECT innsendt_dato, app, survey_id, sporsmal_id, rating_verdi, oppdatert_tidspunkt
-   FROM `PROSJEKT.lumi.svar`
+   FROM `PROSJEKT.lumi.svarverdier`
    WHERE app = 'bro-frontend'
      AND survey_id = 'bro-kartleggingssporsmal'
      AND sporsmal_id = 'opplevelse'
      AND sporsmal_type = 'RATING'
    ```
 
-   Bytt ut navnene og ID-ene med deres egne. Sjekk hva viewet viser før dere gir tilgang. Hvis dere bare filtrerer på app, deler dere svar fra alle surveyene i appen, også dem dere lager senere.
+   Bruker dere eksempelet utenfor piloten, bytt ut navnene og ID-ene med deres egne. Behold alle filtrene.
 2. Gå til [Datamarkedsplassen](https://data.ansatt.nav.no/dataproduct/new) og legg til et nytt dataprodukt. Velg teamets gruppe og skriv hva dataene kan brukes til. Skriv også dette i beskrivelsen: «Lumi vet ikke hvem som svarte, så svarene er ikke filtrert for kode 6 og 7.»
 3. Legg til viewene som datasett i dataproduktet, og velg at de inneholder personopplysninger. Datamarkedsplassen autoriserer automatisk et view som bygger på tabeller i samme datasett.
 4. Gi tilgang til dem som skal bruke dataene, eller la dem søke om tilgang. Tilgang kan gis til en bruker, en gruppe eller en service account. De som søker, må ha en behandling i Behandlingskatalogen.
@@ -132,13 +192,13 @@ Tilganger gitt på Datamarkedsplassen ligger på tabellen eller viewet. Når en 
 
 Velg **Legg til i Metabase** på datasettet på Datamarkedsplassen. Metabase lager en samling med samme tilgang som datasettet. Lagre Metabase-spørsmål og -dashboard i den samlingen, ikke i en åpen samling.
 
-Metabase kan ikke koble sammen tabeller som er tilgangsbegrenset. Bruk derfor `svar` til det meste. Den har spørsmålstekst og svartekst på hver rad, så dere kan lage grafer i spørringsbyggeren uten SQL. Filtrer på `app`, `survey_id` og `sporsmal_id`, og tell rader per `rating_verdi` eller `valg_tekst` for å få fordelingen. Utviklingen over tid får dere med snittet av `rating_verdi` per uke på `innsendt_dato`.
+Metabase kan ikke koble sammen tabeller som er tilgangsbegrenset. Bruk et view basert på `svarverdier`. Ta med kolonnene dere trenger for grafen i spørringsbyggeren. Filtrer på `app`, `survey_id` og `sporsmal_id`, og tell rader per `rating_verdi` eller `valg_tekst` for å få fordelingen. Utviklingen over tid får dere med snittet av `rating_verdi` per uke på `innsendt_dato`.
 
 ### Spørringer {#sporringer}
 
 Spørringene fungerer i Metabase og i BigQuery. Bytt ut `PROSJEKT` med prosjektet, og `lumi` med datasettet hvis det heter noe annet. Bruker dere et view, bytter dere ut tabellnavnet med navnet på viewet.
 
-En spørsmåls-ID er bare unik innenfor én app og én survey, og tabellene har svar fra alle teamets apper. Filtrer derfor alltid på `app`, `survey_id` og `sporsmal_id`. Denne spørringen viser ID-ene i en app:
+En spørsmåls-ID er bare unik innenfor én app og én survey. Filtrer derfor alltid på `app`, `survey_id`, `sporsmal_id` og `sporsmal_type`. Denne spørringen viser ID-ene i en app.
 
 ```sql
 SELECT survey_id,
@@ -149,7 +209,7 @@ SELECT survey_id,
        COUNT(DISTINCT innsending_id) AS innsendinger,
        MIN(innsendt_dato) AS forste_dato,
        MAX(innsendt_dato) AS siste_dato
-FROM `PROSJEKT.lumi.svar`
+FROM `PROSJEKT.lumi.svarverdier`
 WHERE app = 'APP'
 GROUP BY survey_id, sporsmal_id, sporsmal_type, rating_variant
 ORDER BY survey_id, sporsmal_id
@@ -161,8 +221,9 @@ Fordeling på et vurderingsspørsmål:
 
 ```sql
 SELECT rating_verdi, COUNT(*) AS antall
-FROM `PROSJEKT.lumi.svar`
+FROM `PROSJEKT.lumi.svarverdier`
 WHERE app = 'APP' AND survey_id = 'SURVEY' AND sporsmal_id = 'SPORSMAL'
+  AND sporsmal_type = 'RATING'
 GROUP BY rating_verdi
 ORDER BY rating_verdi
 ```
@@ -173,8 +234,9 @@ Snitt per uke. Uken begynner på mandag, som i dashboardet:
 SELECT DATE_TRUNC(innsendt_dato, ISOWEEK) AS uke,
        ROUND(AVG(rating_verdi), 2) AS snitt,
        COUNT(*) AS antall
-FROM `PROSJEKT.lumi.svar`
+FROM `PROSJEKT.lumi.svarverdier`
 WHERE app = 'APP' AND survey_id = 'SURVEY' AND sporsmal_id = 'SPORSMAL'
+  AND sporsmal_type = 'RATING'
 GROUP BY uke
 ORDER BY uke
 ```
@@ -187,17 +249,19 @@ SELECT ROUND(100 * SAFE_DIVIDE(
          COUNT(*)
        )) AS nps,
        COUNT(*) AS antall
-FROM `PROSJEKT.lumi.svar`
+FROM `PROSJEKT.lumi.svarverdier`
 WHERE app = 'APP' AND survey_id = 'SURVEY' AND sporsmal_id = 'SPORSMAL'
+  AND sporsmal_type = 'RATING'
 ```
 
 Andel som valgte hvert alternativ, av dem som svarte på spørsmålet. Den som hoppet over spørsmålet eller ikke fikk se det, er ikke med. For flervalg kan summen bli over 100 prosent:
 
 ```sql
 WITH sporsmal AS (
-  SELECT *
-  FROM `PROSJEKT.lumi.svar`
+  SELECT innsending_id, valg_id, valg_tekst
+  FROM `PROSJEKT.lumi.svarverdier`
   WHERE app = 'APP' AND survey_id = 'SURVEY' AND sporsmal_id = 'SPORSMAL'
+    AND sporsmal_type IN ('SINGLE_CHOICE', 'MULTI_CHOICE')
 )
 SELECT valg_id,
        ANY_VALUE(valg_tekst) AS valg_tekst,
@@ -244,8 +308,9 @@ uker = client.query(
     SELECT DATE_TRUNC(innsendt_dato, ISOWEEK) AS uke,
            ROUND(AVG(rating_verdi), 2) AS snitt,
            COUNT(*) AS antall
-    FROM `PROSJEKT.lumi.svar`
+    FROM `PROSJEKT.lumi.svarverdier`
     WHERE app = 'APP' AND survey_id = 'SURVEY' AND sporsmal_id = 'SPORSMAL'
+      AND sporsmal_type = 'RATING'
     GROUP BY uke
     HAVING COUNT(*) >= 5
     ORDER BY uke
@@ -262,8 +327,8 @@ NADA beskriver hvordan dere publiserer og oppdaterer fortellingen med en Naisjob
 Kjør fortellingen etter at nattens kjøring er ferdig, og sjekk `oppdatert_tidspunkt`. Gjør det samme i Airflow-jobber som leser tabellene:
 
 ```sql
-SELECT 'svar' AS tabell, DATETIME(MAX(oppdatert_tidspunkt), 'Europe/Oslo') AS oppdatert
-FROM `PROSJEKT.lumi.svar`
+SELECT 'svarverdier' AS tabell, DATETIME(MAX(oppdatert_tidspunkt), 'Europe/Oslo') AS oppdatert
+FROM `PROSJEKT.lumi.svarverdier`
 UNION ALL
 SELECT 'innsendinger', DATETIME(MAX(oppdatert_tidspunkt), 'Europe/Oslo')
 FROM `PROSJEKT.lumi.innsendinger`
@@ -275,7 +340,9 @@ Tidspunktene er i norsk tid. Er de ulike, kommer tabellene fra ulike kjøringer.
 
 Lumi registrerer hvem som opprettet eksporten og hvem som sist lagret innstillingene, med tidspunkt for begge deler. Vi bruker Nav-identen deres eller e-postadressen hvis Nav-identen mangler. Opplysningene følger ikke med til BigQuery. Bytter dere datasett, beholder Lumi opplysningene om hvem som opprettet eksporten.
 
-Under **Innstillinger** kan dere bytte prosjekt eller datasett og slå fritekst av eller på. Når dere velger **Lagre endringer**, sjekker Lumi det nye datasettet før endringen lagres, og sletter Lumis tabeller i det gamle. Bytter dere prosjekt eller datasett, forsvinner tilgangene til de gamle tabellene, og `innsending_id` får nye verdier.
+Under **Innstillinger** kan dere [endre utvalget av surveyer](#utvalg) og [velge fritekst per survey](#fritekst-valg). Velg **Lagre endringer** når dere er ferdige.
+
+Bytter dere prosjekt eller datasett, sjekker Lumi det nye datasettet før endringen lagres og sletter deretter Lumis tabeller i det gamle. Tilgangene til de gamle tabellene forsvinner, og `innsending_id` får nye verdier.
 
 **Stopp eksporten** sletter Lumis tabeller og innstillingene. Datasettet og viewene i det blir stående. Tilgangene til Lumis tabeller forsvinner, og views, dataprodukter, Metabase-spørsmål og datafortellinger som bruker tabellene, slutter å virke. Setter dere opp eksporten igjen senere, får `innsending_id` nye verdier.
 
@@ -290,35 +357,35 @@ Feil ved oppsettet står under **Dette må ordnes først**, og feil i en kjørin
 | Melding | Hva dere gjør |
 | :--- | :--- |
 | **Prosjektet er ikke teamets eget** | Bruk prosjektet siden foreslår. Det er teamets prosjekt i Nais. |
-| **Lumi finner ikke datasettet** | Kjør SQL-en, og sjekk at prosjekt og datasett er skrevet likt i dashboardet og i SQL-en. |
-| **Lumi har ikke tilgang til datasettet** | Kjør SQL-en på nytt. |
+| **Lumi finner ikke datasettet** | Sjekk navnet. [Opprett datasettet](#nytt-datasett) hvis det mangler. |
+| **Lumi har ikke tilgang til datasettet** | [Sjekk datasettet og gi tjenestekontoen tilgang](#sql). |
 | **Datasettet ligger i feil region** | Lag et nytt datasett i `europe-north1` med SQL-en. |
-| **Datasettet mangler label for teamet** | Kjør SQL-en på nytt. |
-| **Datasettet er merket for et annet team** | Sjekk hvem datasettet er satt opp for. Er det teamets eget, kjør SQL-en på nytt. Ellers bruker dere et annet datasett. |
-| **Datasettet tar vare på slettede data for lenge** | Kjør SQL-en på nytt. Den setter time travel til 48 timer. |
+| **Datasettet mangler label for teamet** | Sjekk at datasettet bare brukes til Lumi før dere setter labelen `lumi-team` til teamnavnet. |
+| **Datasettet er merket for et annet team** | Velg et eget datasett for teamet. |
+| **Datasettet tar vare på slettede data for lenge** | Sjekk at datasettet bare brukes til Lumi før dere setter time travel til 48 timer i BigQuery. |
 | **Datasettet har andre tabeller** | Bruk et eget datasett for Lumi, eller flytt tabellene Lumi ikke har laget. Views kan bli liggende. |
 | **Datasettet har allerede en tabell som heter …** | Bruk et eget datasett for Lumi. Lumi overskriver ikke tabeller den ikke har laget. |
-| **Lumi får ikke lage tabeller i datasettet** | Kjør SQL-en på nytt. |
+| **Lumi får ikke lage tabeller i datasettet** | [Sjekk datasettet og gi tjenestekontoen tilgang](#sql). |
 | **Lumi fikk ikke sjekket prosjektet** | Prøv igjen om litt. Lumi fikk ikke slått opp prosjektet i Nais. |
 | **BigQuery svarte ikke** | Prøv igjen om litt. |
 | **Lumi fikk ikke kjøre eksporten** | Feilen er hos Lumi. Skjer den i en kjøring, får team eSyfo varsel. Skjer den ved oppsettet, skriv i #lumi. |
 | **Lumi fikk ikke skrevet tabellene** | Dere trenger ikke gjøre noe. Feilen er hos Lumi, og team eSyfo får varsel. |
-| **Lumi fikk ikke slettet tabellen fritekst** | De andre tabellene er oppdatert. Lumi prøver igjen, og team eSyfo får varsel. Vil dere ikke vente, slett tabellen i BigQuery og velg **Oppdater tabellene nå**. |
+| **Lumi fikk ikke slettet den gamle tabellen fritekst** | De nye tabellene er oppdatert. Den gamle tabellen ligger fortsatt i datasettet. Kontroller hvem som har tilgang, og velg **Oppdater tabellene nå** for å prøve igjen. |
 | **Noe gikk galt i Lumi** | Dere trenger ikke gjøre noe. Feilen er hos Lumi, og team eSyfo får varsel. |
 
 Står eksporten fast, skriv i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD).
 
 ## Tabellene {#kolonner}
 
-Lumi skriver tabellene `svar` og `innsendinger`, og `fritekst` hvis dere har slått det på. Kolonnebeskrivelsene står også i skjemaet i BigQuery og vises på Datamarkedsplassen.
+Lumi skriver to tabeller i datasettet. `innsendinger` har én rad per innsendt survey. `svarverdier` har én rad per svarverdi. En innsending med ett vurderingsspørsmål og to valgte alternativer på et flervalgsspørsmål gir én rad i `innsendinger` og tre i `svarverdier`.
 
-Lumi kan legge til kolonner, men endrer eller fjerner dem ikke. En endring som ville ødelagt spørringer, får et nytt tabellnavn.
+Kolonnebeskrivelsene står også i skjemaet i BigQuery og vises på Datamarkedsplassen. Lumi kan legge til kolonner. Endringer som ville ødelagt spørringer, får et nytt tabellnavn.
 
-Kolonnene som er felles for alle tabellene:
+### Felles kolonner
 
 | Kolonne | Type | Innhold |
 | :--- | :--- | :--- |
-| `innsending_id` | STRING | Pseudonym ID for innsendingen. Den er lik i alle tabellene og mellom kjøringer, men blir ny når dere bytter prosjekt eller datasett, eller stopper eksporten og setter den opp igjen. Den er en annen enn ID-en i filene fra **Eksporter**. |
+| `innsending_id` | STRING | Pseudonym ID for innsendingen. Den er lik i begge tabellene og mellom kjøringer, men blir ny når dere bytter prosjekt eller datasett, eller stopper eksporten og setter den opp igjen. Den er en annen enn ID-en i filene fra **Eksporter**. |
 | `innsendt_tidspunkt` | TIMESTAMP | Når Lumi tok imot svaret, i UTC og rundet ned til hel time. |
 | `innsendt_dato` | DATE | Datoen Lumi tok imot svaret, i norsk tid. Samme dag som dashboardet bruker. |
 | `app` | STRING | Appen som sendte svaret. |
@@ -329,20 +396,25 @@ Kolonnene som er felles for alle tabellene:
 | `skjemaversjon` | STRING | Fingeravtrykk av strukturen i surveyen. |
 | `oppdatert_tidspunkt` | TIMESTAMP | Når Lumi skrev tabellen. Alle rader i tabellen fra samme kjøring har samme tidspunkt. |
 
-### Tabellen `svar`
+### Tabellen `svarverdier`
 
-Én rad per svar på vurderings- og valgspørsmål. Flervalg gir én rad per valgt alternativ.
+Alle rader med samme `innsending_id` hører til én besvarelse. Sorter på `svar_nr` og deretter `valg_nr` for å lese svarene i innsendt rekkefølge.
 
 | Kolonne | Type | Innhold |
 | :--- | :--- | :--- |
+| `svar_nr` | INTEGER | Plass i listen med innsendte svar, fra én. Plassen kan ha hull, for eksempel når et datosvar er utelatt. Alle valg i samme flervalgssvar har samme nummer. |
+| `sporsmal_nr` | INTEGER | Plass i surveyversjonen brukeren svarte på, fra én. Tom når Lumi mangler rekkefølgen for den versjonen. |
 | `sporsmal_id` | STRING | Spørsmålets ID (`fieldId`). Den er bare unik innenfor én app og én survey. |
 | `sporsmal_tekst` | STRING | Den nyeste teksten for spørsmålet, slik dashboardet viser den. |
-| `sporsmal_type` | STRING | `RATING`, `SINGLE_CHOICE` eller `MULTI_CHOICE`. |
+| `sporsmal_type` | STRING | `RATING`, `SINGLE_CHOICE`, `MULTI_CHOICE` eller `TEXT`. |
 | `rating_verdi` | INTEGER | Svaret på et vurderingsspørsmål. NPS går fra 0 til 10, tommel er 1 (ned) eller 2 (opp), og emoji og stjerner går fra 1 til 5. |
 | `rating_variant` | STRING | `emoji`, `stars`, `thumbs` eller `nps`. Kan mangle for gamle svar. |
 | `rating_skala` | INTEGER | Antall trinn: 5 for emoji og stjerner, 2 for tommel og 11 for NPS. Kan mangle for gamle svar. |
+| `valg_nr` | INTEGER | Plass i listen med innsendte valg, fra én. Bare for flervalg. |
 | `valg_id` | STRING | ID-en til alternativet som ble valgt. |
 | `valg_tekst` | STRING | Den nyeste teksten for alternativet. |
+| `fritekst` | STRING | Fritekstsvaret med kjente mønstre for personopplysninger maskert. `NULL` når fritekst er av for surveyen. |
+| `maskert` | BOOLEAN | Om Lumi har maskert noe i innsendingen. Bare fylt ut på rader med fritekstsvar når fritekst er på for surveyen. |
 
 ### Tabellen `innsendinger`
 
@@ -351,21 +423,10 @@ Kolonnene som er felles for alle tabellene:
 | Kolonne | Type | Innhold |
 | :--- | :--- | :--- |
 | `antall_svar` | INTEGER | Antall besvarte spørsmål i innsendingen, også fritekst og dato. |
-| `har_fritekst` | BOOLEAN | Om innsendingen har minst ett fritekstsvar. Kolonnen er med også når tabellen `fritekst` ikke er det. |
+| `har_fritekst` | BOOLEAN | Om innsendingen har minst ett fritekstsvar. Kolonnen er med også når fritekst er slått av. |
 | `varighet_sekunder` | INTEGER | Sekunder fra surveyen ble vist til svaret ble sendt, rundet ned til hele sekunder. Tom når widgeten ikke sendte tiden. Widgeten sender den bare når det tok mellom ett sekund og 30 minutter. |
 
-### Tabellen `fritekst`
-
-Én rad per fritekstsvar. Tabellen finnes bare når fritekst er åpnet for teamet og dere har slått det på.
-
-| Kolonne | Type | Innhold |
-| :--- | :--- | :--- |
-| `sporsmal_id` | STRING | Spørsmålets ID. |
-| `sporsmal_tekst` | STRING | Den nyeste teksten for spørsmålet. |
-| `tekst` | STRING | Fritekstsvaret, med kjente mønstre for personopplysninger maskert. |
-| `maskert` | BOOLEAN | Om Lumi har maskert noe i innsendingen. |
-
-Dette er aldri med i tabellene:
+### Dette utelater Lumi
 
 - URL og side
 - nettleser (user agent)
@@ -378,7 +439,7 @@ Dette er aldri med i tabellene:
 
 ### Dette påvirker tallene {#tolkning}
 
-- Spørsmål som ble hoppet over eller var skjult, gir ingen rad i `svar`. Andeler regnet fra `svar` gjelder dem som svarte på spørsmålet. Tabellene viser ikke hvor mange som så det.
+- Spørsmål som ble hoppet over eller var skjult, gir ingen rad i `svarverdier`. Andeler regnet fra `svarverdier` gjelder dem som svarte på spørsmålet. Tabellene viser ikke hvor mange som så det.
 - `antall_svar` teller alle besvarte spørsmål i innsendingen, også fritekst og dato.
 - `survey_arkivert` viser om surveyen er arkivert i dag. Arkiverer dere en survey, blir verdien `true` for alle svarene på den, også de gamle.
 - `sporsmal_tekst` og `valg_tekst` er den nyeste teksten. Endrer dere en tekst i surveyen, endres den på alle rader, også de gamle.

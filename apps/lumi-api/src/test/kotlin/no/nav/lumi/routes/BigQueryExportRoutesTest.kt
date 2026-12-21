@@ -23,6 +23,7 @@ import no.nav.lumi.TestDatabase
 import no.nav.lumi.config.BigQueryExportEnv
 import no.nav.lumi.config.BigQueryExportObservability
 import no.nav.lumi.createTestClient
+import no.nav.lumi.insertTestFeedbackWithJson
 import no.nav.lumi.integrations.bigquery.FakeBigQueryGateway
 import no.nav.lumi.integrations.nais.NaisApiResult
 import no.nav.lumi.repository.BigQueryExportRepository
@@ -37,16 +38,24 @@ class BigQueryExportRoutesTest : FunSpec({
     val path = "/api/v1/intern/bigquery-export"
     val project = "team-test-prod-1234"
 
-    fun availableService(gateway: FakeBigQueryGateway = FakeBigQueryGateway()) = BigQueryExportService(
-        env = BigQueryExportEnv(enabled = true, jobProjectId = "team-esyfo-prod-bbe6"),
+    fun availableService(
+        gateway: FakeBigQueryGateway = FakeBigQueryGateway(),
+        freeTextTeams: Set<String> = emptySet(),
+    ) = BigQueryExportService(
+        env = BigQueryExportEnv(enabled = true, jobProjectId = "team-esyfo-prod-bbe6", freeTextTeams = freeTextTeams),
         repository = BigQueryExportRepository(dataSourceProvider = { TestDatabase.dataSource }),
         gateway = gateway,
         teamProjects = TeamProjectLookup { NaisApiResult.Success(project) },
         observability = BigQueryExportObservability(PrometheusMeterRegistry(PrometheusConfig.DEFAULT)),
     )
 
-    fun body(projectId: String = project, datasetId: String = "lumi", extra: String = "") =
-        """{"projectId":"$projectId","datasetId":"$datasetId","includeFreeText":false$extra}"""
+    fun body(
+        projectId: String = project,
+        datasetId: String = "lumi",
+        selected: String = "null",
+        freeText: String = "[]",
+        extra: String = "",
+    ) = """{"projectId":"$projectId","datasetId":"$datasetId","selectedSurveys":$selected,"freeTextSurveys":$freeText,"freeTextInAnswers":true$extra}"""
 
     test("requires authentication and access to the team") {
         testApplication {
@@ -108,8 +117,13 @@ class BigQueryExportRoutesTest : FunSpec({
             put(body(datasetId = "lumi-data")) shouldBe HttpStatusCode.BadRequest
             put(body(extra = ""","team":"another-team"""")) shouldBe HttpStatusCode.BadRequest
             put("{not json") shouldBe HttpStatusCode.BadRequest
-            put(body(extra = ""","x":"${"a".repeat(5000)}"""")) shouldBe HttpStatusCode.PayloadTooLarge
+            put(body(extra = ""","x":"${"a".repeat(660_000)}"""")) shouldBe HttpStatusCode.PayloadTooLarge
+            put(body(selected = "[]")) shouldBe HttpStatusCode.BadRequest
+            put(body(selected = """[{"app":"demo","surveyId":" "}]""")) shouldBe HttpStatusCode.BadRequest
+            put(body(freeText = "null")) shouldBe HttpStatusCode.BadRequest
+            put(body(extra = ""","includeFreeText":true""")) shouldBe HttpStatusCode.BadRequest
             // Free text is closed for teams Lumi has not opened it for.
+            put(body(freeText = """[{"app":"demo","surveyId":"s"}]""")) shouldBe HttpStatusCode.BadRequest
             put("""{"projectId":"$project","datasetId":"lumi","includeFreeText":true}""") shouldBe HttpStatusCode.BadRequest
             client.get("$path?team=team-test") { header(HttpHeaders.Authorization, "Bearer token") }
                 .bodyAsText() shouldContain "\"freeTextAvailable\":false"
@@ -147,7 +161,69 @@ class BigQueryExportRoutesTest : FunSpec({
             }
             saved.status shouldBe HttpStatusCode.OK
             saved.bodyAsText() shouldContain "\"runState\":\"QUEUED\""
+            saved.bodyAsText() shouldContain "\"freeTextSurveys\":[]"
+            saved.bodyAsText() shouldContain "\"freeTextEligibleSurveys\":[]"
+            saved.bodyAsText() shouldContain "\"includeFreeText\":false"
             saved.bodyAsText().contains("pseudonym") shouldBe false
+        }
+    }
+
+    test("only the per-survey request can grant or revoke a team's text permissions") {
+        val gateway = FakeBigQueryGateway().apply { addDataset(project, "lumi", mapOf("lumi-team" to "team-test")) }
+        val service = availableService(gateway, freeTextTeams = setOf("team-test"))
+        insertTestFeedbackWithJson(
+            feedbackJson = """{"surveyId":"s1","answers":[{"fieldId":"q","fieldType":"TEXT","value":{"type":"text","text":"Hei"}}]}""",
+        )
+        testApplication {
+            application { testModule(bigQueryExportService = { service }) }
+            val client = createTestClient()
+            suspend fun put(text: String) = client.put("$path?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer token")
+                contentType(ContentType.Application.Json)
+                setBody(text)
+            }
+
+            val pairs = """[{"app":"app-test","surveyId":"s1"}]"""
+            val response = put(body(freeText = pairs))
+            response.status shouldBe HttpStatusCode.OK
+            val status = response.bodyAsText()
+            status shouldContain "\"freeTextEligibleSurveys\":$pairs"
+            status shouldContain "\"freeTextSurveys\":$pairs"
+            status shouldContain "\"includeFreeText\":true"
+
+            val before = service.status("team-test").destination.shouldNotBeNull()
+            for (flag in listOf(true, false)) {
+                val stale = """{"projectId":"$project","datasetId":"lumi","selectedSurveys":null,"includeFreeText":$flag,"freeTextInAnswers":true}"""
+                put(stale).status shouldBe HttpStatusCode.BadRequest
+            }
+            put("""{"projectId":"$project","datasetId":"lumi","selectedSurveys":null,"freeTextInAnswers":true}""")
+                .status shouldBe HttpStatusCode.BadRequest
+            service.status("team-test").destination.shouldNotBeNull().freeTextSurveys shouldBe before.freeTextSurveys
+            put(body()).status shouldBe HttpStatusCode.OK
+            service.status("team-test").destination.shouldNotBeNull().includeFreeText shouldBe false
+        }
+    }
+
+    test("a larger selection round-trips and cannot be reset by a dashboard from before the upgrade") {
+        val gateway = FakeBigQueryGateway().apply { addDataset(project, "lumi", mapOf("lumi-team" to "team-test")) }
+        val service = availableService(gateway)
+        testApplication {
+            application { testModule(bigQueryExportService = { service }) }
+            val client = createTestClient()
+            val selection = (1..120).joinToString(",") { """{"app":"app","surveyId":"kartlegging-$it"}""" }
+            val saved = client.put("$path?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer token")
+                contentType(ContentType.Application.Json)
+                setBody(body(selected = "[$selection]"))
+            }
+            saved.status shouldBe HttpStatusCode.OK
+            saved.bodyAsText() shouldContain "kartlegging-120"
+            client.put("$path?team=team-test") {
+                header(HttpHeaders.Authorization, "Bearer token")
+                contentType(ContentType.Application.Json)
+                setBody("""{"projectId":"$project","datasetId":"lumi","includeFreeText":false}""")
+            }.status shouldBe HttpStatusCode.BadRequest
+            service.status("team-test").destination.shouldNotBeNull().selectedSurveys?.size shouldBe 120
         }
     }
 

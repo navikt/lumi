@@ -21,13 +21,13 @@ import { ExternalLinkButton } from "./ExternalLink";
 import { ActionError } from "./Feedback";
 import {
   bigQueryConsoleUrl,
-  fixedBySql,
   formatTimestamp,
   nextRunText,
   queuedText,
   rowSummary,
 } from "./format";
 import { ProblemList } from "./ProblemList";
+import { countLabel, SurveySummary } from "./SurveyScope";
 import { useFocusAfterLoading } from "./useFocusAfterLoading";
 
 type RunView = {
@@ -70,7 +70,10 @@ function runView(
     };
   if (destination.lastSuccessAt)
     return {
-      label: "Tabellene er oppdatert",
+      label:
+        destination.lastSuccessRows?.innsendinger === 0
+          ? "Eksporten er ferdig uten innsendinger"
+          : "Tabellene er oppdatert",
       tag: (
         <Tag data-color="success" variant="moderate">
           Aktiv
@@ -100,6 +103,7 @@ export function StatusPanel({
   team,
   status,
   destination,
+  hasUnavailableText,
   onRun,
   runPending,
   runError,
@@ -108,6 +112,7 @@ export function StatusPanel({
   team: string;
   status: BigQueryExportStatus;
   destination: BigQueryExportDestination;
+  hasUnavailableText: boolean;
   onRun: () => void;
   runPending: boolean;
   runError: string | null;
@@ -133,6 +138,12 @@ export function StatusPanel({
     runRequested.current = false;
     headingRef.current?.focus();
   }, [busy]);
+  const freeTextSurveys = status.freeTextAvailable
+    ? destination.freeTextSurveys
+    : [];
+  const showTextCount =
+    freeTextSurveys.length > 0 ||
+    (status.freeTextAvailable && status.freeTextEligibleSurveys.length > 0);
   const datasetName = `${destination.projectId}.${destination.datasetId}`;
   const failedCode =
     destination.lastRun?.status === "FAILED"
@@ -149,14 +160,11 @@ export function StatusPanel({
     >
       <VStack gap="space-20">
         <HStack justify="space-between" align="center" wrap gap="space-12">
-          <VStack gap="space-4">
-            <Detail>BigQuery-eksport</Detail>
-            <div role="status" aria-live="polite">
-              <Heading level="2" size="medium" ref={headingRef} tabIndex={-1}>
-                {view.label}
-              </Heading>
-            </div>
-          </VStack>
+          <div role="status" aria-live="polite">
+            <Heading level="2" size="medium" ref={headingRef} tabIndex={-1}>
+              {view.label}
+            </Heading>
+          </div>
           {view.tag}
         </HStack>
 
@@ -171,15 +179,24 @@ export function StatusPanel({
               location: status.location,
             }}
             heading="Dette stoppet siste kjøring"
+            mode="run"
           />
         )}
-        {failedCode && fixedBySql(failedCode) && (
-          <BodyShort size="small">
-            Velg Oppdater tabellene nå når du har kjørt SQL-en.
-          </BodyShort>
-        )}
-
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
+          <Fact label="Surveyer i eksporten">
+            <SurveySummary
+              team={team}
+              selected={destination.selectedSurveys ?? null}
+              freeTextSurveys={freeTextSurveys}
+            />
+          </Fact>
+          <Fact label="Innhold">
+            Siste 12 måneder
+            {showTextCount &&
+              (freeTextSurveys.length > 0
+                ? ` · Fritekst fra ${countLabel(freeTextSurveys.length)}`
+                : " · Ingen fritekst valgt")}
+          </Fact>
           <Fact label="Datasett">
             <HStack gap="space-4" align="center" wrap>
               <code style={{ overflowWrap: "anywhere" }}>{datasetName}</code>
@@ -191,12 +208,14 @@ export function StatusPanel({
               />
             </HStack>
           </Fact>
-          <Fact label="Innhold">
+          <Fact label="Rader ved siste vellykkede kjøring">
             {destination.lastSuccessRows
               ? rowSummary(destination.lastSuccessRows)
-              : "Ingen tabeller ennå"}
+              : "Ingen radtall ennå"}
           </Fact>
-          <Fact label="Sist oppdatert">
+          <Fact
+            label={failedCode ? "Siste vellykkede kjøring" : "Sist oppdatert"}
+          >
             {formatTimestamp(destination.lastSuccessAt) ?? "Ikke ennå"}
           </Fact>
           <Fact label="Neste kjøring">
@@ -234,18 +253,19 @@ export function StatusPanel({
           </HStack>
           <ActionError>{runError}</ActionError>
         </div>
-        {destination.includeFreeText &&
-          (status.freeTextAvailable ? (
-            <Alert variant="info" size="small">
-              Fritekstsvar er med i tabellen fritekst. Ikke del den utenfor
-              teamet.
-            </Alert>
-          ) : (
-            <Alert variant="info" size="small">
-              Lumi har stengt fritekst for teamet. Tabellen fritekst blir
-              slettet ved neste kjøring.
-            </Alert>
-          ))}
+        {freeTextSurveys.length > 0 && (
+          <Alert variant="info" size="small">
+            Alle med tilgang til svarverdier kan lese friteksten. Del bare et
+            avgrenset view uten fritekst utenfor teamet.
+          </Alert>
+        )}
+        {hasUnavailableText && (
+          <Alert variant="warning" size="small">
+            {status.freeTextAvailable
+              ? "Noen fritekstvalg gjelder surveyer som ikke lenger har tekstfelt. Åpne «Velg surveyer» for å fjerne valgene."
+              : "Lumi har stengt fritekst for teamet. Teksten fjernes fra svarverdier ved neste vellykkede oppdatering. Åpne «Velg surveyer» for å fjerne tidligere valg."}
+          </Alert>
+        )}
       </VStack>
     </Box>
   );

@@ -33,6 +33,7 @@ import no.nav.lumi.domain.BigQueryExportRunState
 import no.nav.lumi.domain.BigQueryExportRunStatus
 import no.nav.lumi.domain.BigQueryExportSchedule
 import no.nav.lumi.domain.BigQueryExportStopResponse
+import no.nav.lumi.domain.BigQuerySurvey
 import no.nav.lumi.insertTestFeedbackWithJson
 import no.nav.lumi.integrations.bigquery.BigQueryResult
 import no.nav.lumi.integrations.bigquery.BigQueryJobState
@@ -85,8 +86,18 @@ class BigQueryExportServiceTest : FunSpec({
         addDataset(project, "lumi", mapOf("lumi-team" to team))
     }
 
-    fun request(includeFreeText: Boolean = false, datasetId: String = "lumi") =
-        BigQueryExportDestinationRequest(projectId = project, datasetId = datasetId, includeFreeText = includeFreeText)
+    val textSurvey = BigQuerySurvey("syfomodiaperson", "modia-kartleggingssporsmal")
+    fun request(
+        freeText: List<BigQuerySurvey> = emptyList(),
+        datasetId: String = "lumi",
+        selected: List<BigQuerySurvey>? = null,
+    ) = BigQueryExportDestinationRequest(
+        projectId = project,
+        datasetId = datasetId,
+        selectedSurveys = selected,
+        freeTextSurveys = freeText,
+        freeTextInAnswers = true,
+    )
 
     fun feedback(
         id: String,
@@ -182,9 +193,9 @@ class BigQueryExportServiceTest : FunSpec({
         )
 
         gateway.addDataset(project, "lumi", mapOf("lumi-team" to team))
-        gateway.tables["$project.lumi.svar"] = FakeBigQueryGateway.Table(labels = emptyMap())
+        gateway.tables["$project.lumi.svarverdier"] = FakeBigQueryGateway.Table(labels = emptyMap())
         verifyProblems(export) shouldContainExactly listOf(
-            BigQueryExportProblemDto(BigQueryExportProblemCode.DATASET_NOT_DEDICATED, "svar"),
+            BigQueryExportProblemDto(BigQueryExportProblemCode.DATASET_NOT_DEDICATED, "svarverdier"),
         )
 
         gateway.tables.clear()
@@ -227,56 +238,149 @@ class BigQueryExportServiceTest : FunSpec({
 
         export.runDueExports() shouldBe 1
 
-        val svar = lines(gateway, "svar")
-        svar shouldHaveSize 3
-        svar.map { it["sporsmal_id"]!!.jsonPrimitive.content }.toSet() shouldBe setOf("opplevelse", "identifisering")
+        val svar = lines(gateway, "svarverdier")
+        svar shouldHaveSize 5
+        svar.map { it["sporsmal_id"]!!.jsonPrimitive.content }.toSet() shouldBe setOf("opplevelse", "identifisering", "innspill")
         svar.filter { it["sporsmal_id"]!!.jsonPrimitive.content == "identifisering" }
             .map { it["valg_tekst"]!!.jsonPrimitive.content } shouldContainExactly listOf("Ja", "Ja")
         svar.map { it["app"]!!.jsonPrimitive.content }.toSet() shouldBe setOf("syfomodiaperson")
         svar.map { it["innsendt_tidspunkt"]!!.jsonPrimitive.content }.forEach { it.substring(14, 26) shouldBe "00:00.000000" }
         lines(gateway, "innsendinger") shouldHaveSize 2
         gateway.tables shouldNotContainKey "$project.lumi.fritekst"
-        gateway.tables.getValue("$project.lumi.svar").labels shouldBe mapOf("lumi-eksport" to "v1", "lumi-team" to team)
-        gateway.tables.getValue("$project.lumi.svar").expiresAt.shouldNotBeNull()
+        gateway.tables.getValue("$project.lumi.svarverdier").labels shouldBe mapOf("lumi-eksport" to "v1", "lumi-team" to team)
+        gateway.tables.getValue("$project.lumi.svarverdier").expiresAt.shouldNotBeNull()
 
         val status = export.status(team).destination.shouldNotBeNull()
         status.runState shouldBe BigQueryExportRunState.IDLE
         status.lastRun.shouldNotBeNull().status shouldBe BigQueryExportRunStatus.SUCCEEDED
-        status.lastSuccessRows shouldBe BigQueryExportRowCounts(svar = 3, innsendinger = 2, fritekst = null)
+        status.lastSuccessRows shouldBe BigQueryExportRowCounts(svar = 5, innsendinger = 2, fritekst = null, formatVersion = 2)
 
         export.runDueExports() shouldBe 0
     }
 
-    test("free text goes to its own table, and turning it off removes the table") {
+    test("free text needs fresh consent, is masked in svarverdier and can be cleared without dropping grants") {
         val gateway = readyGateway()
         val export = service(gateway)
         feedback("f-1", team, "syfomodiaperson", rating = 4, text = "Send til ola.nordmann@example.com")
 
-        export.save(team, "A123456", request(includeFreeText = true))
+        export.save(team, "A123456", request(listOf(textSurvey)))
         export.runDueExports()
 
-        val fritekst = lines(gateway, "fritekst").single()
-        fritekst["tekst"]!!.jsonPrimitive.content shouldNotContain "ola.nordmann@example.com"
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.innsendinger", "$project.lumi.svarverdier")
+        val fritekst = lines(gateway, "svarverdier").single { it["sporsmal_type"]!!.jsonPrimitive.content == "TEXT" }
+        fritekst["fritekst"]!!.jsonPrimitive.content shouldNotContain "ola.nordmann@example.com"
+        export.status(team).destination?.lastSuccessRows?.fritekst shouldBe 1L
+        gateway.grant(project, "lumi", "svarverdier", "user:reader@example.org")
         fritekst["maskert"]!!.jsonPrimitive.content shouldBe "true"
 
         // Turning free text off needs no new checks, so it works even when Lumi cannot run jobs.
         gateway.jobAccess = BigQueryResult.JobDenied
-        export.save(team, "A123456", request(includeFreeText = false))
+        export.save(team, "A123456", request())
             .shouldBeInstanceOf<BigQueryExportCommandResult.Done<*>>()
             .value.shouldBeInstanceOf<BigQueryExportSaveResult.Saved>()
-        gateway.tables shouldNotContainKey "$project.lumi.fritekst"
+        gateway.jobAccess = BigQueryResult.Success(Unit)
+        export.runDueExports() shouldBe 1
+        val hidden = lines(gateway, "svarverdier").single { it["sporsmal_type"]!!.jsonPrimitive.content == "TEXT" }
+        hidden["fritekst"].shouldBeNull()
+        hidden["maskert"].shouldBeNull()
+        hidden["svar_nr"]!!.jsonPrimitive.content shouldBe "3"
+        gateway.tables.getValue("$project.lumi.svarverdier").grants shouldBe setOf("user:reader@example.org")
+        shouldThrow<IllegalArgumentException> {
+            export.save(team, "A123456", request(listOf(textSurvey)).copy(freeTextInAnswers = false))
+        }
     }
 
-    test("a run fails when free text is off and Lumi cannot remove the fritekst table") {
+    test("free text requires an exact opt-in even across apps sharing a survey ID and new surveys") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        val second = textSurvey.copy(app = "second")
+        feedback("a", team, textSurvey.app, 4, "Del dette")
+        feedback("b", team, second.app, 2, "Ikke del dette")
+        feedback("c", "another-team", "third", 4)
+        val eligible = export.status(team).freeTextEligibleSurveys
+        eligible shouldContainExactlyInAnyOrder listOf(textSurvey, second)
+        export.save(team, "A123456", request(listOf(textSurvey)))
+        // The all-surveys option includes future surveys, but never their free text.
+        insertTestFeedbackWithJson(
+            team = team,
+            app = textSurvey.app,
+            feedbackJson = """{"surveyId":"future","sensitiveDataRedacted":true,"answers":[
+              {"fieldId":"text","fieldType":"TEXT","value":{"type":"text","text":"Beskyttet"}}]}""",
+        )
+        export.runDueExports() shouldBe 1
+        val destination = export.status(team).destination.shouldNotBeNull()
+        destination.selectedSurveys.shouldBeNull()
+        destination.freeTextSurveys shouldBe listOf(textSurvey)
+        destination.includeFreeText shouldBe true
+        destination.lastSuccessRows.shouldNotBeNull().fritekst shouldBe 1L
+        val texts = lines(gateway, "svarverdier").filter { it["sporsmal_type"]?.jsonPrimitive?.content == "TEXT" }
+        texts shouldHaveSize 3
+        texts.single { it["fritekst"] != null }["fritekst"]!!.jsonPrimitive.content shouldBe "Del dette"
+        texts.filter { it["fritekst"] == null }.all { it["maskert"] == null } shouldBe true
+
+        // Switching permissions on the same dataset must replace the earlier text.
+        export.save(team, "A123456", request(listOf(second)))
+        export.runDueExports() shouldBe 1
+        lines(gateway, "svarverdier").single { it["fritekst"] != null }["fritekst"]!!.jsonPrimitive.content shouldBe "Ikke del dette"
+    }
+
+    test("rejects ineligible, malformed and out-of-scope text selections without widening consent") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        feedback("a", team, textSurvey.app, 4)
+        val other = textSurvey.copy(app = "other")
+        feedback("b", team, other.app, 3)
+        feedback("c", "another-team", "foreign", 4)
+        for (invalid in listOf(
+            request(listOf(textSurvey), selected = listOf(other)),
+            request(listOf(textSurvey, textSurvey)),
+            request(listOf(textSurvey.copy(app = "foreign"))),
+            request(listOf(textSurvey.copy(surveyId = " "))),
+            request(List(201) { textSurvey.copy(app = "a$it") }),
+        )) {
+            shouldThrow<IllegalArgumentException> { export.save(team, "A123456", invalid) }
+        }
+        export.status(team).destination.shouldBeNull()
+    }
+
+    test("every expansion checks the destination and a move requires all text surveys to remain eligible") {
+        val gateway = readyGateway().apply { addDataset(project, "next", mapOf("lumi-team" to team)) }
+        val export = service(gateway)
+        val other = textSurvey.copy(app = "other")
+        feedback("a", team, textSurvey.app, 4)
+        feedback("b", team, other.app, 3)
+        val selected = listOf(textSurvey, other)
+        export.save(team, "A123456", request(listOf(textSurvey), selected = selected))
+        gateway.jobAccess = BigQueryResult.JobDenied
+        val denied = export.save(team, "A123456", request(selected, selected = selected))
+        denied.shouldBeInstanceOf<BigQueryExportCommandResult.Done<*>>().value.shouldBeInstanceOf<BigQueryExportSaveResult.Rejected>()
+        export.status(team).destination.shouldNotBeNull().freeTextSurveys shouldBe listOf(textSurvey)
+
+        gateway.jobAccess = BigQueryResult.Success(Unit)
+        export.save(team, "A123456", request(selected, selected = selected))
+        export.runDueExports() shouldBe 1
+        export.save(team, "A123456", request(selected.reversed(), selected = selected.reversed()))
+        export.status(team).destination.shouldNotBeNull().runState shouldBe BigQueryExportRunState.IDLE
+        TestDatabase.dataSource.connection.use { connection ->
+            connection.createStatement().use { it.execute("DELETE FROM feedback WHERE id = 'a'") }
+            connection.commit()
+        }
+        shouldThrow<IllegalArgumentException> {
+            export.save(team, "A123456", request(selected, datasetId = "next", selected = selected))
+        }
+        gateway.jobAccess = BigQueryResult.JobDenied
+        export.save(team, "A123456", request(listOf(other), selected = selected))
+        export.status(team).destination.shouldNotBeNull().freeTextSurveys shouldBe listOf(other)
+    }
+
+    test("a run fails if the old free text table remains after both new tables are ready") {
         val gateway = readyGateway()
         val clock = TestClock()
         val export = service(gateway, clock = clock)
         feedback("f-1", team, "syfomodiaperson", rating = 4)
-        export.save(team, "A123456", request(includeFreeText = true))
-        export.runDueExports() shouldBe 1
-
+        export.save(team, "A123456", request())
+        gateway.tables["$project.lumi.fritekst"] = FakeBigQueryGateway.Table(mapOf("lumi-eksport" to "v1", "lumi-team" to team))
         gateway.deleteOverride = BigQueryResult.Failure("503 Service Unavailable")
-        export.save(team, "A123456", request(includeFreeText = false))
         feedback("f-2", team, "syfomodiaperson", rating = 2)
         export.runDueExports() shouldBe 1
         gateway.tables.keys shouldContain "$project.lumi.fritekst"
@@ -314,27 +418,142 @@ class BigQueryExportServiceTest : FunSpec({
         moved.runDueExports() shouldBe 1
         lastRunCode(export) shouldBe BigQueryExportProblemCode.PROJECT_NOT_TEAM_PROJECT
 
-        // Lumi still removes its own fritekst there.
+        // Never retire old tables until a replacement in the right project succeeds.
         gateway.tableLookups.clear()
         gateway.tables["$project.lumi.fritekst"] = FakeBigQueryGateway.Table(labels = mapOf("lumi-eksport" to "v1", "lumi-team" to team))
         clock.now = clock.now.plus(Duration.ofHours(2))
         moved.runDueExports() shouldBe 1
         lastRunCode(export) shouldBe BigQueryExportProblemCode.PROJECT_NOT_TEAM_PROJECT
-        gateway.tables shouldNotContainKey "$project.lumi.fritekst"
+        gateway.tables.keys shouldContain "$project.lumi.fritekst"
     }
 
     test("free text stays closed for teams Lumi has not opened it for") {
         val gateway = readyGateway()
         feedback("f-1", team, "syfomodiaperson", rating = 4)
-        service(gateway).save(team, "A123456", request(includeFreeText = true))
+        service(gateway).save(team, "A123456", request(listOf(textSurvey)))
         val closed = service(gateway, exportEnv = env.copy(freeTextTeams = emptySet()))
 
         closed.status(team).freeTextAvailable shouldBe false
-        shouldThrow<IllegalArgumentException> { closed.save(team, "A123456", request(includeFreeText = true)) }
+        closed.status(team).freeTextEligibleSurveys.shouldBeEmpty()
+        shouldThrow<IllegalArgumentException> { closed.save(team, "A123456", request(listOf(textSurvey))) }
 
         closed.runDueExports() shouldBe 1
         gateway.tables shouldNotContainKey "$project.lumi.fritekst"
-        lines(gateway, "svar") shouldHaveSize 2
+        lines(gateway, "svarverdier") shouldHaveSize 3
+        lines(gateway, "svarverdier").all { it["fritekst"] == null } shouldBe true
+    }
+
+    test("only retires the old tables after both replacements succeed, preserving the dataset and key") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        feedback("one", team, "app", 3)
+        val before = repository.upsert(team, project, "lumi", emptyList(), "A123456", Instant.now().minusSeconds(3600))
+        val labels = mapOf("lumi-eksport" to "v1", "lumi-team" to team)
+        for (legacy in listOf("svar", "fritekst", "innsendinger")) {
+            gateway.tables["$project.lumi.$legacy"] = FakeBigQueryGateway.Table(labels, lines = listOf("legacy"))
+        }
+        gateway.grant(project, "lumi", "svar", "user:old@example.org")
+        gateway.beforeLoad = { job ->
+            if ("innsendinger" in job) gateway.loadOverride = BigQueryResult.Failure("upload failed")
+        }
+        export.runDueExports() shouldBe 1
+        lastRunCode(export) shouldBe BigQueryExportProblemCode.LOAD_FAILED
+        for (legacy in listOf("svar", "fritekst")) gateway.lines(project, "lumi", legacy) shouldBe listOf("legacy")
+        gateway.beforeLoad = null
+        gateway.loadOverride = null
+        export.requestRun(team)
+        export.runDueExports() shouldBe 1
+        lastRunCode(export).shouldBeNull()
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svarverdier", "$project.lumi.innsendinger")
+        gateway.tables.getValue("$project.lumi.svarverdier").grants.shouldBeEmpty()
+        repository.find(team).shouldNotBeNull().pseudonymKey.contentEquals(before.pseudonymKey) shouldBe true
+    }
+
+    test("migration skips a view and a table with another team's labels even under legacy names") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        export.save(team, "A123456", request())
+        gateway.tables["$project.lumi.svar"] =
+            FakeBigQueryGateway.Table(mapOf("lumi-eksport" to "v1", "lumi-team" to team), type = "VIEW")
+        gateway.tables["$project.lumi.fritekst"] =
+            FakeBigQueryGateway.Table(mapOf("lumi-eksport" to "v1", "lumi-team" to "other"))
+        export.runDueExports() shouldBe 1
+        export.stop(team)
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svar", "$project.lumi.fritekst")
+    }
+
+    test("narrowing the selection during a run discards staged data and queues a fresh snapshot") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        feedback("one", team, "a", 4)
+        feedback("two", team, "b", 2)
+        export.save(team, "A123456", request(listOf(textSurvey.copy(app = "a"))))
+        val selected = listOf(BigQuerySurvey("b", "modia-kartleggingssporsmal"))
+        gateway.beforeCreateTable = {
+            gateway.beforeCreateTable = null
+            export.save(team, "A123456", request().copy(selectedSurveys = selected))
+        }
+        export.runDueExports() shouldBe 1
+        gateway.jobStates.keys.shouldBeEmpty()
+        export.status(team).destination.shouldNotBeNull().runState shouldBe BigQueryExportRunState.QUEUED
+        export.runDueExports() shouldBe 1
+        lines(gateway, "innsendinger").single().getValue("app").jsonPrimitive.content shouldBe "b"
+        lines(gateway, "svarverdier").all { it["fritekst"] == null } shouldBe true
+    }
+
+    test("a conflicting table during the write check is left alone") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        gateway.beforeCreateTable = { spec ->
+            gateway.tables[spec.ref.toString()] = FakeBigQueryGateway.Table(emptyMap())
+        }
+        export.save(team, "A123456", request())
+        gateway.deleted.shouldBeEmpty()
+        gateway.tables.size shouldBe 1
+        export.status(team).destination.shouldBeNull()
+    }
+
+    test("a failed job access check prevents replacing tables") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        export.save(team, "A123456", request())
+        gateway.jobAccess = BigQueryResult.Failure("503")
+        export.runDueExports() shouldBe 1
+        lastRunCode(export) shouldBe BigQueryExportProblemCode.BIGQUERY_UNAVAILABLE
+        gateway.tables.keys.shouldBeEmpty()
+    }
+
+    test("adding and removing app-survey pairs refreshes both tables, including a switch back to all") {
+        val gateway = readyGateway()
+        val export = service(gateway)
+        val first = BigQuerySurvey("a", "modia-kartleggingssporsmal")
+        val second = first.copy(app = "b")
+        feedback("one", team, first.app, 4)
+        feedback("two", team, second.app, 2)
+        feedback("foreign", "other-team", first.app, 1)
+        insertTestFeedbackWithJson(
+            team = team,
+            app = "a",
+            feedbackJson = """{"surveyId":"other","answers":[{"fieldId":"q","fieldType":"TEXT","value":{"type":"text","text":"ok"}}]}""",
+        )
+        suspend fun change(scope: List<BigQuerySurvey>?, expected: Set<BigQuerySurvey>) {
+            export.save(team, "A123456", request().copy(selectedSurveys = scope))
+            export.status(team).destination?.runState shouldBe BigQueryExportRunState.QUEUED
+            export.runDueExports() shouldBe 1
+            for (table in listOf("svarverdier", "innsendinger")) {
+                lines(gateway, table).map { BigQuerySurvey(it.getValue("app").jsonPrimitive.content, it.getValue("survey_id").jsonPrimitive.content) }.toSet() shouldBe expected
+            }
+            lines(gateway, "innsendinger") shouldHaveSize expected.size
+        }
+        change(listOf(first), setOf(first))
+        val id = lines(gateway, "innsendinger").single()["innsending_id"]
+        change(listOf(first, second), setOf(first, second))
+        change(listOf(second), setOf(second))
+        change(null, setOf(first, second, BigQuerySurvey("a", "other")))
+        lines(gateway, "innsendinger").map { it["innsending_id"] } shouldContain id
+        for (bad in listOf(emptyList(), listOf(first, first), listOf(first.copy(app = "")), List(201) { first.copy(app = "a$it") })) {
+            shouldThrow<IllegalArgumentException> { export.save(team, "A123456", request().copy(selectedSurveys = bad)) }
+        }
     }
 
     test("a team without responses gets empty tables with the full schema") {
@@ -344,9 +563,9 @@ class BigQueryExportServiceTest : FunSpec({
 
         export.runDueExports()
 
-        gateway.tables.getValue("$project.lumi.svar").lines.shouldBeEmpty()
+        gateway.tables.getValue("$project.lumi.svarverdier").lines.shouldBeEmpty()
         gateway.tables.getValue("$project.lumi.innsendinger").lines.shouldBeEmpty()
-        export.status(team).destination.shouldNotBeNull().lastSuccessRows shouldBe BigQueryExportRowCounts(0, 0, null)
+        export.status(team).destination.shouldNotBeNull().lastSuccessRows shouldBe BigQueryExportRowCounts(0, 0, null, formatVersion = 2)
     }
 
     test("emptying a table keeps it and the access granted on it") {
@@ -355,16 +574,16 @@ class BigQueryExportServiceTest : FunSpec({
         feedback("f-1", team, "syfomodiaperson", rating = 3)
         export.save(team, "A123456", request())
         export.runDueExports()
-        gateway.grant(project, "lumi", "svar", "user:analytiker@nav.no")
+        gateway.grant(project, "lumi", "svarverdier", "user:analytiker@nav.no")
         TestDatabase.clearAllData()
         export.save(team, "A123456", request())
 
         export.runDueExports() shouldBe 1
 
-        gateway.truncated shouldContain "$project.lumi.svar"
+        gateway.truncated shouldContain "$project.lumi.svarverdier"
         gateway.deleted.filterNot { it.contains("lumi_tilkoblingstest_") }.shouldBeEmpty()
-        gateway.tables.getValue("$project.lumi.svar").lines.shouldBeEmpty()
-        gateway.tables.getValue("$project.lumi.svar").grants shouldBe setOf("user:analytiker@nav.no")
+        gateway.tables.getValue("$project.lumi.svarverdier").lines.shouldBeEmpty()
+        gateway.tables.getValue("$project.lumi.svarverdier").grants shouldBe setOf("user:analytiker@nav.no")
     }
 
     test("a run that loses access is marked failed with a code the team can act on") {
@@ -508,7 +727,7 @@ class BigQueryExportServiceTest : FunSpec({
         )
         export.save(team, "A123456", request())
         export.runDueExports() shouldBe 1
-        gateway.grant(project, "lumi", "svar", "user:reader@example.org")
+        gateway.grant(project, "lumi", "svarverdier", "user:reader@example.org")
 
         // The upload already holds a snapshot containing the deleted response.
         gateway.beforeLoad = {
@@ -523,10 +742,10 @@ class BigQueryExportServiceTest : FunSpec({
 
         clock.now = clock.now.plus(Duration.ofMinutes(5))
         export.runDueExports() shouldBe 1
-        for (table in listOf("svar", "innsendinger")) {
+        for (table in listOf("svarverdier", "innsendinger")) {
             lines(gateway, table).single().getValue("survey_id").jsonPrimitive.content shouldBe "keep"
         }
-        gateway.tables.getValue("$project.lumi.svar").grants shouldBe setOf("user:reader@example.org")
+        gateway.tables.getValue("$project.lumi.svarverdier").grants shouldBe setOf("user:reader@example.org")
         gateway.tables shouldNotContainKey "$project.lumi.fritekst"
     }
 
@@ -559,7 +778,7 @@ class BigQueryExportServiceTest : FunSpec({
         gateway.tables.keys.filter { it.startsWith("$project.lumi.") }.shouldBeEmpty()
         export.status(team).destination.shouldNotBeNull().lastSuccessAt.shouldBeNull()
         export.runDueExports() shouldBe 1
-        gateway.tables.keys shouldContainExactlyInAnyOrder listOf("$project.lumi_ny.svar", "$project.lumi_ny.innsendinger")
+        gateway.tables.keys shouldContainExactlyInAnyOrder listOf("$project.lumi_ny.svarverdier", "$project.lumi_ny.innsendinger")
         lines(gateway, "innsendinger", "lumi_ny").single()["innsending_id"]!!.jsonPrimitive.content shouldNotBe before
     }
 
@@ -602,13 +821,13 @@ class BigQueryExportServiceTest : FunSpec({
         export.status(team).destination.shouldNotBeNull().stopping shouldBe true
 
         export.runDueExports() shouldBe 0
-        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svar", "$project.lumi.innsendinger")
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svarverdier", "$project.lumi.innsendinger")
         export.status(team).destination.shouldNotBeNull().stopping shouldBe true
 
         // A failed attempt waits five minutes before the next.
         gateway.deleteOverride = null
         export.runDueExports() shouldBe 0
-        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svar", "$project.lumi.innsendinger")
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svarverdier", "$project.lumi.innsendinger")
 
         clock.now = clock.now.plus(Duration.ofMinutes(5))
         export.runDueExports() shouldBe 0
@@ -642,7 +861,7 @@ class BigQueryExportServiceTest : FunSpec({
         // Lumi asks BigQuery to cancel every job that still runs, not one per attempt.
         export.runDueExports() shouldBe 0
         gateway.cancelled shouldContainExactlyInAnyOrder listOf(jobId, "lumi_truncate_svar_gammel")
-        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svar", "$project.lumi.innsendinger")
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svarverdier", "$project.lumi.innsendinger")
         export.status(team).destination.shouldNotBeNull().stopping shouldBe true
 
         gateway.jobStates[jobId] = BigQueryJobState.DONE
@@ -676,7 +895,7 @@ class BigQueryExportServiceTest : FunSpec({
         val otherProject = "team-esyfo-prod-bbe6"
         val gateway = readyGateway().apply { addDataset(otherProject, "lumi", mapOf("lumi-team" to other)) }
         val export = service(gateway)
-        export.save(other, "A123456", BigQueryExportDestinationRequest(otherProject, "lumi", includeFreeText = false))
+        export.save(other, "A123456", request().copy(projectId = otherProject))
         export.save(team, "A123456", request())
         gateway.beforeCreateTable = { spec ->
             if (spec.ref.projectId == otherProject) {
@@ -723,7 +942,21 @@ class BigQueryExportServiceTest : FunSpec({
         export.status(team).destination.shouldBeNull()
         gateway.cancelled shouldContainExactly listOf("lumi_export_svar_tapt")
         // The tables expire on their own, since no run renews them.
-        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svar", "$project.lumi.innsendinger")
+        gateway.tables.keys shouldContainExactlyInAnyOrder setOf("$project.lumi.svarverdier", "$project.lumi.innsendinger")
+    }
+
+    test("a stop never confirms removal while a job is still running after two days") {
+        val gateway = readyGateway()
+        val clock = TestClock()
+        val export = service(gateway, clock = clock)
+        export.save(team, "A123456", request())
+        export.runDueExports() shouldBe 1
+        repository.addPendingJob(team, "lumi_export_svar_tapt") shouldBe true
+        gateway.jobStates["lumi_export_svar_tapt"] = BigQueryJobState.RUNNING
+        export.stop(team) shouldBe BigQueryExportCommandResult.Done(BigQueryExportStopResponse(tablesRemoved = false, stopping = true))
+        clock.now = clock.now.plus(Duration.ofHours(48))
+        export.stop(team) shouldBe BigQueryExportCommandResult.Done(BigQueryExportStopResponse(tablesRemoved = false, stopping = false))
+        gateway.tables.keys.shouldBeEmpty()
     }
 
     test("an export that is being stopped cannot be changed or run, also when the stop comes during a save") {
@@ -735,7 +968,7 @@ class BigQueryExportServiceTest : FunSpec({
         // Another replica holds the export lock, so the stop cannot finish at once.
         repository.withExportLock {
             export.stop(team) shouldBe BigQueryExportCommandResult.Done(BigQueryExportStopResponse(tablesRemoved = false, stopping = true))
-            export.save(team, "A123456", request(includeFreeText = true)) shouldBe BigQueryExportCommandResult.Stopping
+            export.save(team, "A123456", request(listOf(textSurvey))) shouldBe BigQueryExportCommandResult.Stopping
             export.requestRun(team) shouldBe BigQueryExportCommandResult.Stopping
             export.status(team).destination.shouldNotBeNull().let {
                 it.stopping shouldBe true
@@ -808,14 +1041,14 @@ class BigQueryExportServiceTest : FunSpec({
         service(gateway, projects = emptyMap(), clock = clock).runDueExports()
         lastRunCode(service(gateway, clock = clock)) shouldBe BigQueryExportProblemCode.TEAM_PROJECT_UNKNOWN
 
-        gateway.tables["$project.lumi.svar"] = FakeBigQueryGateway.Table(labels = emptyMap())
+        gateway.tables["$project.lumi.svarverdier"] = FakeBigQueryGateway.Table(labels = emptyMap())
         clock.now = clock.now.plus(Duration.ofHours(2))
         repository.requestRun(team, clock.now)
         service(gateway, clock = clock).runDueExports()
         lastRunCode(service(gateway, clock = clock)) shouldBe BigQueryExportProblemCode.TABLE_NOT_CREATED_BY_LUMI
-        gateway.tables.getValue("$project.lumi.svar").lines.shouldBeEmpty()
+        gateway.tables.getValue("$project.lumi.svarverdier").lines.shouldBeEmpty()
 
-        gateway.tables.remove("$project.lumi.svar")
+        gateway.tables.remove("$project.lumi.svarverdier")
         gateway.addDataset(project, "lumi", mapOf("lumi-team" to team), maxTimeTravelHours = 168)
         clock.now = clock.now.plus(Duration.ofHours(2))
         repository.requestRun(team, clock.now)

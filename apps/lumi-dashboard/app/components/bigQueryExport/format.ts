@@ -1,7 +1,8 @@
-import type {
-  BigQueryExportProblem,
-  BigQueryExportProblemCode,
-  BigQueryExportRowCounts,
+import {
+  BIGQUERY_DATASET_ID_PATTERN,
+  type BigQueryExportProblem,
+  type BigQueryExportRowCounts,
+  GCP_PROJECT_ID_PATTERN,
 } from "~/types/bigQueryExport";
 
 export const BIGQUERY_GUIDE_URL =
@@ -53,13 +54,17 @@ export function formatCount(value: number): string {
 }
 
 export function rowSummary(rows: BigQueryExportRowCounts): string {
-  const parts = [
-    `${formatCount(rows.svar)} svar`,
-    `${formatCount(rows.innsendinger)} innsendinger`,
-  ];
-  if (rows.fritekst !== null && rows.fritekst !== undefined)
-    parts.push(`${formatCount(rows.fritekst)} fritekstsvar`);
-  return parts.join(" · ");
+  const submissions =
+    rows.innsendinger === 1
+      ? "1 innsending"
+      : `${formatCount(rows.innsendinger)} innsendinger`;
+  const answers =
+    rows.svar === 1 ? "1 svarverdi" : `${formatCount(rows.svar)} svarverdier`;
+  const text =
+    rows.fritekst == null
+      ? ""
+      : ` (inkl. ${formatCount(rows.fritekst)} fritekstsvar)`;
+  return `${submissions} · ${answers}${text}`;
 }
 
 /** The next run as the team reads it: soon, or the planned time. */
@@ -96,29 +101,30 @@ export interface SetupSqlTarget {
   location: string;
 }
 
-/**
- * The SQL the team runs in its own project. It creates the dataset in Nav's
- * region if it is missing, marks it for the team, shortens time travel to
- * the minimum and gives Lumi's service account write access to this dataset
- * only. Every statement can run again, so the same SQL fixes access, label
- * and time travel on an existing dataset.
- */
+// CREATE must stop the script before GRANT if another dataset has this name.
 export function setupSql({
   projectId,
   datasetId,
   team,
   serviceAccount,
   location,
-}: SetupSqlTarget): string {
+}: SetupSqlTarget): string | null {
+  if (
+    !GCP_PROJECT_ID_PATTERN.test(projectId) ||
+    !BIGQUERY_DATASET_ID_PATTERN.test(datasetId) ||
+    !/^[a-z0-9_-]{1,63}$/.test(team) ||
+    !/^[a-z0-9._-]+@[a-z0-9.-]+\.gserviceaccount\.com$/.test(serviceAccount) ||
+    !/^[a-z0-9-]+$/.test(location)
+  )
+    return null;
+
   const dataset = `\`${projectId}.${datasetId}\``;
   return [
     `SET @@location = '${location}';`,
     "",
-    `CREATE SCHEMA IF NOT EXISTS ${dataset}`,
-    `  OPTIONS (location = '${location}');`,
-    "",
-    `ALTER SCHEMA ${dataset}`,
-    "  SET OPTIONS (",
+    `CREATE SCHEMA ${dataset}`,
+    "  OPTIONS (",
+    `    location = '${location}',`,
     `    labels = [('lumi-team', '${team}')],`,
     "    max_time_travel_hours = 48,",
     `    description = '${DATASET_DESCRIPTION}'`,
@@ -144,25 +150,13 @@ export function bigQueryConsoleUrl(
   return url.toString();
 }
 
-const FIXED_BY_SQL: ReadonlySet<BigQueryExportProblemCode> = new Set([
-  "DATASET_NOT_FOUND",
-  "DATASET_ACCESS_DENIED",
-  "DATASET_TEAM_LABEL_MISSING",
-  "TABLE_WRITE_DENIED",
-  "DATASET_TIME_TRAVEL_TOO_LONG",
-]);
-
-/** Problems the team fixes by running the setup SQL again. */
-export function fixedBySql(code: BigQueryExportProblemCode): boolean {
-  return FIXED_BY_SQL.has(code);
-}
-
 export interface ProblemText {
   title: string;
   hint: string;
 }
 
-const RUN_SQL_AGAIN = "Kjør SQL-en på nytt i BigQuery.";
+const ACCESS_HINT =
+  "Sjekk at datasettet bare brukes til Lumi. Gi Lumis tjenestekonto rollen BigQuery Data Editor på dette datasettet.";
 
 /** What went wrong and what the team can do, for every problem code. */
 export function problemText(
@@ -181,32 +175,32 @@ export function problemText(
     case "DATASET_NOT_FOUND":
       return {
         title: "Lumi finner ikke datasettet",
-        hint: "Kjør SQL-en i BigQuery, og sjekk at prosjekt og datasett er skrevet likt her og der.",
+        hint: "Sjekk navnet. Hvis datasettet mangler, kan du opprette det med SQL-en fra Lumi.",
       };
     case "DATASET_ACCESS_DENIED":
       return {
         title: "Lumi har ikke tilgang til datasettet",
-        hint: `Lumis tjenestekonto trenger rollen BigQuery Data Editor på datasettet. ${RUN_SQL_AGAIN}`,
+        hint: ACCESS_HINT,
       };
     case "DATASET_WRONG_LOCATION":
       return {
         title: "Datasettet ligger i feil region",
-        hint: `Datasettet ligger i ${detail ?? "en annen region"}. Lag et nytt datasett i ${location} med SQL-en.`,
+        hint: `Datasettet ligger i ${detail ?? "en annen region"}. Velg et nytt navn og opprett et eget datasett i ${location}.`,
       };
     case "DATASET_TEAM_LABEL_MISSING":
       return {
         title: "Datasettet mangler label for teamet",
-        hint: `Datasettet trenger labelen lumi-team med verdien ${team}. ${RUN_SQL_AGAIN}`,
+        hint: `Sjekk at datasettet bare brukes til Lumi før du setter labelen lumi-team til ${team} i BigQuery.`,
       };
     case "DATASET_TEAM_LABEL_MISMATCH":
       return {
         title: "Datasettet er merket for et annet team",
-        hint: `Labelen lumi-team er ${detail ?? "et annet team"}. Endre den til ${team}, eller bruk et annet datasett.`,
+        hint: `Labelen lumi-team er ${detail ?? "et annet team"}. Velg et eget datasett for ${team}.`,
       };
     case "TABLE_WRITE_DENIED":
       return {
         title: "Lumi får ikke lage tabeller i datasettet",
-        hint: `Lumi trenger rollen BigQuery Data Editor på datasettet. ${RUN_SQL_AGAIN}`,
+        hint: ACCESS_HINT,
       };
     case "TABLE_NOT_CREATED_BY_LUMI":
       return {
@@ -227,7 +221,7 @@ export function problemText(
         title: "Datasettet tar vare på slettede data for lenge",
         hint: `BigQuery tar vare på slettede rader i ${
           detail ? `${detail} timer` : "mer enn 48 timer"
-        } i dette datasettet. Kjør SQL-en på nytt i BigQuery, så blir det 48 timer.`,
+        } i dette datasettet. Sjekk at datasettet bare brukes til Lumi før du setter time travel til 48 timer i BigQuery.`,
       };
     case "TEAM_PROJECT_UNKNOWN":
       return {
@@ -241,8 +235,8 @@ export function problemText(
       };
     case "FREE_TEXT_NOT_REMOVED":
       return {
-        title: "Lumi fikk ikke slettet tabellen fritekst",
-        hint: "Fritekst er ikke lenger med i eksporten, men tabellen ligger fortsatt i datasettet. De andre tabellene er oppdatert. Lumi prøver igjen automatisk, og team eSyfo får varsel. Vil du ikke vente, slett tabellen i BigQuery og velg Oppdater tabellene nå.",
+        title: "Lumi fikk ikke slettet den gamle tabellen fritekst",
+        hint: "De nye tabellene er oppdatert. Den gamle tabellen fritekst ligger fortsatt i datasettet. Kontroller hvem som har tilgang, og velg Oppdater tabellene nå for å prøve igjen.",
       };
     case "BIGQUERY_UNAVAILABLE":
       return {

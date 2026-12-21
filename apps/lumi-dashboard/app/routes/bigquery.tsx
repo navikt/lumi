@@ -1,9 +1,10 @@
 import { ArrowLeftIcon } from "@navikt/aksel-icons";
 import {
   Alert,
-  BodyLong,
+  BodyShort,
   Box,
   Heading,
+  HStack,
   Loader,
   Select,
   VStack,
@@ -16,7 +17,7 @@ import { Header } from "~/components/shared/Header";
 import { fetchTeamsServerFn } from "~/server/actions/fetchTeams";
 
 export const Route = createFileRoute("/bigquery")({
-  validateSearch: z.object({ team: z.string().optional() }),
+  validateSearch: z.object({ team: z.string().optional().catch(undefined) }),
   component: BigQueryExportPage,
 });
 
@@ -39,37 +40,31 @@ function BigQueryExportPage() {
         className="main-container"
         style={{ overflowWrap: "anywhere", maxWidth: "64rem" }}
         paddingInline={{ xs: "space-12", sm: "space-16" }}
-        paddingBlock={{ xs: "space-24", md: "space-40" }}
+        paddingBlock={{ xs: "space-16", md: "space-24" }}
       >
-        <VStack gap="space-24">
+        <VStack gap="space-20">
           <Link to="/export" search={team ? { team } : {}}>
             <ArrowLeftIcon aria-hidden /> Til eksport
           </Link>
-          <div>
-            <Heading level="1" size="xlarge" spacing>
-              BigQuery-eksport
-            </Heading>
-            <BodyLong>
-              Lumi legger en kopi av teamets svar i et BigQuery-datasett i
-              teamets eget GCP-prosjekt og oppdaterer den hver natt. Derfra kan
-              du dele dataene på Datamarkedsplassen og bruke dem i Metabase og
-              datafortellinger.
-            </BodyLong>
-          </div>
-          {teams.isPending ? (
-            <Loader title="Henter team" />
-          ) : teams.isError || !availableTeams.length ? (
-            <Alert variant="error">Kunne ikke hente teamene dine.</Alert>
-          ) : (
-            <>
-              {availableTeams.length > 1 || !authorized ? (
+          <HStack align="center" justify="space-between" gap="space-16" wrap>
+            <VStack gap="space-4">
+              <Heading level="1" size="xlarge">
+                BigQuery-eksport
+              </Heading>
+              <BodyShort>
+                Lumi kopierer svarene til teamets GCP-prosjekt hver natt.
+              </BodyShort>
+            </VStack>
+            {availableTeams.length > 0 &&
+              (availableTeams.length > 1 || !authorized) && (
                 <Select
                   label="Team"
                   value={authorized ? team : ""}
                   onChange={(event) =>
                     navigate({ search: { team: event.target.value } })
                   }
-                  style={{ maxWidth: "24rem" }}
+                  size="small"
+                  style={{ minWidth: "12rem", maxWidth: "100%" }}
                 >
                   {!authorized && (
                     <option value="" disabled>
@@ -82,16 +77,19 @@ function BigQueryExportPage() {
                     </option>
                   ))}
                 </Select>
-              ) : null}
-              {!authorized || !team ? (
-                <Alert variant="error">
-                  Teamet i lenken er ikke tilgjengelig for deg. Ingen data er
-                  hentet for dette teamet.
-                </Alert>
-              ) : (
-                <BigQueryExportView key={team} team={team} />
               )}
-            </>
+          </HStack>
+          {teams.isPending ? (
+            <Loader title="Henter team" />
+          ) : teams.isError || !availableTeams.length ? (
+            <Alert variant="error">Kunne ikke hente teamene dine.</Alert>
+          ) : !authorized || !team ? (
+            <Alert variant="error">
+              Teamet i lenken er ikke tilgjengelig for deg. Ingen data er hentet
+              for dette teamet.
+            </Alert>
+          ) : (
+            <BigQueryExportView key={team} team={team} />
           )}
         </VStack>
       </Box>

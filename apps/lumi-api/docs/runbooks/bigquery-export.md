@@ -3,9 +3,30 @@
 Lumi copies a team's survey responses into a BigQuery dataset in the team's own GCP
 project ([ADR 0007](../../../../docs/adr/0007-teameid-bigquery-eksport.md)). The team
 creates the dataset, labels it `lumi-team=<team>` and grants Lumi's service account
-`roles/bigquery.dataEditor` on that dataset only. Lumi writes the tables `svar`,
-`innsendinger` and, when the team has turned it on, `fritekst`. The team guide is
-[BigQuery og Metabase](../../../../docs/dashboard/bigquery.md).
+`roles/bigquery.dataEditor` on that dataset only. Lumi writes `innsendinger` (one row
+per submission) and `svarverdier` (one row per value, including a TEXT marker).
+See the [team guide](../../../../docs/dashboard/bigquery.md).
+
+## Upgrading the dev pilot
+
+Deploy the API first. Wait for all replicas to use the new version before
+deploying the dashboard. Do not roll back to an API that ignores either
+survey selection or per-survey free text.
+
+- V30 keeps the existing dataset and pseudonym key, leaves all surveys selected,
+  turns off text from the separate table and queues a refresh for active exports.
+- V31 keeps the dataset, key and survey selection. It clears previous global
+  free-text approvals and queues a refresh only for active exports that had
+  one. Check that the refresh succeeds before assuming the old text is gone.
+  Teams must opt in again per survey. A stale dashboard sending only the old
+  `includeFreeText` flag cannot enable text. Reload the page before saving.
+
+After writing both tables, Lumi removes only the old `fritekst` and `svar`
+tables labelled for this team. Check the run status and both row counts.
+A failed load leaves the old tables in place. Cleanup failures are retried.
+Point existing queries and views at `svarverdier`. Review inherited access
+and any views before enabling text. Table grants on `svar` do not carry over.
+Do not recreate the dataset or rerun the setup SQL.
 
 ## How it runs
 
@@ -16,11 +37,20 @@ creates the dataset, labels it `lumi-team=<team>` and grants Lumi's service acco
   an export they already have.
 - `LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` lists the teams that may export free text, or
   `*` for every team. When it is unset, no team can. Production leaves it unset until a
-  team's PVK covers free text in BigQuery. A team that loses access keeps its export, but
-  the next run deletes its `fritekst` table. If BigQuery does not delete it, the run
-  still writes the other tables, then fails with `FREE_TEXT_NOT_REMOVED` and is retried
-  with the usual backoff. A failed table lookup gives `BIGQUERY_UNAVAILABLE` instead, and
-  a problem the checks before the run find is reported first.
+  team's PVK covers free text in BigQuery.
+- `selected_surveys` is either null for all surveys (including future surveys)
+  or a list of up to 200 app and survey ID pairs.
+- `free_text_surveys` (`freeTextSurveys` in the API) defaults to an empty list.
+  It holds up to 200 pairs within the export, even when `selected_surveys` is
+  null. Lumi checks each new pair against responses in the 12-month window.
+  The matching survey definition must contain a TEXT field. Without a matching
+  definition, Lumi checks the submitted field types. The next successful
+  refresh clears `fritekst` and `maskert` for each pair the team removed from
+  `free_text_surveys` or for all pairs if the team lost permission to export text.
+- Changing either list queues a full refresh of both tables, even if an
+  earlier run is still pending. The worker checks for
+  superseded settings before finalizing each load. Jobs already submitted may
+  still finish. Check the next successful refresh for the current selection.
 - Load jobs run in Lumi's team project (`GCP_TEAM_PROJECT_ID`, falling back to
   `GOOGLE_CLOUD_PROJECT`; Nais sets both). The manifests grant `roles/bigquery.jobUser`
   there through `gcp.permissions`. No dataset roles are granted by the manifest.
@@ -65,7 +95,7 @@ creates the dataset, labels it `lumi-team=<team>` and grants Lumi's service acco
   newer data or bring back deleted rows. A stop waits for the stored jobs too, see
   [Stopping an export](#stopping-an-export). To see the stored jobs:
   `SELECT team, pending_job_ids FROM bigquery_export.destinations;`
-- Tables are replaced one at a time: `fritekst`, `innsendinger`, `svar`. A run that fails
+- Lumi replaces `svarverdier` first, then `innsendinger`. A run that fails
   halfway leaves tables from different runs until the next run. `oppdatert_tidspunkt`
   shows which run wrote each table.
 - Every time Lumi writes a table, it sets the table to expire seven days later. If
@@ -73,10 +103,10 @@ creates the dataset, labels it `lumi-team=<team>` and grants Lumi's service acco
   deleted or expires, the access granted on it on Datamarkedsplassen goes with it. If a
   table stays missing for seven days, Datamarkedsplassen removes the dataset and its
   Metabase database.
-- Lumi only overwrites or deletes tables labelled `lumi-eksport` and `lumi-team=<team>`.
+- Lumi only overwrites or deletes tables labelled `lumi-eksport=v1` and `lumi-team=<team>`.
   When a team saves a new destination, the dataset must hold only Lumi's tables (views
-  are allowed). Turning free text off needs no checks, so it works even when BigQuery or
-  Nais API has problems.
+  are allowed). Removing free text on the same dataset skips the destination
+  checks, so teams can opt out even when BigQuery or Nais API is unavailable.
 
 ## Stopping an export
 
@@ -132,7 +162,7 @@ team acts.
 | `DATASET_TIME_TRAVEL_TOO_LONG` | The dataset keeps deleted rows for more than 48 hours | Team |
 | `TEAM_PROJECT_UNKNOWN` | Nais API did not answer, so the project could not be checked | Lumi |
 | `EXPORT_JOB_DENIED` | Lumi may not run jobs in its own project | Lumi |
-| `FREE_TEXT_NOT_REMOVED` | Free text is off or closed for the team, but BigQuery did not delete the `fritekst` table. The other tables were written. The team can delete it too | Lumi |
+| `FREE_TEXT_NOT_REMOVED` | Both tables were written but cleanup of the legacy `fritekst` table failed. Check access and retry the export. | Lumi |
 | `BIGQUERY_UNAVAILABLE` | BigQuery or the metadata server did not answer | Lumi |
 | `LOAD_FAILED` | A load job, a `TRUNCATE` job or a metadata update failed | Lumi |
 | `INTERNAL_ERROR` | An unexpected exception, a run over 30 minutes or an interrupted run | Lumi |
@@ -155,7 +185,7 @@ in Lumi's team project:
 ```sql
 SELECT job_id, creation_time, state, error_result.reason, error_result.message
 FROM `region-europe-north1`.INFORMATION_SCHEMA.JOBS_BY_PROJECT
-WHERE job_id = 'lumi_export_svar_…'
+WHERE job_id = 'lumi_export_svarverdier_…'
 ```
 
 The message can quote values from the rows, so do not copy it into issues or chats.
@@ -235,29 +265,52 @@ test dataset. The export includes all the team's surveys. Leave free text off.
 Keep production disabled until the [pilot prerequisites](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
 are met.
 
-1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard. The page
-   shows Lumi's service account. It comes from the metadata server; if it is missing,
-   workload identity does not work for the pod. Also check that the page suggests your
-   team's dev project: that shows that Nais API returns the team's `gcpProjectID` for
-   the environment.
-2. Create a dataset in your team's dev project with the SQL from the page, choose
-   **Sjekk tilkoblingen** and then **Start eksporten**.
-3. Confirm that `svar` and `innsendinger` appear with labels and an expiry, that the row
+1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard.
+   Confirm the suggested project matches the team's dev project in Nais.
+2. Choose **Opprett et nytt datasett** and **Vis SQL-en**. Check Lumi's service
+   account in the script. If it is missing, check the pod's workload identity.
+   Run the whole script in the team's dev project. Run it again before
+   starting the export. Expect an error at
+   `CREATE SCHEMA` and verify that the second run never reaches `GRANT`.
+   Return to the same tab, choose **Sjekk tilkoblingen** and check that the
+   temporary test table disappears. Leave free text off and choose **Start eksporten**.
+3. Confirm that `svarverdier` and `innsendinger` appear with labels and an expiry, that the row
    counts in the dashboard match the tables, and that no `failed` runs were recorded.
-4. Grant an approved test reader `roles/bigquery.dataViewer` on `svar` only.
+   Open **SQL-eksempler**, select one question and run the
+   generated query. Include synthetic answers from a complete Oslo week.
+   Compare the date in `uke` and the count per value with the table shown
+   in Lumi and the expected synthetic counts. The dashboard gets its counts
+   from Lumi's question trend, independently of the BigQuery job.
+   Check the optional view with the same question ID in a different survey.
+   Only rows from the selected app, survey, question and type should appear.
+   Use **Vis hele besvarelsen** with a synthetic submission containing a
+   rating, text and multiple choices. Check that the order matches the
+   submission, the choices appear together and the text is null.
+   Under **Innstillinger**, choose **Velg surveyer** and keep one app and
+   survey pair. After the next successful refresh, check that both tables
+   contain just that pair, even with the same survey ID in another app.
+   Add the second pair again and check that the first pair's IDs are stable.
+   If the dev team is allowed to export text, use synthetic TEXT answers in
+   both apps. Enable text for just one pair and confirm access once. After
+   the refresh, verify that only that pair has non-null `fritekst`. Remove
+   the opt-in and wait for a successful refresh. Check that `fritekst` and
+   `maskert` are null in both apps before granting any reader access.
+4. Grant an approved test reader `roles/bigquery.dataViewer` on `svarverdier` only, with text disabled.
    Check the reader's access before and after
    **Oppdater tabellene nå**. In an isolated dev export, stop the export while a
    load job is running. Confirm that the dashboard shows the stop in progress if
    the job is still pending. After it finishes, verify that the exported tables
    disappear and stay gone on the next poll. Deleting tables removes their grants.
-5. Set up the test export again with free text off. Use only synthetic submissions.
+5. Reuse the existing dataset with **Sjekk tilkoblingen**. Start the test
+   export again with free text off. Use only synthetic submissions.
    Check the row counts and grant access to the approved test reader again.
    Delete the responses of the test survey in the dev dashboard. After the next
    successful run, confirm that only those rows disappeared and the grant stayed.
    The tables should be empty only if the test survey accounted for every row.
 
 Keep the dev project, run times, aggregate counts and outcomes in the exercise
-record. Do not record response contents or upload session URLs. The local
+record. For each pilot team, have an analyst time the steps from opening setup
+to verifying the first result. Record where they switched tools or needed help. Do not record response contents or upload session URLs. The local
 `RestBigQueryGatewayTest` simulates interrupted requests. It cannot verify
 Google Cloud permissions or replace the dev exercise.
 
@@ -269,7 +322,7 @@ off. Use the existing reader for the old connection. Do not grant anyone new
 access to PostgreSQL for this check.
 
 1. eSyfo shares the [view for the rating question](https://navikt.github.io/lumi/dashboard/bigquery#datamarkedsplassen).
-   iSyfo reads that view and its own `svar` table. Each team checks its latest
+   iSyfo reads that view and its own `svarverdier` table. Each team checks its latest
    successful run and [table timestamps](https://navikt.github.io/lumi/dashboard/bigquery#ferskhet).
    Do not use a failed or stale run. The two teams run separately, so their
    timestamps need not match each other.

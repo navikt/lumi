@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -176,6 +177,41 @@ test("every dashboard shard runs alongside the Node checks and counts towards th
   assert.ok(!node.steps.some((step) => step.run === "pnpm run e2e"));
 });
 
+test("manual and demo runs start Node and all dashboard shards together after the production guard", () => {
+  const { checks, "dashboard-e2e": browsers } = workflow.jobs;
+  for (const job of [checks, browsers]) {
+    assert.equal(job.needs, "production-ref");
+    assert.equal(
+      normalizeExpression(job.if),
+      "!cancelled() && github.event_name != 'workflow_run' && (inputs.target != 'prod' || needs.production-ref.result == 'success')",
+    );
+    assert.equal(job.steps[0].with.ref, expression("inputs.ref || github.sha"));
+    assert.equal(job["continue-on-error"], undefined);
+    assert.ok(job.steps.every((step) => !step["continue-on-error"]));
+  }
+  assert.deepEqual(
+    checks.steps.flatMap((step) => step.run ?? []),
+    [
+      "pnpm install --frozen-lockfile",
+      "pnpm audit --prod --audit-level=critical",
+      "pnpm run lint",
+      "pnpm run typecheck",
+      "pnpm test",
+    ],
+  );
+
+  const ciBrowsers = ciWorkflow.jobs["dashboard-e2e"];
+  assert.deepEqual(browsers.strategy, ciBrowsers.strategy);
+  assert.deepEqual(browsers.strategy.matrix.shard, [1, 2, 3, 4]);
+  assert.deepEqual(browsers.permissions, {
+    contents: "read",
+    packages: "read",
+  });
+  // Only the checkout ref differs from CI. Keep the same isolated servers,
+  // filtered install, shard command and failure reports on both paths.
+  assert.deepEqual(browsers.steps.slice(1), ciBrowsers.steps.slice(1));
+});
+
 test("API-only and docs-only pushes classify as unrelated to the dashboard", () => {
   assert.equal(
     requiresDashboardDeploy([
@@ -282,6 +318,7 @@ test("automatic dashboard builds require a relevant change from the successful C
 
   assert.deepEqual(workflow.jobs["build-demo"].needs, [
     "checks",
+    "dashboard-e2e",
     "deployment-scope",
   ]);
   assert.equal(
@@ -291,7 +328,7 @@ test("automatic dashboard builds require a relevant change from the successful C
         (github.event_name == 'workflow_run' &&
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
-        (needs.checks.result == 'success' && (
+        (needs.checks.result == 'success' && needs.dashboard-e2e.result == 'success' && (
           startsWith(github.ref_name, 'demo-') ||
           (github.event_name == 'workflow_dispatch' && inputs.target == 'demo')
         ))
@@ -301,6 +338,7 @@ test("automatic dashboard builds require a relevant change from the successful C
 
   assert.deepEqual(workflow.jobs["build-production"].needs, [
     "checks",
+    "dashboard-e2e",
     "deployment-scope",
   ]);
   assert.equal(
@@ -311,6 +349,7 @@ test("automatic dashboard builds require a relevant change from the successful C
           github.event.workflow_run.conclusion == 'success' &&
           needs.deployment-scope.outputs.required == 'true') ||
         (needs.checks.result == 'success' &&
+          needs.dashboard-e2e.result == 'success' &&
           github.event_name == 'workflow_dispatch' &&
           (inputs.target == 'dev' || inputs.target == 'prod'))
       )
@@ -416,10 +455,6 @@ test("manual and demo deployments follow the complete routes with one exact ref"
   ]) {
     assert.equal(workflow.jobs[jobName].steps[0].with.ref, selectedRef);
   }
-  assert.equal(
-    workflow.jobs.checks.steps[0].with.ref,
-    expression("inputs.ref || github.sha"),
-  );
 });
 
 test("dashboard deploys are serialized per environment without cancelling a running deploy", () => {
@@ -436,6 +471,68 @@ test("dashboard deploys are serialized per environment without cancelling a runn
     assert.equal(workflow.jobs[jobName]["timeout-minutes"], 15);
   }
   assert.equal(workflow.concurrency, undefined);
+});
+
+test("dev deploy explicitly sets the dashboard image from the selected build", () => {
+  const deploy = workflow.jobs["deploy-dev"].steps.find((step) =>
+    step.uses?.startsWith("nais/deploy/actions/deploy@"),
+  );
+  assert.equal(
+    deploy.env.IMAGE,
+    expression("needs.build-production.outputs.image"),
+  );
+  assert.equal(deploy.env.VAR, undefined);
+  assert.equal(deploy.env.RESOURCE, "apps/lumi-dashboard/nais/dev.yaml");
+
+  const verify = workflow.jobs["deploy-dev"].steps.at(-1);
+  assert.equal(verify.env.IMAGE, deploy.env.IMAGE);
+  assert.match(verify.run, /app=\(lumi-dashboard .*--environment dev-gcp/);
+});
+
+test("dev deploy waits for the requested version and keeps failure details private", () => {
+  const verify = workflow.jobs["deploy-dev"].steps.at(-1);
+  const script = `
+    sleep() { :; }
+    nais() {
+      case "$2" in
+        status) echo "$STATUS" ;;
+        issues) echo '[{"severity":"ERROR","message":"Forbidden by policy: private details"}]' ;;
+        events) echo '{"events":[{"kind":"Failed","message":"private details"}]}' ;;
+        *) exit 2 ;;
+      esac
+    }
+    ${verify.run}`;
+  const ready = {
+    image: "dashboard:new",
+    readyInstances: 1,
+    desiredInstances: 1,
+  };
+  const old = { ...ready, image: "dashboard:old" };
+  for (const groups of [
+    [ready],
+    [old],
+    [old, ready],
+    [{ ...ready, readyInstances: 0 }],
+    [{ ...ready, desiredInstances: 0, readyInstances: 0 }],
+    [],
+  ]) {
+    const result = spawnSync("bash", ["-e", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        IMAGE: "dashboard:new@sha256:abc",
+        STATUS: JSON.stringify({ instanceGroups: groups }),
+      },
+    });
+    const success = groups.length === 1 && groups[0] === ready;
+    assert.equal(result.status, success ? 0 : 1, result.stderr);
+    assert.doesNotMatch(result.stdout, /private details/);
+    if (!success) {
+      assert.match(result.stdout, /forbidden/);
+      assert.match(result.stdout, /Failed/);
+      assert.match(result.stdout, /::error::/);
+    }
+  }
 });
 
 test("dashboard prod deploy applies the alert rules with the app manifest", () => {

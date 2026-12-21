@@ -53,7 +53,7 @@ WITH gammel_per_dag AS (
   UNION ALL
   SELECT innsendt_dato, app, survey_id, sporsmal_id, oppdatert_tidspunkt,
          IF(valg_id IN ('ja', 'nei'), valg_id, 'ukjent') AS verdi
-  FROM `ISYFO_PROSJEKT.lumi.svar`
+  FROM `ISYFO_PROSJEKT.lumi.svarverdier`
   WHERE app = 'syfomodiaperson' AND survey_id = 'modia-kartleggingssporsmal'
     AND sporsmal_type = 'SINGLE_CHOICE' AND sporsmal_id IN ('identifisering', 'prioritering')
 ), ny AS (

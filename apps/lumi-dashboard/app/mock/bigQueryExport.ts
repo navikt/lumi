@@ -1,10 +1,14 @@
-import { MOCK_EMPTY_TEAM } from "~/mock/mockData";
+import { getMockSurveysByApp, MOCK_EMPTY_TEAM } from "~/mock/mockData";
 import {
   BIGQUERY_DATASET_ID_PATTERN,
   type BigQueryExportDestination,
   type BigQueryExportProblem,
+  BigQueryExportSaveSchema,
   type BigQueryExportStatus,
+  type BigQuerySurvey,
   GCP_PROJECT_ID_PATTERN,
+  sameSurveys,
+  surveyKey,
 } from "~/types/bigQueryExport";
 
 /**
@@ -19,7 +23,7 @@ import {
  * until five minutes after the previous run started, and a stop during a run
  * finishes when the run is done.
  *
- * Datasets named `mangler_tilgang`, `annet_team`, `andre_tabeller`,
+ * Datasets named `mangler_datasett`, `mangler_tilgang`, `annet_team`, `andre_tabeller`,
  * `lang_tidsreise` and `nais_nede` give the problems a team meets most often.
  */
 const SERVICE_ACCOUNT =
@@ -32,7 +36,8 @@ const DEFAULT_FREE_TEXT_TEAMS = ["team-esyfo"];
 interface MockDestination {
   projectId: string;
   datasetId: string;
-  includeFreeText: boolean;
+  freeTextSurveys: BigQuerySurvey[];
+  selectedSurveys: BigQuerySurvey[] | null;
   createdAt: string;
   updatedAt: string;
   queuedAt: number | null;
@@ -67,6 +72,7 @@ function availability(team: string): BigQueryExportStatus["availability"] {
 }
 
 const DATASET_PROBLEMS: Record<string, BigQueryExportProblem[]> = {
+  mangler_datasett: [{ code: "DATASET_NOT_FOUND" }],
   mangler_tilgang: [{ code: "DATASET_ACCESS_DENIED" }],
   annet_team: [{ code: "DATASET_TEAM_LABEL_MISMATCH", detail: "team-annet" }],
   andre_tabeller: [{ code: "DATASET_NOT_DEDICATED", detail: "rapport" }],
@@ -136,7 +142,8 @@ function toDto(
   return {
     projectId: destination.projectId,
     datasetId: destination.datasetId,
-    includeFreeText: destination.includeFreeText,
+    freeTextSurveys: destination.freeTextSurveys,
+    selectedSurveys: destination.selectedSurveys,
     createdAt: destination.createdAt,
     updatedAt: destination.updatedAt,
     runState: running ? "RUNNING" : start !== null ? "QUEUED" : "IDLE",
@@ -156,7 +163,7 @@ function toDto(
       ? {
           svar: 1_284,
           innsendinger: 512,
-          fritekst: destination.includeFreeText ? 197 : null,
+          fritekst: destination.freeTextSurveys.length ? 197 : null,
         }
       : null,
     nextScheduledRunAt:
@@ -165,6 +172,13 @@ function toDto(
         : nextNight.toISOString(),
     stopping: destination.stopping,
   };
+}
+
+function eligibleSurveys(team: string): BigQuerySurvey[] {
+  if (!freeTextTeams.has(team)) return [];
+  return Object.entries(getMockSurveysByApp(team, true)).flatMap(([app, ids]) =>
+    ids.map((surveyId) => ({ app, surveyId })),
+  );
 }
 
 function status(team: string, now: number): BigQueryExportStatus {
@@ -180,6 +194,7 @@ function status(team: string, now: number): BigQueryExportStatus {
     serviceAccount: available ? SERVICE_ACCOUNT : null,
     suggestedProjectId: available ? projectFor(team) : null,
     freeTextAvailable: freeTextTeams.has(team),
+    freeTextEligibleSurveys: eligibleSurveys(team),
     destination: destination ? toDto(destination, now) : null,
   };
 }
@@ -212,25 +227,40 @@ export function mockBigQueryExportRequest(
   }
   if (path === "" && method === "PUT") {
     const problems = problemsFor(team, input.projectId, input.datasetId);
-    if (
-      problems === null ||
-      typeof input.includeFreeText !== "boolean" ||
-      (input.includeFreeText && !freeTextTeams.has(team))
-    )
+    const save = BigQueryExportSaveSchema.safeParse({ ...input, team });
+    if (problems === null || !save.success)
       return json({ message: "Bad request" }, 400);
-    if (problems.length > 0) return json({ ok: false, problems }, 422);
+    const { selectedSurveys, freeTextSurveys, projectId, datasetId } =
+      save.data;
     const existing = destinations.get(team);
+    const sameTarget =
+      existing?.projectId === projectId && existing.datasetId === datasetId;
+    const allowed = new Set(eligibleSurveys(team).map(surveyKey));
+    const previous = new Set(
+      sameTarget ? existing.freeTextSurveys.map(surveyKey) : [],
+    );
+    const added = freeTextSurveys.filter(
+      (survey) => !previous.has(surveyKey(survey)),
+    );
+    if (
+      (freeTextSurveys.length && !freeTextTeams.has(team)) ||
+      added.some((survey) => !allowed.has(surveyKey(survey)))
+    ) {
+      return json({ message: "Bad request" }, 400);
+    }
+    if ((!sameTarget || added.length) && problems.length > 0)
+      return json({ ok: false, problems }, 422);
     if (existing) advance(existing, now);
     const timestamp = new Date(now).toISOString();
     const changed =
-      !existing ||
-      existing.projectId !== input.projectId ||
-      existing.datasetId !== input.datasetId ||
-      existing.includeFreeText !== input.includeFreeText;
+      !sameTarget ||
+      !sameSurveys(existing.freeTextSurveys, freeTextSurveys) ||
+      !sameSurveys(existing.selectedSurveys, selectedSurveys);
     destinations.set(team, {
-      projectId: input.projectId as string,
-      datasetId: input.datasetId as string,
-      includeFreeText: input.includeFreeText,
+      projectId,
+      datasetId,
+      freeTextSurveys,
+      selectedSurveys,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       queuedAt: changed

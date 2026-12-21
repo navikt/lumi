@@ -52,7 +52,10 @@ Teamet lager et datasett i sitt eget GCP-prosjekt og gir Lumis tjenestekonto
 rollen BigQuery Data Editor på dette datasettet. Datasettet må ligge i
 `europe-north1`, ha labelen `lumi-team` med teamets navn og ha
 `max_time_travel_hours` på høyst 48. Dashboardet lager SQL-en som gjør dette.
-SQL-en kan kjøres på nytt og retter da tilgangen, labelen og time travel.
+Oppsettet stopper før det gir tilgang hvis navnet er i bruk. Ellers kunne
+skriptet endret et eksisterende datasett før Lumi fikk sjekket det. For et
+eksisterende Lumi-datasett kan teamet gå rett til **Sjekk tilkoblingen** og
+rette eventuelle feil i BigQuery.
 
 Rollen gjelder hele datasettet, så datasettet skal bare brukes til Lumi. Lumi
 godtar ikke et datasett med tabeller som Lumi ikke har laget, men views går
@@ -77,20 +80,31 @@ skrivetilgangen. Bare teamet selv kan sette labelen på sitt datasett. Et team k
 derfor ikke få Lumi til å skrive inn i et annet teams datasett. Data Editor gir
 ikke rett til å endre tilgang, så Lumi kan ikke gi noen tilgang til dataene.
 
-Hvert team har ett eksportmål. Lumi har ingen tilgang til resten av prosjektet.
+Hvert team har ett eksportmål og velger enten alle surveyer, også nye, eller
+et fast utvalg. Lumi lagrer hvert valg som app og survey-ID fordi to apper kan
+bruke samme ID. Arkivering endrer ikke utvalget. Begge tabellene bygger på
+samme utvalg. Lumi filtrerer i Postgres før radene forlater databasen.
+Når teamet fjerner en survey, forsvinner også de gamle svarene på den ved
+neste vellykkede kjøring. Nøkkelen og datasettet beholdes.
 
 ### Tabeller
 
-Lumi skriver tre tabeller:
+Lumi skriver to tabeller.
 
-- `svar`: én rad per svarverdi på vurderings- og valgspørsmål. Flervalg gir én
-  rad per valgt alternativ.
-- `innsendinger`: én rad per innsending, til å telle svar og regne ut andeler.
-- `fritekst`: fritekstsvar, bare når fritekst er åpnet for teamet og teamet har
-  slått det på.
+- `innsendinger` har én rad per innsending. Bruk den til å telle besvarelser
+  og regne ut andeler. Da teller en innsending med flere valg bare én gang.
+- `svarverdier` har én rad per svarverdi. Flervalg gir én rad per valgt
+  alternativ. Et besvart tekstfelt får en rad med `sporsmal_type = 'TEXT'`,
+  også når selve teksten er utelatt.
 
-Hver rad har spørsmålsteksten og svarteksten, fordi Metabase ikke kan koble
-sammen tilgangsbegrensede datasett. Teksten er den nyeste for spørsmålet eller
+En besvarelse kan leses fra `svarverdier` alene. Filtrer på `innsending_id` og
+sorter på `svar_nr` og `valg_nr`. Da følger verdiene rekkefølgen i innsendingen.
+`sporsmal_nr` viser plasseringen i det opprinnelige skjemaet når Lumi kjenner
+den nøyaktige versjonen og rekkefølgen. Ellers er kolonnen tom.
+
+Lumi tar med spørsmålstekst og teksten til valgte alternativer i
+`svarverdier` fordi Metabase ikke kan koble sammen tilgangsbegrensede
+datasett. Teksten er den nyeste for spørsmålet eller
 alternativet, slik dashboardet viser den, så en tekstendring endrer også eldre
 rader. Tidspunktet er Lumis mottakstid i UTC, rundet ned til hel time, som i
 #482. Det holder for analyse og gjør det vanskeligere å koble svarene med andre
@@ -122,19 +136,33 @@ dashboardet og svar på datospørsmål.
 Lumi kan legge til kolonner, men endrer eller fjerner dem ikke. En endring som
 ville ødelagt spørringer, får et nytt tabellnavn.
 
-### Fritekst åpnes per team
+### Teamet velger fritekst per survey
 
 Fritekst kan inneholde navn og helseopplysninger. Lumi åpner fritekst for ett og
 ett team (`LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS`), og teamet må ha en PVK som
 dekker fritekst i BigQuery. I produksjon har ingen team fått det åpnet ennå.
-Dashboardet viser ikke valget for team som ikke har fått det åpnet. Stenger Lumi
-fritekst for et team igjen, sletter neste kjøring tabellen `fritekst`.
 
-Fritekst er av som standard også for team som har fått det åpnet. Slår teamet
-det på, havner tekstene i tabellen `fritekst`, med de samme maskeringsreglene
-som dashboardet bruker når det leser tekst. Maskeringen fanger ikke navn.
-Tabellen er egen, slik at teamet kan dele views av `svar` uten å dele tekstene,
-og den skal ikke deles utenfor teamet. Slår teamet fritekst av, sletter Lumi tabellen.
+Teamet velger fritekst for opptil 200 kombinasjoner av app og survey-ID i
+eksporten. Lista er tom som standard. Selv når teamet eksporterer alle
+surveyer, må det velge fritekst for hver ny survey. Lumi godtar nye valg
+for surveyer med tekstfelt i en versjon noen har svart på de siste tolv
+månedene. Mangler skjemaet, ser Lumi etter fritekstsvar fra samme periode.
+Ved overgangen til valg per survey slår Lumi av fritekst for team som
+hadde valgt det for hele eksporten. Utvalget av surveyer beholdes.
+
+Alle med tilgang til `svarverdier` kan lese all teksten i tabellen.
+Teamet bekrefter derfor tilgangen én gang for hele utvalget når det legger
+til fritekst eller flytter eksporten med fritekst til et nytt datasett.
+Lumi maskerer de samme mønstrene som i dashboardet. Maskeringen fanger ikke
+navn. Teamet deler bare avgrensede views med navngitte kolonner uten fritekst.
+Når teamet slår av fritekst for en survey, blir `fritekst` og `maskert`
+`NULL` for den surveyen ved neste vellykkede kjøring. Mister teamet
+muligheten til å eksportere fritekst, gjelder det alle surveyene.
+
+Ved overgangen fra de gamle tabellene `svar` og `fritekst` er fritekst av
+igjen. Det nye tabellnavnet hindrer at gamle tilganger på `svar` automatisk
+gir tilgang til tekst. Tilganger på datasettet og prosjektet gjelder fortsatt.
+Teamet må endre spørringer og views som leser de gamle tabellene.
 
 ### Kjøring
 
@@ -153,18 +181,18 @@ En kjøring leser teamets svar fra de siste tolv månedene i ett konsistent
 slettejobben ennå ikke har rukket å slette. Radene strømmes til BigQuery med
 resumable upload.
 
-Manglende tabeller lages først, med labeler og utløpstid. Tabellene oppdateres
-deretter én om gangen, den mest følsomme først: `fritekst`, `innsendinger` og
-`svar`. En kjøring som feiler halvveis, har da allerede fjernet slettet
-fritekst. Hver tabell erstattes i ett steg med `WRITE_TRUNCATE` når lastejobben
-er ferdig, men kjøringen som helhet er ikke atomisk. Feiler den underveis, kan
-tabellene komme fra ulike kjøringer. Kolonnen `oppdatert_tidspunkt` viser når
-Lumi skrev tabellen, og guiden ber konsumentene sjekke den. Er det ingen rader
-til en tabell, tømmer Lumi den på stedet med `TRUNCATE TABLE`. Tabellen og
-tilgangene på den blir stående. Lumi sletter ikke `svar` og `innsendinger` ved
-vanlige kjøringer, bare `fritekst` når fritekst er av eller ikke åpnet for
-teamet. Får ikke Lumi slettet `fritekst`, feiler kjøringen etter at de andre
-tabellene er oppdatert.
+Lumi lager manglende tabeller med labeler og utløpstid. Først oppdateres
+`svarverdier`, som kan inneholde fritekst, deretter `innsendinger`.
+Hver tabell erstattes i ett steg med `WRITE_TRUNCATE` når lastejobben er
+ferdig. En feil underveis kan derfor gi tabeller fra ulike kjøringer.
+Kolonnen `oppdatert_tidspunkt` viser når Lumi skrev tabellen. Er det ingen
+rader, tømmer Lumi tabellen med `TRUNCATE TABLE`. Tabellen og tilgangene
+på den blir stående.
+
+Først når begge tabellene er oppdatert, fjerner Lumi de gamle tabellene
+`fritekst` og `svar`. Det gjelder bare vanlige tabeller med Lumis labeler
+for dette teamet. Lumi lar views og andre tabeller ligge. Feiler
+oppryddingen, prøver Lumi igjen ved neste kjøring.
 
 En jobb i BigQuery kan fullføre etter at Lumi har gitt den opp, for eksempel
 når svaret fra BigQuery forsvinner. Lumi lagrer derfor ID-en til hver jobb som
@@ -262,11 +290,11 @@ derfra gjelder fortsatt:
 Dette er endret:
 
 - Dataene ligger i teamets eget prosjekt, ikke i et datasett per produkt i et
-  Lumi-prosjekt. Hvert team har ett eksportmål med alle surveyene sine, og
-  teamet deler views.
+  Lumi-prosjekt. Hvert team har ett eksportmål, velger hvilke surveyer
+  det skal omfatte og deler views.
 - Det finnes ingen utkast, releaser, forhåndsvisning eller manifest. Tabellene
   har en fast kontrakt der kolonner bare legges til.
-- Lumi lager ingen brede views per survey. `svar` har én rad per svarverdi, og
+- Lumi lager ingen brede views per survey. `svarverdier` har én rad per svarverdi, og
   `innsendinger` én rad per innsending.
 - Spørsmåls- og svartekst er den nyeste teksten i innsendingene, maskert, slik
   dashboardet viser den. #482 ville bare bruke tekst fra registrert metadata,
@@ -303,16 +331,15 @@ spørsmål. Hva som skal fjernes, avgjøres etter piloten.
 
 ### Negativt og residualrisiko
 
-- Hvert team må kjøre SQL-en fra dashboardet i sitt prosjekt og registrere
-  dataproduktet på Datamarkedsplassen selv.
+- Teamet må selv opprette datasettet i sitt prosjekt. Skal teamet dele
+  dataene, må det også registrere dataproduktet på Datamarkedsplassen.
 - Lumis tjenestekonto kan lese, endre og slette alle tabeller i datasettene
   teamene kobler til, også views teamet har lagt der. Lumi rører bare tabeller
   med Lumis labeler, men et angrep på Lumi API kan nå alle tabellene i disse
   datasettene. Derfor skal datasettet bare brukes til Lumi. Lumi kan ikke gi
   noen tilgang eller endre noe annet i prosjektet. Lumi kan også endre SQL-en i
   views i datasettet. Et angrep på Lumi API kan derfor få et delt view til å vise
-  alle tabellene i datasettet, også `fritekst`, til alle som har tilgang til
-  viewet.
+  alle kolonnene i datasettet, også `fritekst`, til alle som kan lese viewet.
 - Tabellene oppdateres én om gangen. Feiler en kjøring underveis, kan tabellene
   komme fra ulike kjøringer, og konsumentene må sjekke `oppdatert_tidspunkt`.
 - Tilganger gitt på Datamarkedsplassen ligger på tabellen eller viewet. De

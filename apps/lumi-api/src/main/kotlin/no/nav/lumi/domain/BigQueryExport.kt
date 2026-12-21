@@ -37,8 +37,8 @@ enum class BigQueryExportTable(
     val columns: List<BigQueryColumn>,
 ) {
     SVAR(
-        tableId = "svar",
-        description = "Svar fra Lumi. Én rad per svarverdi på vurderings- og valgspørsmål. " +
+        tableId = "svarverdier",
+        description = "Én rad per svarverdi. Sorter en innsending etter svar_nr og valg_nr. " +
             "Lumi erstatter innholdet hver natt.",
         columns = listOf(
             BigQueryExportColumns.innsendingId,
@@ -48,11 +48,19 @@ enum class BigQueryExportTable(
             BigQueryExportColumns.surveyId,
             BigQueryExportColumns.surveyType,
             BigQueryExportColumns.surveyArkivert,
+            BigQueryColumn(
+                "svar_nr", "INTEGER", true,
+                "Plass i listen med innsendte svar, fra 1. Alle valg i samme flervalgssvar har samme nummer.",
+            ),
+            BigQueryColumn(
+                "sporsmal_nr", "INTEGER", false,
+                "Plass i den aktuelle surveyversjonen, fra 1. Tom når Lumi mangler spørsmålsrekkefølgen.",
+            ),
             BigQueryExportColumns.sporsmalId,
             BigQueryExportColumns.sporsmalTekst,
             BigQueryColumn(
                 "sporsmal_type", "STRING", true,
-                "Spørsmålstypen: RATING, SINGLE_CHOICE eller MULTI_CHOICE.",
+                "Spørsmålstypen: RATING, SINGLE_CHOICE, MULTI_CHOICE eller TEXT.",
             ),
             BigQueryColumn(
                 "rating_verdi", "INTEGER", false,
@@ -68,12 +76,24 @@ enum class BigQueryExportTable(
                 "Antall trinn i vurderingen: 5 for emoji og stjerner, 2 for tommel og 11 for NPS.",
             ),
             BigQueryColumn(
+                "valg_nr", "INTEGER", false,
+                "Plass i listen med innsendte valg, fra 1. Bare for flervalg.",
+            ),
+            BigQueryColumn(
                 "valg_id", "STRING", false,
                 "ID-en til alternativet som ble valgt. Flervalg gir én rad per valgt alternativ.",
             ),
             BigQueryColumn(
                 "valg_tekst", "STRING", false,
                 "Nyeste tekst for alternativet.",
+            ),
+            BigQueryColumn(
+                "fritekst", "STRING", false,
+                "Fritekst når teamet har valgt det for denne surveyen. Kan inneholde personopplysninger selv etter maskering.",
+            ),
+            BigQueryColumn(
+                "maskert", "BOOLEAN", false,
+                "Om Lumi har maskert mulige personopplysninger i innsendingen. Bare fylt ut når fritekst er med.",
             ),
             BigQueryExportColumns.enhetstype,
             BigQueryExportColumns.skjemaversjon,
@@ -103,30 +123,6 @@ enum class BigQueryExportTable(
             BigQueryColumn(
                 "varighet_sekunder", "INTEGER", false,
                 "Sekunder fra surveyen ble vist til svaret ble sendt, rundet ned. Tom når widgeten ikke sendte tiden.",
-            ),
-            BigQueryExportColumns.enhetstype,
-            BigQueryExportColumns.skjemaversjon,
-            BigQueryExportColumns.oppdatertTidspunkt,
-        ),
-    ),
-    FRITEKST(
-        tableId = "fritekst",
-        description = "Fritekstsvar fra Lumi, med kjente mønstre for personopplysninger maskert. Tekstene kan " +
-            "inneholde navn og helseopplysninger. Ikke del tabellen utenfor teamet. Lumi erstatter innholdet hver natt.",
-        columns = listOf(
-            BigQueryExportColumns.innsendingId,
-            BigQueryExportColumns.innsendtTidspunkt,
-            BigQueryExportColumns.innsendtDato,
-            BigQueryExportColumns.app,
-            BigQueryExportColumns.surveyId,
-            BigQueryExportColumns.surveyType,
-            BigQueryExportColumns.surveyArkivert,
-            BigQueryExportColumns.sporsmalId,
-            BigQueryExportColumns.sporsmalTekst,
-            BigQueryColumn("tekst", "STRING", true, "Fritekstsvaret, med kjente mønstre for personopplysninger maskert."),
-            BigQueryColumn(
-                "maskert", "BOOLEAN", true,
-                "Om Lumi har maskert tekst som så ut som personopplysninger i innsendingen.",
             ),
             BigQueryExportColumns.enhetstype,
             BigQueryExportColumns.skjemaversjon,
@@ -191,14 +187,19 @@ data class SvarExportRow(
     @SerialName("survey_id") val surveyId: String,
     @SerialName("survey_type") val surveyType: String? = null,
     @SerialName("survey_arkivert") val surveyArkivert: Boolean,
+    @SerialName("svar_nr") val svarNr: Int,
+    @SerialName("sporsmal_nr") val sporsmalNr: Int? = null,
     @SerialName("sporsmal_id") val sporsmalId: String,
     @SerialName("sporsmal_tekst") val sporsmalTekst: String,
     @SerialName("sporsmal_type") val sporsmalType: String,
     @SerialName("rating_verdi") val ratingVerdi: Int? = null,
     @SerialName("rating_variant") val ratingVariant: String? = null,
     @SerialName("rating_skala") val ratingSkala: Int? = null,
+    @SerialName("valg_nr") val valgNr: Int? = null,
     @SerialName("valg_id") val valgId: String? = null,
     @SerialName("valg_tekst") val valgTekst: String? = null,
+    val fritekst: String? = null,
+    val maskert: Boolean? = null,
     val enhetstype: String? = null,
     val skjemaversjon: String? = null,
     @SerialName("oppdatert_tidspunkt") val oppdatertTidspunkt: String,
@@ -216,24 +217,6 @@ data class InnsendingExportRow(
     @SerialName("antall_svar") val antallSvar: Int,
     @SerialName("har_fritekst") val harFritekst: Boolean,
     @SerialName("varighet_sekunder") val varighetSekunder: Long? = null,
-    val enhetstype: String? = null,
-    val skjemaversjon: String? = null,
-    @SerialName("oppdatert_tidspunkt") val oppdatertTidspunkt: String,
-)
-
-@Serializable
-data class FritekstExportRow(
-    @SerialName("innsending_id") val innsendingId: String,
-    @SerialName("innsendt_tidspunkt") val innsendtTidspunkt: String,
-    @SerialName("innsendt_dato") val innsendtDato: String,
-    val app: String,
-    @SerialName("survey_id") val surveyId: String,
-    @SerialName("survey_type") val surveyType: String? = null,
-    @SerialName("survey_arkivert") val surveyArkivert: Boolean,
-    @SerialName("sporsmal_id") val sporsmalId: String,
-    @SerialName("sporsmal_tekst") val sporsmalTekst: String,
-    val tekst: String,
-    val maskert: Boolean,
     val enhetstype: String? = null,
     val skjemaversjon: String? = null,
     @SerialName("oppdatert_tidspunkt") val oppdatertTidspunkt: String,
@@ -275,13 +258,23 @@ data class BigQueryExportRowCounts(
     val svar: Long,
     val innsendinger: Long,
     val fritekst: Long? = null,
+    /** Rows written before the switch to svarverdier have no version. */
+    val formatVersion: Int = 1,
 )
+
+@Serializable
+data class BigQuerySurvey(val app: String, val surveyId: String) {
+    fun isValid(): Boolean {
+        fun valid(id: String) = id.isNotBlank() && id.length <= 255 && id.none(Char::isISOControl)
+        return valid(app) && valid(surveyId)
+    }
+}
 
 data class BigQueryExportDestination(
     val team: String,
     val projectId: String,
     val datasetId: String,
-    val includeFreeText: Boolean,
+    val freeTextSurveys: List<BigQuerySurvey> = emptyList(),
     val pseudonymKey: ByteArray,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -301,13 +294,16 @@ data class BigQueryExportDestination(
     val stopAttemptedAt: Instant? = null,
     /** The latest run start for the team, kept across moves and stops. Limits requested runs. */
     val teamLastRunStartedAt: Instant? = null,
+    /** Null includes all current and future surveys. */
+    val selectedSurveys: List<BigQuerySurvey>? = null,
 ) {
     override fun equals(other: Any?): Boolean =
         other is BigQueryExportDestination &&
             team == other.team &&
             projectId == other.projectId &&
             datasetId == other.datasetId &&
-            includeFreeText == other.includeFreeText &&
+            freeTextSurveys == other.freeTextSurveys &&
+            selectedSurveys == other.selectedSurveys &&
             pseudonymKey.contentEquals(other.pseudonymKey) &&
             createdAt == other.createdAt &&
             updatedAt == other.updatedAt &&
@@ -328,14 +324,17 @@ data class BigQueryExportDestination(
 
     override fun toString(): String =
         "BigQueryExportDestination(team=$team, projectId=$projectId, datasetId=$datasetId, " +
-            "includeFreeText=$includeFreeText, lastRunStatus=$lastRunStatus)"
+            "freeTextSurveyCount=${freeTextSurveys.size}, lastRunStatus=$lastRunStatus)"
 }
 
 @Serializable
 data class BigQueryExportDestinationRequest(
     val projectId: String,
     val datasetId: String,
-    val includeFreeText: Boolean = false,
+    /** Both lists are required so older dashboards cannot reset a saved selection. */
+    val selectedSurveys: List<BigQuerySurvey>?,
+    val freeTextSurveys: List<BigQuerySurvey>,
+    val freeTextInAnswers: Boolean,
 )
 
 @Serializable
@@ -371,7 +370,9 @@ data class BigQueryExportRunDto(
 data class BigQueryExportDestinationDto(
     val projectId: String,
     val datasetId: String,
+    /** Compatibility with dashboards that only show whether any free text is enabled. */
     val includeFreeText: Boolean,
+    val freeTextSurveys: List<BigQuerySurvey>,
     val createdAt: String,
     val updatedAt: String,
     val runState: BigQueryExportRunState,
@@ -381,6 +382,7 @@ data class BigQueryExportDestinationDto(
     val nextScheduledRunAt: String? = null,
     /** The team has stopped the export, and Lumi is still removing the tables. */
     val stopping: Boolean = false,
+    val selectedSurveys: List<BigQuerySurvey>? = null,
 )
 
 /** Why the export can or cannot be used by a team in this environment. */
@@ -397,6 +399,7 @@ data class BigQueryExportStatusResponse(
     val suggestedProjectId: String? = null,
     /** Whether the team may export free text. Lumi opens it per team once a PVK covers it. */
     val freeTextAvailable: Boolean = false,
+    val freeTextEligibleSurveys: List<BigQuerySurvey> = emptyList(),
     val destination: BigQueryExportDestinationDto? = null,
 )
 

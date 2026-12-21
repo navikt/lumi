@@ -23,7 +23,8 @@ import no.nav.lumi.service.BigQueryExportSaveResult
 import no.nav.lumi.service.BigQueryExportService
 
 private val bigQueryExportRequestJson = Json { ignoreUnknownKeys = false }
-private const val MAX_BIGQUERY_EXPORT_REQUEST_BYTES = 4096L
+// Two lists of up to 200 (app, survey ID) pairs in UTF-8. Verification accepts only a project and dataset.
+private const val MAX_SELECTION_BYTES = 640L * 1024
 internal const val BIGQUERY_EXPORT_UNAVAILABLE_MESSAGE = "BigQuery-eksport er ikke tilgjengelig for teamet i dette miljøet"
 internal const val BIGQUERY_EXPORT_NOT_CONFIGURED_MESSAGE = "Teamet har ikke satt opp BigQuery-eksport"
 internal const val BIGQUERY_EXPORT_STOPPING_MESSAGE = "Lumi stopper eksporten. Vent til den er stoppet, og prøv igjen."
@@ -52,7 +53,7 @@ fun Route.bigQueryExportRoutes(
 
         put<ApiV1Intern.BigQueryExport> {
             call.requireExplicitTeam()
-            val request = call.receiveBigQueryExportRequest<BigQueryExportDestinationRequest>()
+            val request = call.receiveBigQueryExportRequest<BigQueryExportDestinationRequest>(MAX_SELECTION_BYTES)
             val actor = stablePrincipalIdentity(call.authorizedPrincipal)
                 ?: throw ApiErrorException.BadRequestException("Authenticated user needs a stable identity")
             when (val saved = serviceProvider().save(call.authorizedTeam, actor, request).orThrow()) {
@@ -86,8 +87,8 @@ private fun <T> BigQueryExportCommandResult<T>.orThrow(): T = when (this) {
     BigQueryExportCommandResult.Stopping -> throw ApiErrorException.ConflictException(BIGQUERY_EXPORT_STOPPING_MESSAGE)
 }
 
-private suspend inline fun <reified T> ApplicationCall.receiveBigQueryExportRequest(): T {
-    val text = receiveUtf8Body(MAX_BIGQUERY_EXPORT_REQUEST_BYTES, "BigQuery export request is too large")
+private suspend inline fun <reified T> ApplicationCall.receiveBigQueryExportRequest(maxBytes: Long = 4096L): T {
+    val text = receiveUtf8Body(maxBytes, "BigQuery export request is too large")
     return try {
         bigQueryExportRequestJson.decodeFromString<T>(text)
     } catch (_: SerializationException) {
