@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -451,12 +452,53 @@ test("dev deploy explicitly sets the dashboard image from the selected build", (
 
   const verify = workflow.jobs["deploy-dev"].steps.at(-1);
   assert.equal(verify.env.IMAGE, deploy.env.IMAGE);
-  assert.match(
-    verify.run,
-    /nais app status lumi-dashboard .*--environment dev-gcp/,
-  );
-  assert.match(verify.run, /\.image == \$expected/);
-  assert.match(verify.run, /\.readyInstances == \.desiredInstances/);
+  assert.match(verify.run, /app=\(lumi-dashboard .*--environment dev-gcp/);
+});
+
+test("dev deploy waits for the requested version and keeps failure details private", () => {
+  const verify = workflow.jobs["deploy-dev"].steps.at(-1);
+  const script = `
+    sleep() { :; }
+    nais() {
+      case "$2" in
+        status) echo "$STATUS" ;;
+        issues) echo '[{"severity":"ERROR","message":"Forbidden by policy: private details"}]' ;;
+        events) echo '{"events":[{"kind":"Failed","message":"private details"}]}' ;;
+        *) exit 2 ;;
+      esac
+    }
+    ${verify.run}`;
+  const ready = {
+    image: "dashboard:new",
+    readyInstances: 1,
+    desiredInstances: 1,
+  };
+  const old = { ...ready, image: "dashboard:old" };
+  for (const groups of [
+    [ready],
+    [old],
+    [old, ready],
+    [{ ...ready, readyInstances: 0 }],
+    [{ ...ready, desiredInstances: 0, readyInstances: 0 }],
+    [],
+  ]) {
+    const result = spawnSync("bash", ["-e", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        IMAGE: "dashboard:new@sha256:abc",
+        STATUS: JSON.stringify({ instanceGroups: groups }),
+      },
+    });
+    const success = groups.length === 1 && groups[0] === ready;
+    assert.equal(result.status, success ? 0 : 1, result.stderr);
+    assert.doesNotMatch(result.stdout, /private details/);
+    if (!success) {
+      assert.match(result.stdout, /forbidden/);
+      assert.match(result.stdout, /Failed/);
+      assert.match(result.stdout, /::error::/);
+    }
+  }
 });
 
 test("dashboard prod deploy applies the alert rules with the app manifest", () => {

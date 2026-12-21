@@ -322,9 +322,9 @@ jobs:
         run: |
           # Nais status returns repository:tag without the digest.
           expected="${IMAGE%@*}"
-          for attempt in {1..24}; do
-            if status=$(nais app status lumi-dashboard --team team-esyfo --environment dev-gcp --output json); then
-              jq -c '.instanceGroups[] | {image, readyInstances, desiredInstances}' <<< "$status"
+          app=(lumi-dashboard --team team-esyfo --environment dev-gcp --output json)
+          for _ in {1..24}; do
+            if status=$(nais app status "${app[@]}"); then
               if jq -e --arg expected "$expected" '
                 .instanceGroups | length == 1 and
                 (.[0] | .image == $expected and .desiredInstances > 0 and .readyInstances == .desiredInstances)
@@ -335,6 +335,16 @@ jobs:
             fi
             sleep 5
           done
+          # Keep free-form messages and instance details out of public logs.
+          jq -c '.instanceGroups[]? | {image, readyInstances, desiredInstances}' <<< "$status"
+          jq -c '.rollout? | select(.) | {severity, reason}' <<< "$status"
+          if issues=$(nais app issues "${app[@]}" --issuetype WORKLOAD_PROBLEM); then
+            jq -c '{problems: [.[]? | {severity, categories: ([.message | ascii_downcase |
+              scan("invalid|forbidden|conflict|timeout|quota|webhook|synchronization|ingress|deployment|replicaset|image|secret|azure|policy")] | unique)}]}' <<< "$issues"
+          fi
+          if events=$(nais app events "${app[@]}" --limit 10); then
+            jq -c '.events[]? | {triggeredAt, type, kind, count}' <<< "$events"
+          fi
           echo "::error::Could not confirm $expected in dev-gcp"
           exit 1
 
