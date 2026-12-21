@@ -27,7 +27,7 @@ import {
   rowSummary,
 } from "./format";
 import { ProblemList } from "./ProblemList";
-import { SurveySummary } from "./SurveyScope";
+import { countLabel, SurveySummary } from "./SurveyScope";
 import { useFocusAfterLoading } from "./useFocusAfterLoading";
 
 type RunView = {
@@ -103,6 +103,7 @@ export function StatusPanel({
   team,
   status,
   destination,
+  hasUnavailableText,
   onRun,
   runPending,
   runError,
@@ -111,6 +112,7 @@ export function StatusPanel({
   team: string;
   status: BigQueryExportStatus;
   destination: BigQueryExportDestination;
+  hasUnavailableText: boolean;
   onRun: () => void;
   runPending: boolean;
   runError: string | null;
@@ -136,6 +138,12 @@ export function StatusPanel({
     runRequested.current = false;
     headingRef.current?.focus();
   }, [busy]);
+  const freeTextSurveys = status.freeTextAvailable
+    ? destination.freeTextSurveys
+    : [];
+  const showTextCount =
+    freeTextSurveys.length > 0 ||
+    (status.freeTextAvailable && status.freeTextEligibleSurveys.length > 0);
   const datasetName = `${destination.projectId}.${destination.datasetId}`;
   const failedCode =
     destination.lastRun?.status === "FAILED"
@@ -179,13 +187,15 @@ export function StatusPanel({
             <SurveySummary
               team={team}
               selected={destination.selectedSurveys ?? null}
+              freeTextSurveys={freeTextSurveys}
             />
           </Fact>
           <Fact label="Innhold">
-            Siste 12 måneder · Fritekst{" "}
-            {destination.includeFreeText && status.freeTextAvailable
-              ? "på"
-              : "av"}
+            Siste 12 måneder
+            {showTextCount &&
+              (freeTextSurveys.length > 0
+                ? ` · Fritekst fra ${countLabel(freeTextSurveys.length)}`
+                : " · Ingen fritekst valgt")}
           </Fact>
           <Fact label="Datasett">
             <HStack gap="space-4" align="center" wrap>
@@ -243,18 +253,19 @@ export function StatusPanel({
           </HStack>
           <ActionError>{runError}</ActionError>
         </div>
-        {destination.includeFreeText &&
-          (status.freeTextAvailable ? (
-            <Alert variant="info" size="small">
-              Alle med tilgang til svarverdier kan lese friteksten. Del bare et
-              avgrenset view uten fritekst utenfor teamet.
-            </Alert>
-          ) : (
-            <Alert variant="info" size="small">
-              Lumi har stengt fritekst for teamet. Teksten fjernes fra
-              svarverdier ved neste vellykkede oppdatering.
-            </Alert>
-          ))}
+        {freeTextSurveys.length > 0 && (
+          <Alert variant="info" size="small">
+            Alle med tilgang til svarverdier kan lese friteksten. Del bare et
+            avgrenset view uten fritekst utenfor teamet.
+          </Alert>
+        )}
+        {hasUnavailableText && (
+          <Alert variant="warning" size="small">
+            {status.freeTextAvailable
+              ? "Noen fritekstvalg gjelder surveyer som ikke lenger har tekstfelt. Åpne «Velg surveyer» for å fjerne valgene."
+              : "Lumi har stengt fritekst for teamet. Teksten fjernes fra svarverdier ved neste vellykkede oppdatering. Åpne «Velg surveyer» for å fjerne tidligere valg."}
+          </Alert>
+        )}
       </VStack>
     </Box>
   );

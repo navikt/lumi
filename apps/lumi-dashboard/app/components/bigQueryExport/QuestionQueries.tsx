@@ -18,6 +18,7 @@ import { fetchExportQuestions } from "~/server/actions/fetchStats";
 import {
   type BigQueryExportDestination,
   type BigQuerySurvey,
+  includesFreeText,
   surveyKey,
 } from "~/types/bigQueryExport";
 import { ExternalLink, ExternalLinkButton } from "./ExternalLink";
@@ -292,7 +293,7 @@ function SubmissionQuery({
           Kjør spørringen i BigQuery. Du får én rad per spørsmål i samme
           rekkefølge som svarene ble sendt inn. Flervalg står samlet. Datosvar
           er utelatt.{" "}
-          {destination.includeFreeText
+          {includesFreeText(destination, survey)
             ? "Spørringen viser fritekst og er bare til intern bruk."
             : "Fritekstsvar vises som NULL."}
         </BodyShort>

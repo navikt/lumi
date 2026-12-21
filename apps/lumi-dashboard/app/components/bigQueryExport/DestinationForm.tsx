@@ -36,11 +36,11 @@ import {
   GCP_PROJECT_ID_PATTERN,
   MAX_SELECTED_SURVEYS,
   sameSurveys,
+  surveyKey,
 } from "~/types/bigQueryExport";
 import { writeErrorText } from "~/utils/publicDemo";
-import { ExternalLink } from "./ExternalLink";
 import { ActionFeedback, LiveRegion } from "./Feedback";
-import { LUMI_SLACK_URL, RATE_LIMIT_TEXT } from "./format";
+import { RATE_LIMIT_TEXT } from "./format";
 import { ProblemList } from "./ProblemList";
 import { bigQueryExportQueryKey } from "./queryKey";
 import { SetupSql, type SqlTarget } from "./SetupSql";
@@ -58,7 +58,7 @@ const FAILURE_TEXTS: Record<BigQueryExportFailureReason, string> = {
 export interface DestinationValues {
   projectId: string;
   datasetId: string;
-  includeFreeText: boolean;
+  freeTextSurveys: BigQuerySurvey[];
   selectedSurveys: BigQuerySurvey[] | null;
 }
 
@@ -68,7 +68,7 @@ function sameValues(a: DestinationValues, b: DestinationValues): boolean {
   return (
     a.projectId === b.projectId &&
     a.datasetId === b.datasetId &&
-    a.includeFreeText === b.includeFreeText &&
+    sameSurveys(a.freeTextSurveys, b.freeTextSurveys) &&
     sameSurveys(a.selectedSurveys, b.selectedSurveys)
   );
 }
@@ -140,18 +140,26 @@ export function DestinationForm({
   // Follow the saved destination when it changes outside this form, as long
   // as the user has not edited the form.
   const [synced, setSynced] = useState(initial);
+  const [confirmedReaders, setConfirmedReaders] = useState(false);
   if (!sameValues(initial, synced)) {
     setSynced(initial);
+    setConfirmedReaders(false);
     if (sameValues(values, synced)) setValues(initial);
-    else if (!sameSurveys(initial.selectedSurveys, synced.selectedSurveys))
-      setValues({ ...values, selectedSurveys: initial.selectedSurveys });
+    else if (
+      !sameSurveys(initial.selectedSurveys, synced.selectedSurveys) ||
+      !sameSurveys(initial.freeTextSurveys, synced.freeTextSurveys)
+    )
+      setValues({
+        ...values,
+        selectedSurveys: initial.selectedSurveys,
+        freeTextSurveys: initial.freeTextSurveys,
+      });
   }
   const [touched, setTouched] = useState({
     projectId: false,
     datasetId: false,
   });
   const [submitted, setSubmitted] = useState(false);
-  const [confirmedReaders, setConfirmedReaders] = useState(false);
   const projectRef = useRef<HTMLInputElement>(null);
   const datasetRef = useRef<HTMLInputElement>(null);
   const savedMessageRef = useRef<HTMLDivElement>(null);
@@ -173,20 +181,51 @@ export function DestinationForm({
     ? undefined
     : "Bruk bare bokstaver, tall og understrek, høyst 100 tegn.";
   const inputsValid = !projectError && !datasetError;
-  // The API refuses free text the team may not export, also when an
-  // existing destination still has it. Saving then turns it off.
-  const includeFreeText = status.freeTextAvailable && values.includeFreeText;
-  const next: DestinationValues = {
-    ...values,
-    includeFreeText,
-  };
+  const eligible = status.freeTextAvailable
+    ? status.freeTextEligibleSurveys
+    : [];
+  const eligibleKeys = new Set(eligible.map(surveyKey));
+  const savedKeys = new Set(initial.freeTextSurveys.map(surveyKey));
+  const selectedKeys = new Set(values.freeTextSurveys.map(surveyKey));
+  const removedText = initial.freeTextSurveys.some(
+    (item) => !selectedKeys.has(surveyKey(item)),
+  );
+  const addsText = values.freeTextSurveys.some(
+    (item) => !savedKeys.has(surveyKey(item)),
+  );
   const needsConfirmation =
-    includeFreeText && (!initial.includeFreeText || datasetChanged);
+    selectedKeys.size > 0 && (addsText || datasetChanged);
+  // Previously opted-in surveys can lose their last text field. They can
+  // stay in the same dataset, but may not be added again or moved.
+  const unavailable = values.freeTextSurveys.filter(
+    (item) => !eligibleKeys.has(surveyKey(item)),
+  );
+  const mustRemove = unavailable.some(
+    (item) =>
+      !status.freeTextAvailable ||
+      datasetChanged ||
+      !savedKeys.has(surveyKey(item)),
+  );
   const invalidSelection =
     values.selectedSurveys !== null &&
     (values.selectedSurveys.length === 0 ||
       values.selectedSurveys.length > MAX_SELECTED_SURVEYS);
-  const blocked = invalidSelection || (needsConfirmation && !confirmedReaders);
+  const blocked =
+    invalidSelection ||
+    mustRemove ||
+    selectedKeys.size > MAX_SELECTED_SURVEYS ||
+    (needsConfirmation && !confirmedReaders);
+  const updateScope = (
+    selectedSurveys: BigQuerySurvey[] | null,
+    freeTextSurveys: BigQuerySurvey[],
+  ) => {
+    const included = selectedSurveys && new Set(selectedSurveys.map(surveyKey));
+    const kept = included
+      ? freeTextSurveys.filter((item) => included.has(surveyKey(item)))
+      : freeTextSurveys;
+    if (!sameSurveys(kept, values.freeTextSurveys)) setConfirmedReaders(false);
+    setValues({ ...values, selectedSurveys, freeTextSurveys: kept });
+  };
   const sqlTarget: SqlTarget = {
     projectId: values.projectId,
     datasetId: values.datasetId,
@@ -242,7 +281,7 @@ export function DestinationForm({
   const verifiedOk =
     verification?.data?.ok === true && verification.data.value.ok;
   const saveResult =
-    save.variables && sameValues(save.variables, next) ? save : undefined;
+    save.variables && sameValues(save.variables, values) ? save : undefined;
 
   // A failed server-side recheck supersedes the earlier green check.
   const rejected =
@@ -278,7 +317,7 @@ export function DestinationForm({
     if (mode === "setup") {
       verify.reset();
       save.reset();
-      updated.includeFreeText = false;
+      updated.freeTextSurveys = [];
       rememberTarget(team, updated);
     }
     setValues(updated);
@@ -299,7 +338,7 @@ export function DestinationForm({
     setSubmitted(true);
     if (!inputsValid) return focusFirstInvalidField();
     if (blocked || save.isPending || (mode === "setup" && !ready)) return;
-    save.mutate(next);
+    save.mutate(values);
   };
 
   const fields = (
@@ -345,74 +384,91 @@ export function DestinationForm({
 
   const sql = <SetupSql target={sqlTarget} inputsValid={inputsValid} />;
 
-  const scope = (
-    <SurveyScope
-      team={team}
-      editing={mode === "edit"}
-      disabled={save.isPending}
-      initial={initial.selectedSurveys}
-      selected={values.selectedSurveys}
-      onChange={(selectedSurveys) => setValues({ ...values, selectedSurveys })}
-    />
-  );
-
-  const freeText = status.freeTextAvailable ? (
-    <div>
-      <Checkbox
-        checked={values.includeFreeText}
-        disabled={save.isPending}
-        onChange={(event) => {
-          setConfirmedReaders(false);
-          setValues({ ...values, includeFreeText: event.target.checked });
-        }}
-        description="Alle med tilgang til svarverdier kan da lese friteksten. Den kan inneholde navn og helseopplysninger."
-      >
-        Ta med fritekstsvar
-      </Checkbox>
-      <LiveRegion gap="space-8">
-        {values.includeFreeText && (
-          <VStack gap="space-8">
-            <InlineMessage status="warning" size="small">
-              Lumi maskerer bare kjente mønstre som fødselsnummer. Sjekk at
-              PVK-en og behandlingen i Behandlingskatalogen dekker fritekst. Del
-              bare et avgrenset view uten fritekst utenfor teamet.
-            </InlineMessage>
-            {needsConfirmation && (
-              <Checkbox
-                size="small"
-                disabled={save.isPending}
-                checked={confirmedReaders}
-                onChange={(event) => setConfirmedReaders(event.target.checked)}
-              >
-                Jeg har sjekket hvem som har tilgang til svarverdier
-              </Checkbox>
-            )}
-          </VStack>
-        )}
-      </LiveRegion>
-    </div>
-  ) : (
-    <BodyShort size="small">
-      Fritekst kan ikke eksporteres for teamet ennå. Ta kontakt i{" "}
-      <ExternalLink href={LUMI_SLACK_URL}>#lumi</ExternalLink> hvis teamet
-      trenger fritekst og har en PVK som dekker fritekst i BigQuery.
-    </BodyShort>
-  );
-
   const content = (
     <VStack gap="space-12">
-      {scope}
-      {freeText}
+      <SurveyScope
+        team={team}
+        editing={mode === "edit"}
+        disabled={save.isPending}
+        initial={initial.selectedSurveys}
+        selected={values.selectedSurveys}
+        eligible={eligible}
+        freeTextSurveys={values.freeTextSurveys}
+        onFreeTextChange={(text) => updateScope(values.selectedSurveys, text)}
+        onChange={(selected) => updateScope(selected, values.freeTextSurveys)}
+      />
+      {unavailable.length > 0 && (
+        <Box background="warning-soft" borderRadius="8" padding="space-12">
+          <VStack
+            gap="space-8"
+            align="start"
+            style={{ overflowWrap: "anywhere" }}
+          >
+            <BodyShort size="small">
+              Du kan ikke lenger velge fritekst for disse surveyene.
+              {mustRemove
+                ? " Fjern valgene før du lagrer."
+                : " Tidligere valg gjelder til du fjerner dem."}
+            </BodyShort>
+            {unavailable.map((item) => (
+              <HStack key={surveyKey(item)} wrap gap="space-8" align="center">
+                <BodyShort size="small">
+                  {item.app} / {item.surveyId}
+                </BodyShort>
+                <Button
+                  variant="secondary"
+                  size="xsmall"
+                  aria-label={`Fjern fritekst fra ${item.surveyId} i ${item.app}`}
+                  type="button"
+                  disabled={save.isPending}
+                  onClick={() =>
+                    updateScope(
+                      values.selectedSurveys,
+                      values.freeTextSurveys.filter(
+                        (other) => surveyKey(other) !== surveyKey(item),
+                      ),
+                    )
+                  }
+                >
+                  Fjern fritekst
+                </Button>
+              </HStack>
+            ))}
+          </VStack>
+        </Box>
+      )}
+      {selectedKeys.size > MAX_SELECTED_SURVEYS && (
+        <InlineMessage status="error" size="small">
+          Du kan ta med fritekst fra opptil {MAX_SELECTED_SURVEYS} surveyer.
+        </InlineMessage>
+      )}
       <BodyShort size="small">
-        Lumi tar med svar fra de siste 12 månedene.{" "}
-        {!includeFreeText && (
-          <>
-            Fritekst er av. En rad med typen TEXT viser at feltet er besvart,
-            men selve teksten er NULL.
-          </>
-        )}
+        Lumi tar med svar fra de siste 12 månedene.
       </BodyShort>
     </VStack>
+  );
+
+  const textWarning = selectedKeys.size > unavailable.length && (
+    <LiveRegion gap="space-8">
+      <VStack gap="space-8">
+        <InlineMessage status="warning" size="small">
+          Fritekst kan inneholde navn og helseopplysninger. Lumi maskerer bare
+          kjente mønstre som fødselsnummer. Sjekk at PVK-en og behandlingen i
+          Behandlingskatalogen dekker fritekst. Del bare et avgrenset view uten
+          fritekst utenfor teamet.
+        </InlineMessage>
+        {needsConfirmation && (
+          <Checkbox
+            size="small"
+            disabled={save.isPending}
+            checked={confirmedReaders}
+            onChange={(event) => setConfirmedReaders(event.target.checked)}
+          >
+            Jeg har sjekket hvem som har tilgang til svarverdier
+          </Checkbox>
+        )}
+      </VStack>
+    </LiveRegion>
   );
 
   const verificationFeedback = feedbackForVerification(verification, sqlTarget);
@@ -423,11 +479,11 @@ export function DestinationForm({
   });
 
   if (mode === "edit") {
-    const changed = !sameValues(next, initial);
+    const changed = !sameValues(values, initial);
     const deleteWarning = datasetChanged
       ? `Når du lagrer, sletter Lumi tabellene i ${initial.projectId}.${initial.datasetId}. Views, dataprodukter, Metabase-spørsmål og datafortellinger som bruker dem, slutter å virke.`
-      : initial.includeFreeText && !includeFreeText
-        ? "Lumi fjerner friteksten fra svarverdier ved neste vellykkede oppdatering."
+      : removedText
+        ? "Lumi fjerner friteksten fra svarverdier for surveyene du har valgt bort ved neste vellykkede oppdatering."
         : null;
 
     return (
@@ -437,6 +493,7 @@ export function DestinationForm({
         {datasetChanged && (
           <ReadMore header="Opprett et nytt datasett">{sql}</ReadMore>
         )}
+        {textWarning}
         {deleteWarning && (
           <InlineMessage status="warning" size="small" id={warningId}>
             {deleteWarning}
@@ -501,6 +558,7 @@ export function DestinationForm({
           Velg innhold og start
         </Heading>
         {content}
+        {textWarning}
         <BodyLong size="small">
           Oppdater teamets kopi av E726 og behandlingen i Behandlingskatalogen
           før dere starter.

@@ -71,7 +71,7 @@ function renderQuestions(
           createdAt: exportedAt,
           updatedAt: exportedAt,
           lastSuccessAt: exportedAt,
-          includeFreeText: false,
+          freeTextSurveys: [],
           runState: "IDLE",
           stopping: false,
           ...overrides,
@@ -145,7 +145,10 @@ describe("QuestionQueries", () => {
       { app: "bro-frontend", surveyId: "kvittering" },
       { app: "annet", surveyId: "kartlegging" },
     ];
-    renderQuestions({ selectedSurveys, includeFreeText: true });
+    renderQuestions({
+      selectedSurveys,
+      freeTextSurveys: selectedSurveys.slice(0, 1),
+    });
     fireEvent.change(screen.getByRole("combobox", { name: "App" }), {
       target: { value: "bro-frontend" },
     });
@@ -178,6 +181,7 @@ describe("QuestionQueries", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Vis hele besvarelsen" }),
     );
+    expect(screen.getByText(/Fritekstsvar vises som NULL/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /Innsendings-ID/ })).toHaveValue(
       "",
     );

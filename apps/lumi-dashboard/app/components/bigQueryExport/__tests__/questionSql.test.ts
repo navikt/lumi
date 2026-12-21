@@ -71,7 +71,7 @@ ${filter};`);
 });
 
 describe("submissionSql", () => {
-  const destination = { ...target, includeFreeText: false };
+  const destination = { ...target, freeTextSurveys: [] };
 
   it("keeps a single response from one snapshot, in answer and choice order", () => {
     const sql = submissionSql(destination, rating);
@@ -98,10 +98,17 @@ describe("submissionSql", () => {
 
   it("accepts a specific submission and only reads text when enabled", () => {
     const id = "0123456789ABCDEF".repeat(2);
-    const enabled = { ...target, includeFreeText: true };
+    const enabled = { ...target, freeTextSurveys: [rating] };
     const sql = submissionSql(enabled, rating, id);
     expect(sql).toContain(`AND innsending_id = '${id.toLowerCase()}'`);
     expect(sql).toContain("WHEN 'TEXT' THEN fritekst");
+    for (const other of [
+      { ...rating, app: "other" },
+      { ...rating, surveyId: "other" },
+    ]) {
+      expect(submissionSql(enabled, other)).toContain("WHEN 'TEXT' THEN NULL");
+      expect(submissionSql(enabled, other)).not.toContain("fritekst");
+    }
     const weekly = questionSql(enabled, rating, "intern");
     expect(weekly?.counts).not.toMatch(/innsending_id|fritekst/i);
     expect(weekly?.view).not.toMatch(/innsending_id|fritekst/i);

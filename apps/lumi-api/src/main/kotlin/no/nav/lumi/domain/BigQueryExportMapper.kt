@@ -55,7 +55,7 @@ data class BigQueryExportMappedSubmission(
  */
 class BigQueryExportMapper(
     pseudonymKey: ByteArray,
-    private val includeFreeText: Boolean,
+    private val freeTextSurveys: Set<BigQuerySurvey>,
     exportedAt: Instant,
     private val sensitiveDataFilter: SensitiveDataFilter = SensitiveDataFilter.DEFAULT,
 ) {
@@ -85,6 +85,8 @@ class BigQueryExportMapper(
             return null
         }
 
+        // Consent refers to the stored identifiers, before masking or truncating IDs for export.
+        val includeFreeText = freeTextSurveys.isNotEmpty() && BigQuerySurvey(row.app, row.surveyId) in freeTextSurveys
         val context = root["context"] as? JsonObject
         val submission = SubmissionFacts(
             innsendingId = pseudonym(row.feedbackId),

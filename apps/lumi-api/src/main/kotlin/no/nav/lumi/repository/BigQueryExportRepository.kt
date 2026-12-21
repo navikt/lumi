@@ -79,7 +79,7 @@ class BigQueryExportRepository(
         team: String,
         projectId: String,
         datasetId: String,
-        includeFreeText: Boolean,
+        freeTextSurveys: List<BigQuerySurvey>,
         actor: String,
         now: Instant,
         selectedSurveys: List<BigQuerySurvey>? = null,
@@ -88,9 +88,9 @@ class BigQueryExportRepository(
         currentJdbcConnection().prepareStatement(
             """
                 INSERT INTO bigquery_export.destinations AS d
-                    (team, project_id, dataset_id, include_free_text_in_answers, pseudonym_key,
+                    (team, project_id, dataset_id, free_text_surveys, pseudonym_key,
                      created_by, created_at, updated_by, updated_at, run_requested_at, selected_surveys)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 ON CONFLICT (team) DO UPDATE SET ${changesFrom("EXCLUDED")}
                 WHERE d.stop_requested_at IS NULL
             """.trimIndent(),
@@ -99,7 +99,7 @@ class BigQueryExportRepository(
             statement.setString(1, team)
             statement.setString(2, projectId)
             statement.setString(3, datasetId)
-            statement.setBoolean(4, includeFreeText)
+            statement.setString(4, json.encodeToString(freeTextSurveys))
             statement.setBytes(5, key)
             statement.setString(6, actor)
             statement.setTimestamp(7, timestamp)
@@ -126,7 +126,7 @@ class BigQueryExportRepository(
         team: String,
         projectId: String,
         datasetId: String,
-        includeFreeText: Boolean,
+        freeTextSurveys: List<BigQuerySurvey>,
         actor: String,
         now: Instant,
         selectedSurveys: List<BigQuerySurvey>? = null,
@@ -136,7 +136,7 @@ class BigQueryExportRepository(
             """
                 UPDATE bigquery_export.destinations AS d SET ${changesFrom("n")}
                 FROM (
-                    SELECT ?::varchar AS project_id, ?::varchar AS dataset_id, ?::boolean AS include_free_text_in_answers,
+                    SELECT ?::varchar AS project_id, ?::varchar AS dataset_id, ?::jsonb AS free_text_surveys,
                            ?::bytea AS pseudonym_key, ?::varchar AS updated_by, ?::timestamptz AS updated_at,
                            ?::timestamptz AS run_requested_at, ?::jsonb AS selected_surveys
                 ) AS n
@@ -146,7 +146,7 @@ class BigQueryExportRepository(
             val timestamp = Timestamp.from(now)
             statement.setString(1, projectId)
             statement.setString(2, datasetId)
-            statement.setBoolean(3, includeFreeText)
+            statement.setString(3, json.encodeToString(freeTextSurveys))
             statement.setBytes(4, key)
             statement.setString(5, actor)
             statement.setTimestamp(6, timestamp)
@@ -449,7 +449,7 @@ class BigQueryExportRepository(
         team = getString("team"),
         projectId = getString("project_id"),
         datasetId = getString("dataset_id"),
-        includeFreeText = getBoolean("include_free_text_in_answers"),
+        freeTextSurveys = json.decodeFromString<List<BigQuerySurvey>>(getString("free_text_surveys")),
         selectedSurveys = getString("selected_surveys")?.let { json.decodeFromString<List<BigQuerySurvey>>(it) },
         pseudonymKey = getBytes("pseudonym_key"),
         createdAt = getTimestamp("created_at").toInstant(),
@@ -502,12 +502,12 @@ class BigQueryExportRepository(
             val moved = "(d.project_id <> $new.project_id OR d.dataset_id <> $new.dataset_id)"
             // Clearing the run start invalidates a late result for the old selection. The last
             // successful snapshot and key still belong to this dataset until the next export.
-            val changed = "($moved OR d.include_free_text_in_answers <> $new.include_free_text_in_answers " +
+            val changed = "($moved OR d.free_text_surveys <> $new.free_text_surveys " +
                 "OR d.selected_surveys IS DISTINCT FROM $new.selected_surveys)"
             return """
                 project_id = $new.project_id,
                 dataset_id = $new.dataset_id,
-                include_free_text_in_answers = $new.include_free_text_in_answers,
+                free_text_surveys = $new.free_text_surveys,
                 selected_surveys = $new.selected_surveys,
                 updated_by = $new.updated_by,
                 updated_at = $new.updated_at,
@@ -527,7 +527,7 @@ class BigQueryExportRepository(
         }
 
         private const val DESTINATION_COLUMNS =
-            "team, project_id, dataset_id, include_free_text_in_answers, pseudonym_key, created_at, updated_at, " +
+            "team, project_id, dataset_id, free_text_surveys, pseudonym_key, created_at, updated_at, " +
                 "run_requested_at, last_run_started_at, last_run_finished_at, last_run_status, " +
                 "last_run_error_code, consecutive_failures, last_success_at, last_success_rows::text AS last_success_rows, " +
                 "pending_job_ids, stop_requested_at, stop_attempted_at, selected_surveys::text AS selected_surveys, " +

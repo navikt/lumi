@@ -1,13 +1,14 @@
-import { MOCK_EMPTY_TEAM } from "~/mock/mockData";
+import { getMockSurveysByApp, MOCK_EMPTY_TEAM } from "~/mock/mockData";
 import {
   BIGQUERY_DATASET_ID_PATTERN,
   type BigQueryExportDestination,
   type BigQueryExportProblem,
+  BigQueryExportSaveSchema,
   type BigQueryExportStatus,
   type BigQuerySurvey,
-  BigQuerySurveySelectionSchema,
   GCP_PROJECT_ID_PATTERN,
   sameSurveys,
+  surveyKey,
 } from "~/types/bigQueryExport";
 
 /**
@@ -35,7 +36,7 @@ const DEFAULT_FREE_TEXT_TEAMS = ["team-esyfo"];
 interface MockDestination {
   projectId: string;
   datasetId: string;
-  includeFreeText: boolean;
+  freeTextSurveys: BigQuerySurvey[];
   selectedSurveys: BigQuerySurvey[] | null;
   createdAt: string;
   updatedAt: string;
@@ -141,7 +142,7 @@ function toDto(
   return {
     projectId: destination.projectId,
     datasetId: destination.datasetId,
-    includeFreeText: destination.includeFreeText,
+    freeTextSurveys: destination.freeTextSurveys,
     selectedSurveys: destination.selectedSurveys,
     createdAt: destination.createdAt,
     updatedAt: destination.updatedAt,
@@ -162,7 +163,7 @@ function toDto(
       ? {
           svar: 1_284,
           innsendinger: 512,
-          fritekst: destination.includeFreeText ? 197 : null,
+          fritekst: destination.freeTextSurveys.length ? 197 : null,
         }
       : null,
     nextScheduledRunAt:
@@ -171,6 +172,13 @@ function toDto(
         : nextNight.toISOString(),
     stopping: destination.stopping,
   };
+}
+
+function eligibleSurveys(team: string): BigQuerySurvey[] {
+  if (!freeTextTeams.has(team)) return [];
+  return Object.entries(getMockSurveysByApp(team, true)).flatMap(([app, ids]) =>
+    ids.map((surveyId) => ({ app, surveyId })),
+  );
 }
 
 function status(team: string, now: number): BigQueryExportStatus {
@@ -186,6 +194,7 @@ function status(team: string, now: number): BigQueryExportStatus {
     serviceAccount: available ? SERVICE_ACCOUNT : null,
     suggestedProjectId: available ? projectFor(team) : null,
     freeTextAvailable: freeTextTeams.has(team),
+    freeTextEligibleSurveys: eligibleSurveys(team),
     destination: destination ? toDto(destination, now) : null,
   };
 }
@@ -218,36 +227,39 @@ export function mockBigQueryExportRequest(
   }
   if (path === "" && method === "PUT") {
     const problems = problemsFor(team, input.projectId, input.datasetId);
-    const selection = BigQuerySurveySelectionSchema.safeParse(
-      input.selectedSurveys ?? null,
+    const save = BigQueryExportSaveSchema.safeParse({ ...input, team });
+    if (problems === null || !save.success)
+      return json({ message: "Bad request" }, 400);
+    const { selectedSurveys, freeTextSurveys, projectId, datasetId } =
+      save.data;
+    const existing = destinations.get(team);
+    const sameTarget =
+      existing?.projectId === projectId && existing.datasetId === datasetId;
+    const allowed = new Set(eligibleSurveys(team).map(surveyKey));
+    const previous = new Set(
+      sameTarget ? existing.freeTextSurveys.map(surveyKey) : [],
+    );
+    const added = freeTextSurveys.filter(
+      (survey) => !previous.has(surveyKey(survey)),
     );
     if (
-      problems === null ||
-      !selection.success ||
-      typeof input.includeFreeText !== "boolean" ||
-      (input.includeFreeText && !freeTextTeams.has(team))
-    )
+      (freeTextSurveys.length && !freeTextTeams.has(team)) ||
+      added.some((survey) => !allowed.has(surveyKey(survey)))
+    ) {
       return json({ message: "Bad request" }, 400);
-    if (problems.length > 0) return json({ ok: false, problems }, 422);
-    const existing = destinations.get(team);
-    const selectedSurveys = selection.data;
-    if (
-      (input.includeFreeText || existing?.selectedSurveys) &&
-      input.freeTextInAnswers !== true
-    )
-      return json({ message: "Bad request" }, 400);
+    }
+    if ((!sameTarget || added.length) && problems.length > 0)
+      return json({ ok: false, problems }, 422);
     if (existing) advance(existing, now);
     const timestamp = new Date(now).toISOString();
     const changed =
-      !existing ||
-      existing.projectId !== input.projectId ||
-      existing.datasetId !== input.datasetId ||
-      existing.includeFreeText !== input.includeFreeText ||
+      !sameTarget ||
+      !sameSurveys(existing.freeTextSurveys, freeTextSurveys) ||
       !sameSurveys(existing.selectedSurveys, selectedSurveys);
     destinations.set(team, {
-      projectId: input.projectId as string,
-      datasetId: input.datasetId as string,
-      includeFreeText: input.includeFreeText,
+      projectId,
+      datasetId,
+      freeTextSurveys,
       selectedSurveys,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,

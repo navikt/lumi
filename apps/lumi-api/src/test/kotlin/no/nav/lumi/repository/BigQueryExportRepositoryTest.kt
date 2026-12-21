@@ -30,6 +30,7 @@ class BigQueryExportRepositoryTest : FunSpec({
 
     val repository = BigQueryExportRepository(dataSourceProvider = { TestDatabase.dataSource })
     val now = Instant.parse("2026-10-20T10:00:00Z")
+    val withFreeText = listOf(BigQuerySurvey("web", "s1"))
 
     test("the legacy analysis role and PUBLIC cannot read the export schema") {
         TestDatabase.dataSource.connection.use { connection ->
@@ -83,43 +84,47 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("creates a destination with a random key and a queued first run") {
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
 
         created.pseudonymKey.size shouldBe 32
         created.runRequestedAt shouldBe now
         created.lastRunStatus.shouldBeNull()
 
-        val other = repository.upsert("team-b", "team-b-prod-1234", "lumi", false, "A123456", now)
+        val other = repository.upsert("team-b", "team-b-prod-1234", "lumi", emptyList(), "A123456", now)
         other.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe false
     }
 
     test("keeps the key when settings change and only queues a run when something changed") {
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull()
         repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1, formatVersion = 2))
 
-        val unchanged = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "B234567", now.plusSeconds(10))
+        val unchanged = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "B234567", now.plusSeconds(10))
         unchanged.runRequestedAt.shouldBeNull()
         unchanged.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
 
-        val withText = repository.upsert("team-a", "team-a-prod-1234", "lumi", true, "B234567", now.plusSeconds(20))
-        withText.includeFreeText shouldBe true
+        val withText = repository.upsert("team-a", "team-a-prod-1234", "lumi", withFreeText, "B234567", now.plusSeconds(20))
+        withText.freeTextSurveys shouldBe withFreeText
         withText.runRequestedAt shouldBe now.plusSeconds(20)
         withText.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
     }
 
     test("a legacy replica cannot opt into text alongside answers or consume the format upgrade request") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStarted("team-a", now)
         TestDatabase.dataSource.connection.use { connection ->
-            connection.createStatement().use {
-                it.execute("UPDATE bigquery_export.destinations SET include_free_text = TRUE WHERE team = 'team-a'")
+            for (field in listOf("include_free_text", "include_free_text_in_answers")) {
+                shouldThrow<SQLException> {
+                    connection.createStatement().use {
+                        it.execute("UPDATE bigquery_export.destinations SET $field = TRUE WHERE team = 'team-a'")
+                    }
+                }
+                connection.rollback()
             }
-            connection.commit()
         }
         repository.markSucceeded("team-a", now, now.plusSeconds(2), BigQueryExportRowCounts(3, 1, 1))
         val legacy = repository.findAll().single()
-        legacy.includeFreeText shouldBe false
+        legacy.freeTextSurveys shouldBe emptyList()
         legacy.runRequestedAt.shouldNotBeNull()
         legacy.lastSuccessRows.shouldNotBeNull().formatVersion shouldBe 1
         repository.markStopping("team-a", now.plusSeconds(10))
@@ -128,30 +133,48 @@ class BigQueryExportRepositoryTest : FunSpec({
 
     test("queues only changes in survey selection and keeps the same key when switching back to all") {
         val selected = listOf(BigQuerySurvey("web", "s1"), BigQuerySurvey("app", "s2"))
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now, selected)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now, selected)
         created.selectedSurveys shouldBe selected
         repository.markStarted("team-a", now).shouldNotBeNull().selectedSurveys shouldBe selected
-        val unchanged = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(1), selected)
+        val unchanged = repository.update("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(1), selected)
             .shouldNotBeNull()
         unchanged.runRequestedAt.shouldBeNull()
         unchanged.lastRunStartedAt shouldBe now
 
         val subset = selected.take(1)
-        val restricted = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(2), subset)
+        val restricted = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(2), subset)
         restricted.selectedSurveys shouldBe subset
         restricted.runRequestedAt shouldBe now.plusSeconds(2)
         restricted.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
         restricted.lastRunStartedAt.shouldBeNull()
         repository.markSucceeded("team-a", now, now.plusSeconds(3), BigQueryExportRowCounts(5, 2, formatVersion = 2)) shouldBe false
         repository.markStarted("team-a", now.plusSeconds(3))
-        val all = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(4)).shouldNotBeNull()
+        val all = repository.update("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(4)).shouldNotBeNull()
         all.selectedSurveys.shouldBeNull()
         all.runRequestedAt shouldBe now.plusSeconds(4)
         all.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
     }
 
+    test("changing only the free text pairs queues a fresh run even if the number of pairs is unchanged") {
+        val selected = withFreeText + BigQuerySurvey("mobile", "s1")
+        val first = repository.upsert("team-a", "team-a-prod-1234", "lumi", withFreeText, "A123456", now, selected)
+        repository.markStarted("team-a", now).shouldNotBeNull().freeTextSurveys shouldBe withFreeText
+        val second = selected.takeLast(1)
+        val changed = repository.update("team-a", "team-a-prod-1234", "lumi", second, "A123456", now.plusSeconds(1), selected)
+            .shouldNotBeNull()
+        changed.freeTextSurveys shouldBe second
+        changed.selectedSurveys shouldBe selected
+        changed.runRequestedAt shouldBe now.plusSeconds(1)
+        changed.pseudonymKey.contentEquals(first.pseudonymKey) shouldBe true
+        repository.markSucceeded("team-a", now, now.plusSeconds(2), BigQueryExportRowCounts(2, 1, 1, 2)) shouldBe false
+        repository.markStarted("team-a", now.plusSeconds(3)).shouldNotBeNull().freeTextSurveys shouldBe second
+        val same = repository.upsert("team-a", "team-a-prod-1234", "lumi", second, "A123456", now.plusSeconds(4), selected)
+        same.runRequestedAt.shouldBeNull()
+        same.lastRunStatus shouldBe BigQueryExportRunStatus.RUNNING
+    }
+
     test("a change in text consent invalidates old runs but keeps the last snapshot and pending jobs") {
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", true, "A123456", now)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", withFreeText, "A123456", now)
         val previous = BigQueryExportRowCounts(3, 1, 1, formatVersion = 2)
         repository.markStarted("team-a", now)
         repository.markSucceeded("team-a", now, now.plusSeconds(1), previous) shouldBe true
@@ -160,7 +183,7 @@ class BigQueryExportRepositoryTest : FunSpec({
         repository.addPendingJob("team-a", "lumi_export_svarverdier_1") shouldBe true
         repository.markFailed("team-a", failed, now.plusSeconds(3), BigQueryExportProblemCode.LOAD_FAILED) shouldBe true
 
-        val changed = repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(4)).shouldNotBeNull()
+        val changed = repository.update("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(4)).shouldNotBeNull()
         changed.lastRunStartedAt.shouldBeNull()
         changed.lastRunFinishedAt.shouldBeNull()
         changed.lastRunStatus.shouldBeNull()
@@ -176,11 +199,11 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("moving to another dataset gives a new key and a fresh run history") {
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull()
         repository.markSucceeded("team-a", now.plusSeconds(1), now.plusSeconds(2), BigQueryExportRowCounts(3, 1, formatVersion = 2))
 
-        val moved = repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", false, "A123456", now.plusSeconds(10))
+        val moved = repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", emptyList(), "A123456", now.plusSeconds(10))
 
         moved.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe false
         moved.lastSuccessAt.shouldBeNull()
@@ -193,7 +216,7 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("tracks a run from start to success and from start to failure") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         val started = now.plusSeconds(5)
         repository.markStarted("team-a", started).shouldNotBeNull().let {
             it.lastRunStatus shouldBe BigQueryExportRunStatus.RUNNING
@@ -222,7 +245,7 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("a request made during a run stays queued, and an old run cannot overwrite a newer one") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         val started = now.plusSeconds(5)
         repository.markStarted("team-a", started)
         repository.requestRun("team-a", started.plusSeconds(1)) shouldBe true
@@ -232,7 +255,7 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("remembers jobs that may still replace a table until they are removed") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
 
         // Without an export there is nowhere to remember a job, so it must not be started.
         repository.addPendingJob("team-b", "lumi_export_svar_1") shouldBe false
@@ -247,31 +270,31 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("update changes an existing destination like upsert, and never creates or revives one") {
-        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        val created = repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull()
 
-        repository.update("team-a", "team-a-prod-1234", "lumi", true, "B234567", now.plusSeconds(10)).shouldNotBeNull().let {
-            it.includeFreeText shouldBe true
+        repository.update("team-a", "team-a-prod-1234", "lumi", withFreeText, "B234567", now.plusSeconds(10)).shouldNotBeNull().let {
+            it.freeTextSurveys shouldBe withFreeText
             it.runRequestedAt shouldBe now.plusSeconds(10)
             it.lastRunStartedAt.shouldBeNull()
             it.teamLastRunStartedAt shouldBe now.plusSeconds(1)
             it.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe true
         }
-        repository.update("team-a", "team-a-prod-1234", "lumi_ny", true, "B234567", now.plusSeconds(20)).shouldNotBeNull().let {
+        repository.update("team-a", "team-a-prod-1234", "lumi_ny", withFreeText, "B234567", now.plusSeconds(20)).shouldNotBeNull().let {
             it.datasetId shouldBe "lumi_ny"
             it.lastRunStartedAt.shouldBeNull()
             it.pseudonymKey.contentEquals(created.pseudonymKey) shouldBe false
         }
 
-        repository.update("team-b", "team-b-prod-1234", "lumi", false, "A123456", now).shouldBeNull()
+        repository.update("team-b", "team-b-prod-1234", "lumi", emptyList(), "A123456", now).shouldBeNull()
         repository.find("team-b").shouldBeNull()
         repository.markStopping("team-a", now.plusSeconds(30)) shouldBe true
-        repository.update("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(40)).shouldBeNull()
+        repository.update("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(40)).shouldBeNull()
         repository.find("team-a").shouldNotBeNull().datasetId shouldBe "lumi_ny"
     }
 
     test("a destination that is not stopping is only deleted when asked to directly") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
 
         repository.delete("team-a", onlyIfStopping = true) shouldBe false
         repository.markStopping("team-a", now) shouldBe true
@@ -280,7 +303,7 @@ class BigQueryExportRepositoryTest : FunSpec({
     }
 
     test("a stopping export queues and starts nothing, and keeps its settings until it is deleted") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStopping("team-a", now.plusSeconds(1)) shouldBe true
         repository.markStopping("team-a", now.plusSeconds(2)) shouldBe true
         repository.markStopping("team-b", now) shouldBe false
@@ -291,7 +314,7 @@ class BigQueryExportRepositoryTest : FunSpec({
         repository.requestRun("team-a", now.plusSeconds(3)) shouldBe false
         repository.markStarted("team-a", now.plusSeconds(3)).shouldBeNull()
         // A save that comes after the stop changes nothing, and gets the stopping export back.
-        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", true, "B234567", now.plusSeconds(4)) shouldBe stopping
+        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", withFreeText, "B234567", now.plusSeconds(4)) shouldBe stopping
 
         repository.markStopAttemptFailed("team-a", now.plusSeconds(5))
         repository.find("team-a").shouldNotBeNull().stopAttemptedAt shouldBe now.plusSeconds(5)
@@ -310,33 +333,33 @@ class BigQueryExportRepositoryTest : FunSpec({
             }
         }
 
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
-        repository.update("team-a", "team-a-prod-1234", "lumi_ny", false, "B234567", now.plusSeconds(1))
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
+        repository.update("team-a", "team-a-prod-1234", "lumi_ny", emptyList(), "B234567", now.plusSeconds(1))
         repository.markStopping("team-a", now.plusSeconds(2)) shouldBe true
         identities() shouldBe ("A123456" to "B234567")
 
         repository.delete("team-a", onlyIfStopping = true) shouldBe true
         identities().shouldBeNull()
-        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", false, "C345678", now.plusSeconds(3))
+        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", emptyList(), "C345678", now.plusSeconds(3))
         identities() shouldBe ("C345678" to "C345678")
     }
 
     test("the latest run start per team stays when the export is moved, stopped and set up again") {
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now)
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now)
         repository.markStarted("team-a", now.plusSeconds(5)).shouldNotBeNull().teamLastRunStartedAt shouldBe now.plusSeconds(5)
 
-        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", false, "A123456", now.plusSeconds(10)).let { moved ->
+        repository.upsert("team-a", "team-a-prod-1234", "lumi_ny", emptyList(), "A123456", now.plusSeconds(10)).let { moved ->
             moved.lastRunStartedAt.shouldBeNull()
             moved.teamLastRunStartedAt shouldBe now.plusSeconds(5)
         }
         repository.delete("team-a") shouldBe true
-        repository.upsert("team-a", "team-a-prod-1234", "lumi", false, "A123456", now.plusSeconds(20))
+        repository.upsert("team-a", "team-a-prod-1234", "lumi", emptyList(), "A123456", now.plusSeconds(20))
             .teamLastRunStartedAt shouldBe now.plusSeconds(5)
 
         // An older start never replaces a newer one.
         repository.markStarted("team-a", now.plusSeconds(1)).shouldNotBeNull().teamLastRunStartedAt shouldBe now.plusSeconds(5)
         repository.find("team-a").shouldNotBeNull().teamLastRunStartedAt shouldBe now.plusSeconds(5)
-        repository.upsert("team-b", "team-b-prod-1234", "lumi", false, "A123456", now).teamLastRunStartedAt.shouldBeNull()
+        repository.upsert("team-b", "team-b-prod-1234", "lumi", emptyList(), "A123456", now).teamLastRunStartedAt.shouldBeNull()
     }
 
     test("requesting a run without a destination reports that nothing was queued") {

@@ -47,12 +47,13 @@ const base: BigQueryExportStatus = {
   serviceAccount: "lumi-api@nais-dev.iam.gserviceaccount.com",
   suggestedProjectId: project,
   freeTextAvailable: true,
+  freeTextEligibleSurveys: [],
   destination: null,
 };
 const destination: BigQueryExportDestination = {
   projectId: project,
   datasetId: "lumi",
-  includeFreeText: false,
+  freeTextSurveys: [],
   createdAt: "2026-10-20T10:00:00Z",
   updatedAt: "2026-10-20T10:00:00Z",
   runState: "IDLE",
@@ -66,6 +67,11 @@ const destination: BigQueryExportDestination = {
   nextScheduledRunAt: "2099-01-01T00:00:00Z",
   stopping: false,
 };
+const first = { app: "soknad", surveyId: "kvittering" };
+const second = { app: "innsyn", surveyId: "kvittering" };
+const withText = { ...base, freeTextEligibleSurveys: [first] };
+const textLabel = "Ta med fritekst fra kvittering i soknad";
+const confirmLabel = "Jeg har sjekket hvem som har tilgang til svarverdier";
 const active: BigQueryExportStatus = { ...base, destination };
 
 function withDestination(
@@ -416,9 +422,10 @@ describe("BigQueryExportView", () => {
     expect(
       await screen.findByText(/Lumi har registrert svar fra 3 surveyer/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/siste 12 månedene/)).toHaveTextContent(
-      /Fritekst er av/,
-    );
+    expect(screen.getByText(/siste 12 månedene/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: /Ta med fritekst/ }),
+    ).toBeNull();
     const start = screen.getByRole("button", { name: "Start eksporten" });
     fireEvent.click(screen.getByRole("radio", { name: "Velg surveyer" }));
     expect(start).toBeDisabled();
@@ -440,7 +447,7 @@ describe("BigQueryExportView", () => {
           team,
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: false,
+          freeTextSurveys: [],
           freeTextInAnswers: true,
           selectedSurveys: [{ app: "soknad", surveyId: "kvittering" }],
         },
@@ -496,7 +503,7 @@ describe("BigQueryExportView", () => {
       expanded: false,
     });
     expect(toggle).toHaveAccessibleDescription(
-      /bytt datasett eller slå fritekst av og på/,
+      /Start og stopp eksport per survey eller bytt datasett/,
     );
     expect(settings.queryByRole("radio")).toBeNull();
     toggle.focus();
@@ -548,7 +555,7 @@ describe("BigQueryExportView", () => {
           team,
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: false,
+          freeTextSurveys: [],
           freeTextInAnswers: true,
           selectedSurveys: [{ app: "app", surveyId: "b" }],
         },
@@ -583,21 +590,17 @@ describe("BigQueryExportView", () => {
     expect(screen.getByRole("checkbox", { name: "gammel" })).toBeChecked();
     const save = screen.getByRole("button", { name: "Lagre endringer" });
     expect(save).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    );
-    expect(save).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: /Jeg har sjekket hvem/ }),
-    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Datasett/ }), {
+      target: { value: "lumi_ny" },
+    });
     fireEvent.click(save);
     await waitFor(() =>
       expect(saveBigQueryExport).toHaveBeenCalledWith({
         data: {
           team,
           projectId: project,
-          datasetId: "lumi",
-          includeFreeText: true,
+          datasetId: "lumi_ny",
+          freeTextSurveys: [],
           freeTextInAnswers: true,
           selectedSurveys,
         },
@@ -605,54 +608,150 @@ describe("BigQueryExportView", () => {
     );
   });
 
-  it("offers free text with a warning when the team may export it", async () => {
-    vi.mocked(getBigQueryExport).mockResolvedValue(base);
-    renderView();
-    await checkDataset();
-
-    const checkbox = await screen.findByRole("checkbox", {
-      name: "Ta med fritekstsvar",
-    });
-    const start = screen.getByRole("button", { name: "Start eksporten" });
-    expect(checkbox).not.toBeChecked();
-    expect(checkbox).toHaveAccessibleDescription(
-      /Alle med tilgang til svarverdier/,
-    );
-    expect(start).toBeEnabled();
-    fireEvent.click(checkbox);
-
-    const warning = screen.getByText(/Del bare et avgrenset view/);
-    expect(warning.closest("[aria-live='polite']")).not.toBeNull();
-    expect(start).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: /Jeg har sjekket hvem/ }),
-    );
-    expect(start).toBeEnabled();
-    fireEvent.click(checkbox);
-    fireEvent.click(checkbox);
-    expect(start).toBeDisabled();
-  });
-
-  it("hides free text when the team may not export it", async () => {
+  it("only sends explicitly checked text pairs even when all surveys are exported", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue({
       ...base,
+      freeTextEligibleSurveys: [first, second],
+    });
+    vi.mocked(fetchSurveysByAppServerFn).mockResolvedValue({
+      soknad: ["kvittering", "uten-tekst"],
+      innsyn: ["kvittering"],
+    });
+    vi.mocked(saveBigQueryExport).mockResolvedValue({
+      ok: false,
+      reason: "limit",
+    });
+    renderView();
+    await checkDataset();
+    const openText = screen.getByRole("button", {
+      name: /Velg fritekst per survey/,
+    });
+    expect(openText).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(openText);
+    const text = screen.getByRole("checkbox", { name: textLabel });
+    const other = screen.getByRole("checkbox", {
+      name: "Ta med fritekst fra kvittering i innsyn",
+    });
+    expect(screen.queryByRole("checkbox", { name: /uten-tekst/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Alle i/ })).toBeNull();
+    expect(text).not.toBeChecked();
+    expect(other).not.toBeChecked();
+    const start = screen.getByRole("button", { name: "Start eksporten" });
+    expect(start).toBeEnabled();
+    fireEvent.click(text);
+    const warning = screen.getByText(/Del bare et avgrenset view/);
+    expect(warning.closest("[aria-live='polite']")).not.toBeNull();
+    expect(
+      screen.getByText(/Alle med tilgang til svarverdier/),
+    ).toBeInTheDocument();
+    expect(start).toBeDisabled();
+    const confirm = screen.getByRole("checkbox", { name: confirmLabel });
+    fireEvent.click(confirm);
+    expect(start).toBeEnabled();
+    fireEvent.click(other);
+    expect(confirm).not.toBeChecked();
+    expect(start).toBeDisabled();
+    expect(screen.getByText("Fritekst fra 2 surveyer")).toBeInTheDocument();
+    fireEvent.click(text);
+    expect(screen.getByText("Fritekst fra 1 survey")).toBeInTheDocument();
+    fireEvent.click(confirm);
+    fireEvent.click(start);
+    await waitFor(() =>
+      expect(saveBigQueryExport).toHaveBeenCalledWith({
+        data: {
+          team,
+          projectId: project,
+          datasetId: "lumi",
+          freeTextInAnswers: true,
+          freeTextSurveys: [second],
+          selectedSurveys: null,
+        },
+      }),
+    );
+  });
+
+  it("keeps explicit text choices when filtering a long list in all mode", async () => {
+    const eligible = [
+      first,
+      ...Array.from({ length: 10 }, (_, index) => ({
+        app: "innsyn",
+        surveyId: `survey-${index}`,
+      })),
+    ];
+    vi.mocked(getBigQueryExport).mockResolvedValue({
+      ...base,
+      freeTextEligibleSurveys: eligible,
+    });
+    renderView();
+    await checkDataset();
+    const openText = screen.getByRole("button", {
+      name: /Velg fritekst per survey/,
+    });
+    expect(openText).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(openText);
+    const text = screen.getByRole("checkbox", { name: textLabel });
+    expect(text).toHaveAccessibleDescription(
+      /Alle med tilgang til svarverdier/,
+    );
+    fireEvent.click(text);
+    const filter = screen.getByLabelText("Filtrer på app eller survey-ID");
+    fireEvent.change(filter, { target: { value: "innsyn" } });
+    expect(screen.queryByRole("checkbox", { name: textLabel })).toBeNull();
+    expect(
+      screen.getByText("Fritekst fra 1 survey · 1 skjult av filteret"),
+    ).toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: "" } });
+    expect(screen.getByRole("checkbox", { name: textLabel })).toBeChecked();
+  });
+
+  it("clears text when a survey is removed and never checks text via an app toggle", async () => {
+    vi.mocked(getBigQueryExport).mockResolvedValue(withText);
+    vi.mocked(fetchSurveysByAppServerFn).mockResolvedValue({
+      soknad: ["kvittering", "uten-tekst"],
+    });
+    renderView();
+    await checkDataset();
+    fireEvent.click(screen.getByRole("radio", { name: "Velg surveyer" }));
+    const all = await screen.findByRole("checkbox", { name: /Alle i soknad/ });
+    expect(screen.queryByRole("checkbox", { name: textLabel })).toBeNull();
+    fireEvent.click(all);
+    const text = screen.getByRole("checkbox", { name: textLabel });
+    expect(text).not.toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", {
+        name: /Ta med fritekst fra uten-tekst/,
+      }),
+    ).toBeNull();
+    fireEvent.click(text);
+    fireEvent.click(screen.getByRole("checkbox", { name: confirmLabel }));
+    const survey = screen.getByRole("checkbox", { name: "kvittering" });
+    fireEvent.click(survey);
+    expect(screen.queryByRole("checkbox", { name: textLabel })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: confirmLabel })).toBeNull();
+    fireEvent.click(survey);
+    expect(screen.getByRole("checkbox", { name: textLabel })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: textLabel }));
+    expect(
+      screen.getByRole("checkbox", { name: confirmLabel }),
+    ).not.toBeChecked();
+    fireEvent.click(all);
+    fireEvent.click(all);
+    expect(screen.getByRole("checkbox", { name: textLabel })).not.toBeChecked();
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Alle teamets surveyer" }),
+    );
+    expect(screen.getByRole("checkbox", { name: textLabel })).not.toBeChecked();
+  });
+
+  it("hides text controls when team permission is missing despite a list of eligible pairs", async () => {
+    vi.mocked(getBigQueryExport).mockResolvedValue({
+      ...withText,
       freeTextAvailable: false,
     });
     vi.mocked(saveBigQueryExport).mockResolvedValue({ ok: true, value: base });
     renderView();
     await checkDataset();
-
-    expect(
-      await screen.findByText(/Fritekst kan ikke eksporteres for teamet ennå/),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    ).toBeNull();
-    expect(screen.getByRole("link", { name: /^#lumi/ })).toHaveAttribute(
-      "href",
-      "https://nav-it.slack.com/archives/C0AG2FKSSMD",
-    );
-
+    expect(screen.queryByText(/fritekst/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start eksporten" }));
     await waitFor(() =>
       expect(saveBigQueryExport).toHaveBeenCalledWith({
@@ -660,7 +759,7 @@ describe("BigQueryExportView", () => {
           team,
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: false,
+          freeTextSurveys: [],
           freeTextInAnswers: true,
           selectedSurveys: null,
         },
@@ -778,8 +877,11 @@ describe("BigQueryExportView", () => {
   it("can stop exporting free text even if the project in Nais has changed", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(
       withDestination(
-        { includeFreeText: true },
-        { suggestedProjectId: "new-team-project" },
+        { freeTextSurveys: [first] },
+        {
+          suggestedProjectId: "new-team-project",
+          freeTextEligibleSurveys: [first],
+        },
       ),
     );
     vi.mocked(saveBigQueryExport).mockResolvedValue({
@@ -788,9 +890,7 @@ describe("BigQueryExportView", () => {
     });
     renderView();
     await openSettings();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    );
+    fireEvent.click(screen.getByRole("checkbox", { name: textLabel }));
     fireEvent.click(screen.getByRole("button", { name: "Lagre endringer" }));
     await waitFor(() =>
       expect(saveBigQueryExport).toHaveBeenCalledWith({
@@ -798,7 +898,7 @@ describe("BigQueryExportView", () => {
           team,
           projectId: project,
           datasetId: "lumi",
-          includeFreeText: false,
+          freeTextSurveys: [],
           freeTextInAnswers: true,
           selectedSurveys: null,
         },
@@ -812,7 +912,7 @@ describe("BigQueryExportView", () => {
       configurable: true,
       value: { writeText },
     });
-    vi.mocked(getBigQueryExport).mockResolvedValue(base);
+    vi.mocked(getBigQueryExport).mockResolvedValue(withText);
     const { unmount } = renderView();
     fireEvent.change(await screen.findByRole("textbox", { name: /Datasett/ }), {
       target: { value: "lumi_pilot" },
@@ -826,9 +926,12 @@ describe("BigQueryExportView", () => {
       sql.querySelector("code")?.textContent,
     );
     await checkDataset();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    );
+    const openText = screen.getByRole("button", {
+      name: /Velg fritekst per survey/,
+    });
+    expect(openText).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(openText);
+    fireEvent.click(screen.getByRole("checkbox", { name: textLabel }));
     unmount();
     renderView();
     expect(
@@ -839,9 +942,7 @@ describe("BigQueryExportView", () => {
     ).toBeNull();
     expect(verifyBigQueryExport).toHaveBeenCalledTimes(1);
     await checkDataset();
-    expect(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    ).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: textLabel })).not.toBeChecked();
     expect(saveBigQueryExport).not.toHaveBeenCalled();
   });
 
@@ -937,7 +1038,7 @@ describe("BigQueryExportView", () => {
         team,
         projectId: project,
         datasetId: "lumi_ny",
-        includeFreeText: false,
+        freeTextSurveys: [],
         freeTextInAnswers: true,
         selectedSurveys: null,
       },
@@ -946,7 +1047,10 @@ describe("BigQueryExportView", () => {
 
   it("confirms readers for the new dataset whenever text remains enabled", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(
-      withDestination({ includeFreeText: true }),
+      withDestination(
+        { freeTextSurveys: [first] },
+        { freeTextEligibleSurveys: [first] },
+      ),
     );
     renderView();
     await openSettings();
@@ -966,19 +1070,20 @@ describe("BigQueryExportView", () => {
 
   it("explains when free text is removed from answer rows", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(
-      withDestination({ includeFreeText: true }),
+      withDestination(
+        { freeTextSurveys: [first] },
+        { freeTextEligibleSurveys: [first] },
+      ),
     );
     renderView();
     await openSettings();
 
     expect(screen.queryByText(/Når du lagrer/)).toBeNull();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    );
+    fireEvent.click(screen.getByRole("checkbox", { name: textLabel }));
 
     expect(
       screen.getByText(
-        "Lumi fjerner friteksten fra svarverdier ved neste vellykkede oppdatering.",
+        "Lumi fjerner friteksten fra svarverdier for surveyene du har valgt bort ved neste vellykkede oppdatering.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -986,65 +1091,93 @@ describe("BigQueryExportView", () => {
     ).toHaveAccessibleDescription(/fjerner friteksten fra svarverdier/);
   });
 
-  it("shows free text as off when Lumi has closed it for the team", async () => {
-    const closed = withDestination(
-      { includeFreeText: true },
-      { freeTextAvailable: false },
+  it("marks text choices in the status list and confirms additions to an existing export", async () => {
+    const selectedSurveys = [first, second];
+    vi.mocked(getBigQueryExport).mockResolvedValue(
+      withDestination(
+        { selectedSurveys, freeTextSurveys: [first] },
+        { freeTextEligibleSurveys: selectedSurveys },
+      ),
     );
-    vi.mocked(getBigQueryExport).mockResolvedValue(closed);
-    vi.mocked(saveBigQueryExport).mockResolvedValue({
-      ok: true,
-      value: closed,
-    });
     renderView();
-
-    expect(
-      await screen.findByText(
-        "Lumi har stengt fritekst for teamet. Teksten fjernes fra svarverdier ved neste vellykkede oppdatering.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Siste 12 måneder · Fritekst av/),
-    ).toBeInTheDocument();
-
-    await openSettings();
-    expect(
-      screen.getByText(
-        "Start og stopp eksport per survey eller bytt datasett.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    ).toBeNull();
-    expect(
-      screen.getByText(/Fritekst kan ikke eksporteres for teamet ennå/),
-    ).toBeInTheDocument();
-    // Nothing to save until the user changes something.
-    expect(screen.queryByText(/Når du lagrer/)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Lagre endringer" }),
-    ).toBeDisabled();
-
-    fireEvent.change(screen.getByRole("textbox", { name: /Datasett/ }), {
-      target: { value: "lumi_ny" },
+    const summary = await screen.findByRole("button", {
+      name: "2 surveyer valgt",
     });
     expect(
-      screen.getByRole("button", { name: "Opprett et nytt datasett" }),
+      screen.getByText(/Siste 12 måneder · Fritekst fra 1 survey/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Lagre endringer" }));
-    await waitFor(() =>
-      expect(saveBigQueryExport).toHaveBeenCalledWith({
-        data: {
-          team,
-          projectId: project,
-          datasetId: "lumi_ny",
-          includeFreeText: false,
-          freeTextInAnswers: true,
-          selectedSurveys: null,
-        },
+    fireEvent.click(summary);
+    expect(screen.getByText(/soknad \/ kvittering/)).toHaveTextContent(
+      "Fritekst",
+    );
+    expect(screen.getByText(/innsyn \/ kvittering/)).not.toHaveTextContent(
+      "Fritekst",
+    );
+    await openSettings();
+    const firstText = screen.getByRole("checkbox", { name: textLabel });
+    expect(firstText).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: confirmLabel })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: /Ta med fritekst fra kvittering i innsyn/,
       }),
     );
+    const save = screen.getByRole("button", { name: "Lagre endringer" });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: confirmLabel }));
+    expect(save).toBeEnabled();
+    fireEvent.click(firstText);
+    expect(save).toBeDisabled();
   });
+
+  it.each([true, false])(
+    "can revoke saved text after the last text field disappears (team enabled %s)",
+    async (freeTextAvailable) => {
+      const closed = withDestination(
+        { freeTextSurveys: [first] },
+        { freeTextAvailable },
+      );
+      vi.mocked(getBigQueryExport).mockResolvedValue(closed);
+      vi.mocked(saveBigQueryExport).mockResolvedValue({
+        ok: false,
+        reason: "limit",
+      });
+      renderView();
+      await openSettings();
+      expect(
+        screen.queryByRole("checkbox", { name: /Ta med fritekst/ }),
+      ).toBeNull();
+      expect(screen.queryByRole("checkbox", { name: confirmLabel })).toBeNull();
+      const save = screen.getByRole("button", { name: "Lagre endringer" });
+      expect(save).toBeDisabled();
+      fireEvent.change(screen.getByRole("textbox", { name: /Datasett/ }), {
+        target: { value: "lumi_ny" },
+      });
+      expect(save).toBeDisabled();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Fjern fritekst fra kvittering i soknad",
+        }),
+      );
+      expect(
+        screen.queryByRole("checkbox", { name: /Ta med fritekst/ }),
+      ).toBeNull();
+      expect(save).toBeEnabled();
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(saveBigQueryExport).toHaveBeenCalledWith({
+          data: {
+            team,
+            projectId: project,
+            datasetId: "lumi_ny",
+            selectedSurveys: null,
+            freeTextSurveys: [],
+            freeTextInAnswers: true,
+          },
+        }),
+      );
+    },
+  );
 
   it("moves focus to the notice after the export is stopped", async () => {
     vi.mocked(getBigQueryExport)

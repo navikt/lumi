@@ -18,8 +18,9 @@ class BigQueryExportMapperTest : FunSpec({
     val key = ByteArray(32) { it.toByte() }
     val exportedAt = Instant.parse("2026-10-20T02:00:00Z")
 
-    fun mapper(includeFreeText: Boolean = false, pseudonymKey: ByteArray = key) =
-        BigQueryExportMapper(pseudonymKey, includeFreeText, exportedAt)
+    val withText = setOf(BigQuerySurvey("bro-frontend", "kartlegging"))
+    fun mapper(freeText: Set<BigQuerySurvey> = emptySet(), pseudonymKey: ByteArray = key) =
+        BigQueryExportMapper(pseudonymKey, freeText, exportedAt)
 
     fun row(
         json: String,
@@ -144,11 +145,29 @@ class BigQueryExportMapperTest : FunSpec({
         without.innsending.harFritekst shouldBe true
         without.innsending.antallSvar shouldBe 1
 
-        val with = mapper(includeFreeText = true).map(row(submission(text))).shouldNotBeNull()
+        val with = mapper(withText).map(row(submission(text))).shouldNotBeNull()
         val fritekst = with.svar.single()
         fritekst.fritekst.shouldNotBeNull() shouldNotContain "ola.nordmann@example.com"
         fritekst.maskert shouldBe true
         fritekst.sporsmalTekst shouldBe "Innspill"
+    }
+
+    test("matches free text permissions on the exact stored app and survey before cleaning IDs") {
+        val source = row(submission(
+            """{"fieldId":"innspill","fieldType":"TEXT","value":{"type":"text","text":"Personlig svar"}}""",
+        ))
+        val m = mapper(withText)
+        val allowed = m.map(source).shouldNotBeNull().svar.single()
+        allowed.fritekst shouldBe "Personlig svar"
+        allowed.maskert shouldBe false
+        allowed.sporsmalType shouldBe "TEXT"
+        for (other in listOf(source.copy(app = "annen"), source.copy(surveyId = "annen"), source.copy(surveyId = "kartlegging "))) {
+            val marker = m.map(other).shouldNotBeNull().svar.single()
+            marker.sporsmalType shouldBe "TEXT"
+            marker.fritekst.shouldBeNull()
+            marker.maskert.shouldBeNull()
+            Json.encodeToString(SvarExportRow.serializer(), marker) shouldNotContain "Personlig svar"
+        }
     }
 
     test("keeps submitted order separate from survey order and numbers each choice within its answer") {
@@ -178,17 +197,17 @@ class BigQueryExportMapperTest : FunSpec({
         val first = """{"fieldId":"a","fieldType":"TEXT","value":{"type":"text","text":"Bra"}}"""
         val second = """{"fieldId":"b","fieldType":"TEXT","value":{"type":"text","text":"test@example.com"}}"""
         val submitted = submission(first, rating("opplevelse", 4, "emoji", 5), second)
-        val rows = mapper(true).map(row(submitted)).shouldNotBeNull().svar
+        val rows = mapper(withText).map(row(submitted)).shouldNotBeNull().svar
         rows.map { it.maskert } shouldContainExactly listOf(true, null, true)
         rows.first().fritekst shouldBe "Bra"
         rows.last().fritekst.shouldNotBeNull() shouldNotContain "test@example.com"
-        mapper(true).map(row(submission(first))).shouldNotBeNull().svar.single().maskert shouldBe false
+        mapper(withText).map(row(submission(first))).shouldNotBeNull().svar.single().maskert shouldBe false
         val redactedAtIngest = submission(first, extra = ""","sensitiveDataRedacted":true""")
-        mapper(true).map(row(redactedAtIngest)).shouldNotBeNull().svar.single().maskert shouldBe true
+        mapper(withText).map(row(redactedAtIngest)).shouldNotBeNull().svar.single().maskert shouldBe true
     }
 
     test("never exports context tags from the app") {
-        val mapped = mapper(includeFreeText = true).map(row(submission(rating("opplevelse", 5, "emoji", 5)))).shouldNotBeNull()
+        val mapped = mapper(withText).map(row(submission(rating("opplevelse", 5, "emoji", 5)))).shouldNotBeNull()
         val json = Json { explicitNulls = false }
 
         json.encodeToString(InnsendingExportRow.serializer(), mapped.innsending) shouldNotContain "sykmeldt"

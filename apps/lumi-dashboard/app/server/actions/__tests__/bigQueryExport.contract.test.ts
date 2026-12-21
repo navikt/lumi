@@ -122,7 +122,9 @@ describe("BigQuery export server action contracts", () => {
       const fields = {
         projectId: "team-test-dev-1234",
         datasetId: "lumi",
-        includeFreeText,
+        freeTextSurveys: includeFreeText
+          ? [{ app: "a", surveyId: "landing" }]
+          : [],
         selectedSurveys: [{ app: "a", surveyId: "landing" }],
       };
       await saveBigQueryExport({
@@ -143,7 +145,7 @@ describe("BigQuery export server action contracts", () => {
       team: "team-test",
       projectId: "team-test-dev-1234",
       datasetId: "lumi",
-      includeFreeText: false,
+      freeTextSurveys: [],
     };
     const surveys = Array.from({ length: 200 }, (_, index) => ({
       app: String(index),
@@ -193,7 +195,38 @@ describe("BigQuery export server action contracts", () => {
         selectedSurveys: null,
         freeTextInAnswers: true,
       }).success,
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it("only opts in exact, distinct exported pairs, including in all-surveys mode", () => {
+    const survey = { app: "a", surveyId: "same" };
+    const selected = {
+      team: "team-test",
+      projectId: "team-test-dev-1234",
+      datasetId: "lumi",
+      freeTextInAnswers: true,
+      selectedSurveys: [survey],
+    };
+    const valid = (freeTextSurveys: unknown, all = false) =>
+      BigQueryExportSaveSchema.safeParse({
+        ...selected,
+        selectedSurveys: all ? null : selected.selectedSurveys,
+        freeTextSurveys,
+      }).success;
+    expect(valid([survey])).toBe(true);
+    expect(valid([{ ...survey, app: "b" }])).toBe(false);
+    expect(valid([{ ...survey, app: "b" }], true)).toBe(true);
+    expect(valid([], true)).toBe(true);
+    for (const invalid of [
+      null,
+      undefined,
+      true,
+      [survey, survey],
+      [{ app: "", surveyId: "same" }],
+      Array.from({ length: 201 }, (_, i) => ({ ...survey, app: String(i) })),
+    ]) {
+      expect(valid(invalid, true)).toBe(false);
+    }
   });
 
   it("returns the problems that stopped a save", async () => {
@@ -212,7 +245,7 @@ describe("BigQuery export server action contracts", () => {
           team: "team-test",
           projectId: "team-test-dev-1234",
           datasetId: "lumi",
-          includeFreeText: false,
+          freeTextSurveys: [],
           selectedSurveys: null,
           freeTextInAnswers: true,
         },

@@ -43,20 +43,38 @@ export function sameSurveys(
   return b.every((item) => keys.has(surveyKey(item)));
 }
 
-// Null includes all surveys. Older status responses may omit the selection,
-// but a stale page cannot consent to the new table format or reset the scope.
-export const BigQuerySurveySelectionSchema = z
-  .array(BigQuerySurveySchema)
+function uniqueSurveys(items: BigQuerySurvey[]): boolean {
+  return new Set(items.map(surveyKey)).size === items.length;
+}
+
+// Only the survey selection can include future surveys. Free text is always explicit.
+const surveyList = z.array(BigQuerySurveySchema).max(MAX_SELECTED_SURVEYS);
+export const BigQuerySurveySelectionSchema = surveyList
   .min(1)
-  .max(MAX_SELECTED_SURVEYS)
-  .refine((items) => new Set(items.map(surveyKey)).size === items.length)
+  .refine(uniqueSurveys)
   .nullable();
+const freeTextSurveys = surveyList.refine(uniqueSurveys);
+
+export function includesFreeText(
+  destination: Pick<BigQueryExportDestination, "freeTextSurveys">,
+  survey: BigQuerySurvey,
+): boolean {
+  return destination.freeTextSurveys.some(
+    (item) => item.app === survey.app && item.surveyId === survey.surveyId,
+  );
+}
 
 export const BigQueryExportSaveSchema = BigQueryExportTargetSchema.extend({
-  includeFreeText: z.boolean(),
   selectedSurveys: BigQuerySurveySelectionSchema,
+  freeTextSurveys,
   freeTextInAnswers: z.literal(true),
-}).strict();
+})
+  .strict()
+  .refine(({ selectedSurveys, freeTextSurveys }) => {
+    if (!selectedSurveys) return true;
+    const selected = new Set(selectedSurveys.map(surveyKey));
+    return freeTextSurveys.every((item) => selected.has(surveyKey(item)));
+  });
 
 export const BigQueryExportProblemCodeSchema = z.enum([
   "PROJECT_NOT_TEAM_PROJECT",
@@ -103,7 +121,7 @@ export const BigQueryExportRunSchema = z.object({
 export const BigQueryExportDestinationSchema = z.object({
   projectId: z.string().regex(GCP_PROJECT_ID_PATTERN),
   datasetId: z.string().regex(BIGQUERY_DATASET_ID_PATTERN),
-  includeFreeText: z.boolean(),
+  freeTextSurveys: freeTextSurveys.default([]),
   selectedSurveys: BigQuerySurveySelectionSchema.optional(),
   createdAt: instant,
   updatedAt: instant,
@@ -125,6 +143,7 @@ export const BigQueryExportStatusSchema = z.object({
   suggestedProjectId: z.string().regex(GCP_PROJECT_ID_PATTERN).nullish(),
   /** Whether the team may export free text. Missing means no. */
   freeTextAvailable: z.boolean().default(false),
+  freeTextEligibleSurveys: z.array(BigQuerySurveySchema).default([]),
   destination: BigQueryExportDestinationSchema.nullish(),
 });
 

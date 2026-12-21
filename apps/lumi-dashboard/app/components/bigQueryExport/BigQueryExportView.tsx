@@ -28,6 +28,7 @@ import {
   type BigQueryExportStatus,
   type BigQueryExportStop,
   DEFAULT_DATASET_ID,
+  surveyKey,
 } from "~/types/bigQueryExport";
 import { writeErrorText } from "~/utils/publicDemo";
 import styles from "./BigQueryExportView.module.css";
@@ -231,7 +232,7 @@ export function BigQueryExportView({ team }: { team: string }) {
               initial={{
                 projectId: status.suggestedProjectId ?? "",
                 datasetId: DEFAULT_DATASET_ID,
-                includeFreeText: false,
+                freeTextSurveys: [],
                 selectedSurveys: null,
               }}
               onStarted={() => {
@@ -429,9 +430,21 @@ function ActiveExport({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
   const settingsDescriptionId = useId();
-  // The stored setting can say free text is on after Lumi has closed it for
-  // the team. The next successful refresh removes text from the answers.
-  const freeTextOn = destination.includeFreeText && status.freeTextAvailable;
+  // Keep stale opt-ins in the form so the team can remove them, but never
+  // include their text in SQL examples.
+  const eligible = new Set(
+    status.freeTextAvailable
+      ? status.freeTextEligibleSurveys.map(surveyKey)
+      : [],
+  );
+  const selected =
+    destination.selectedSurveys &&
+    new Set(destination.selectedSurveys.map(surveyKey));
+  const freeTextSurveys = destination.freeTextSurveys.filter(
+    (survey) =>
+      eligible.has(surveyKey(survey)) &&
+      (!selected || selected.has(surveyKey(survey))),
+  );
   const run = useMutation({
     mutationFn: () => runBigQueryExport({ data: { team } }),
     retry: false,
@@ -465,6 +478,9 @@ function ActiveExport({
         team={team}
         status={status}
         destination={destination}
+        hasUnavailableText={
+          freeTextSurveys.length < destination.freeTextSurveys.length
+        }
         onRun={() => {
           if (!run.isPending) run.mutate();
         }}
@@ -487,8 +503,8 @@ function ActiveExport({
               Innstillinger
             </Heading>
             <BodyShort size="small" id={settingsDescriptionId}>
-              {status.freeTextAvailable
-                ? "Start og stopp eksport per survey, bytt datasett eller slå fritekst av og på."
+              {eligible.size > 0
+                ? "Velg surveyer og fritekst per survey, eller bytt datasett."
                 : "Start og stopp eksport per survey eller bytt datasett."}
             </BodyShort>
           </VStack>
@@ -524,7 +540,7 @@ function ActiveExport({
             initial={{
               projectId: destination.projectId,
               datasetId: destination.datasetId,
-              includeFreeText: freeTextOn,
+              freeTextSurveys: destination.freeTextSurveys,
               selectedSurveys: destination.selectedSurveys ?? null,
             }}
           />
@@ -542,10 +558,10 @@ function ActiveExport({
           <QuestionQueries
             key={`${destination.projectId}.${destination.datasetId}`}
             team={team}
-            destination={{ ...destination, includeFreeText: freeTextOn }}
+            destination={{ ...destination, freeTextSurveys }}
           />
         ))}
-      <Tables includeFreeText={freeTextOn} />
+      <Tables />
       <div>
         <Button
           type="button"
@@ -571,7 +587,7 @@ function ActiveExport({
   );
 }
 
-function Tables({ includeFreeText }: { includeFreeText: boolean }) {
+function Tables() {
   return (
     <ReadMore header="Hva inneholder tabellene?">
       <VStack gap="space-8">
@@ -587,10 +603,9 @@ function Tables({ includeFreeText }: { includeFreeText: boolean }) {
           <List.Item title="svarverdier">
             Én rad per svarverdi. Flervalg gir én rad per valgt alternativ.
             Sorter en innsending på <code>svar_nr</code> og <code>valg_nr</code>{" "}
-            for å se svarene i innsendt rekkefølge.{" "}
-            {includeFreeText
-              ? "Fritekstsvar står i kolonnen fritekst."
-              : "En rad med typen TEXT viser at feltet er besvart. Kolonnen fritekst er NULL."}
+            for å se svarene i innsendt rekkefølge. En rad med typen TEXT viser
+            at feltet er besvart. Kolonnen fritekst er NULL med mindre dere har
+            valgt fritekst for surveyen.
           </List.Item>
         </List>
         <ExternalLink href={`${BIGQUERY_GUIDE_URL}#kolonner`}>

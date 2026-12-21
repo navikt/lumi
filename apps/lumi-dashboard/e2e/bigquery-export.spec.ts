@@ -95,7 +95,20 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expect(start).toHaveCount(0);
   await check.click();
 
-  const freeText = page.getByRole("checkbox", { name: "Ta med fritekstsvar" });
+  const chooseText = page.getByRole("button", {
+    name: /Velg fritekst per survey/,
+  });
+  await expect(chooseText).toHaveAttribute("aria-expanded", "false");
+  await expect(start).toBeEnabled();
+  await chooseText.click();
+  const freeText = page.getByRole("checkbox", {
+    name: "Ta med fritekst fra survey-vurdering i syfo-oppfolgingsplan-frontend",
+  });
+  await expect(
+    page.getByRole("checkbox", {
+      name: /Ta med fritekst fra survey-shared-apps/,
+    }),
+  ).toHaveCount(0);
   await expect(freeText).not.toBeChecked();
   await freeText.check();
   const confirmText = page.getByRole("checkbox", {
@@ -272,11 +285,38 @@ test("keeps the selected surveys when editing an active export", async ({
   await tasks.uncheck();
   await expect(save).toBeDisabled();
   await expect(settings.getByText(/Bruk «Stopp eksporten»/)).toBeVisible();
-  const other = settings
-    .getByRole("group", { name: "nav-no-frontend", exact: true })
-    .getByRole("checkbox")
-    .last();
+  const group = settings.getByRole("group", {
+    name: "syfo-oppfolgingsplan-frontend",
+    exact: true,
+  });
+  const other = group.getByRole("checkbox", {
+    name: "survey-vurdering",
+    exact: true,
+  });
+  const text = group.getByRole("checkbox", {
+    name: /Ta med fritekst fra survey-vurdering/,
+  });
+  const noText = group.getByRole("checkbox", {
+    name: "survey-shared-apps",
+    exact: true,
+  });
+  await noText.check();
+  await expect(
+    group.getByRole("checkbox", {
+      name: /Ta med fritekst fra survey-shared-apps/,
+    }),
+  ).toHaveCount(0);
   await other.check();
+  await text.check();
+  await expect(save).toBeDisabled();
+  await other.uncheck();
+  await other.check();
+  await expect(text).not.toBeChecked();
+  await text.check();
+  await settings
+    .getByRole("checkbox", { name: /Jeg har sjekket hvem som har tilgang/ })
+    .check();
+  await expectAccessibleAtBothWidths(page);
   await save.click();
   await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
   await page.reload();
@@ -285,6 +325,13 @@ test("keeps the selected surveys when editing an active export", async ({
     .click();
   await expect(tasks).not.toBeChecked();
   await expect(other).toBeChecked();
+  await expect(noText).toBeChecked();
+  await expect(text).toBeChecked();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: /Jeg har sjekket hvem som har tilgang/,
+    }),
+  ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stopp eksporten" }).click();
   const dialog = page.getByRole("dialog", { name: "Stopp BigQuery-eksporten" });
@@ -295,7 +342,7 @@ test("keeps the selected surveys when editing an active export", async ({
   ).toBeVisible();
 });
 
-test("explains that free text is closed for the team", async ({ page }) => {
+test("hides free text when closed for the team", async ({ page }) => {
   const closed = {
     team: "team-esyfo",
     available: true,
@@ -305,6 +352,7 @@ test("explains that free text is closed for the team", async ({ page }) => {
       "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
     suggestedProjectId: "team-esyfo-dev-1a2b",
     freeTextAvailable: false,
+    freeTextEligibleSurveys: [],
     destination: null,
   };
   // The mock opens free text for team-esyfo, so replace only its status.
@@ -333,15 +381,14 @@ test("explains that free text is closed for the team", async ({ page }) => {
   await page.goto("/bigquery?team=team-esyfo");
   await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
   await expect(
-    page.getByText(/Fritekst kan ikke eksporteres for teamet ennå/),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^#lumi/ })).toHaveAttribute(
-    "href",
-    "https://nav-it.slack.com/archives/C0AG2FKSSMD",
+    page.getByRole("button", { name: "Start eksporten" }),
+  ).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: /fritekst/i })).toHaveCount(
+    0,
   );
+  await expect(
+    page.getByRole("button", { name: /Velg fritekst per survey/ }),
+  ).toHaveCount(0);
   await expectAccessibleAtBothWidths(page);
 });
 
@@ -351,7 +398,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
   const destination = {
     projectId: "team-esyfo-dev-1a2b",
     datasetId: "lumi",
-    includeFreeText: false,
+    freeTextSurveys: [],
     createdAt: "2026-10-20T10:00:00Z",
     updatedAt: "2026-10-20T10:00:00Z",
     runState: "RUNNING",
@@ -389,6 +436,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
             "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
           suggestedProjectId: "team-esyfo-dev-1a2b",
           freeTextAvailable: true,
+          freeTextEligibleSurveys: [],
           destination: stopping ? destination : null,
         },
         context: {},
@@ -422,7 +470,7 @@ test("keeps focus when a poll shows the stop before the stop request answers", a
   const destination = {
     projectId: "team-esyfo-dev-1a2b",
     datasetId: "lumi",
-    includeFreeText: false,
+    freeTextSurveys: [],
     createdAt: "2026-10-20T10:00:00Z",
     updatedAt: "2026-10-20T10:00:00Z",
     runState: "RUNNING",
@@ -477,6 +525,7 @@ test("keeps focus when a poll shows the stop before the stop request answers", a
             "lumi-api-team-esyfo-1a2b3c4d@nais-dev-2e7b.iam.gserviceaccount.com",
           suggestedProjectId: "team-esyfo-dev-1a2b",
           freeTextAvailable: true,
+          freeTextEligibleSurveys: [],
           destination:
             stage === "stopped"
               ? null

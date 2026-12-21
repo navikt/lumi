@@ -89,7 +89,7 @@ enum class BigQueryExportTable(
             ),
             BigQueryColumn(
                 "fritekst", "STRING", false,
-                "Fritekst når teamet har slått på eksport av tekst. Kan inneholde personopplysninger selv etter maskering.",
+                "Fritekst når teamet har valgt det for denne surveyen. Kan inneholde personopplysninger selv etter maskering.",
             ),
             BigQueryColumn(
                 "maskert", "BOOLEAN", false,
@@ -263,13 +263,18 @@ data class BigQueryExportRowCounts(
 )
 
 @Serializable
-data class BigQuerySurvey(val app: String, val surveyId: String)
+data class BigQuerySurvey(val app: String, val surveyId: String) {
+    fun isValid(): Boolean {
+        fun valid(id: String) = id.isNotBlank() && id.length <= 255 && id.none(Char::isISOControl)
+        return valid(app) && valid(surveyId)
+    }
+}
 
 data class BigQueryExportDestination(
     val team: String,
     val projectId: String,
     val datasetId: String,
-    val includeFreeText: Boolean,
+    val freeTextSurveys: List<BigQuerySurvey> = emptyList(),
     val pseudonymKey: ByteArray,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -297,7 +302,7 @@ data class BigQueryExportDestination(
             team == other.team &&
             projectId == other.projectId &&
             datasetId == other.datasetId &&
-            includeFreeText == other.includeFreeText &&
+            freeTextSurveys == other.freeTextSurveys &&
             selectedSurveys == other.selectedSurveys &&
             pseudonymKey.contentEquals(other.pseudonymKey) &&
             createdAt == other.createdAt &&
@@ -319,17 +324,17 @@ data class BigQueryExportDestination(
 
     override fun toString(): String =
         "BigQueryExportDestination(team=$team, projectId=$projectId, datasetId=$datasetId, " +
-            "includeFreeText=$includeFreeText, lastRunStatus=$lastRunStatus)"
+            "freeTextSurveyCount=${freeTextSurveys.size}, lastRunStatus=$lastRunStatus)"
 }
 
 @Serializable
 data class BigQueryExportDestinationRequest(
     val projectId: String,
     val datasetId: String,
-    val includeFreeText: Boolean = false,
-    val selectedSurveys: List<BigQuerySurvey>? = null,
-    /** Explicit opt-in to storing free text alongside all other answers. */
-    val freeTextInAnswers: Boolean = false,
+    /** Both lists are required so older dashboards cannot reset a saved selection. */
+    val selectedSurveys: List<BigQuerySurvey>?,
+    val freeTextSurveys: List<BigQuerySurvey>,
+    val freeTextInAnswers: Boolean,
 )
 
 @Serializable
@@ -365,7 +370,9 @@ data class BigQueryExportRunDto(
 data class BigQueryExportDestinationDto(
     val projectId: String,
     val datasetId: String,
+    /** Compatibility with dashboards that only show whether any free text is enabled. */
     val includeFreeText: Boolean,
+    val freeTextSurveys: List<BigQuerySurvey>,
     val createdAt: String,
     val updatedAt: String,
     val runState: BigQueryExportRunState,
@@ -392,6 +399,7 @@ data class BigQueryExportStatusResponse(
     val suggestedProjectId: String? = null,
     /** Whether the team may export free text. Lumi opens it per team once a PVK covers it. */
     val freeTextAvailable: Boolean = false,
+    val freeTextEligibleSurveys: List<BigQuerySurvey> = emptyList(),
     val destination: BigQueryExportDestinationDto? = null,
 )
 

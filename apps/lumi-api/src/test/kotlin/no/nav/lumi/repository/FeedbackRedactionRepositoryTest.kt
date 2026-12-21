@@ -145,7 +145,7 @@ class FeedbackRedactionRepositoryTest : FunSpec({
         val text = "Bra skjema. Mvh Ola Nordmann"
         val id = seedText(text)
         val exports = BigQueryExportRepository()
-        exports.upsert("team-test", "test-project", "lumi", true, "test-actor", Instant.now())
+        exports.upsert("team-test", "test-project", "lumi", listOf(BigQuerySurvey("app-test", "survey-test")), "test-actor", Instant.now())
         TestDatabase.dataSource.connection.use { connection ->
             connection.createStatement().use { it.executeUpdate("UPDATE bigquery_export.destinations SET run_requested_at = NULL") }
             connection.commit()

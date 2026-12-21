@@ -136,18 +136,28 @@ dashboardet og svar på datospørsmål.
 Lumi kan legge til kolonner, men endrer eller fjerner dem ikke. En endring som
 ville ødelagt spørringer, får et nytt tabellnavn.
 
-### Fritekst åpnes per team
+### Teamet velger fritekst per survey
 
 Fritekst kan inneholde navn og helseopplysninger. Lumi åpner fritekst for ett og
 ett team (`LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS`), og teamet må ha en PVK som
 dekker fritekst i BigQuery. I produksjon har ingen team fått det åpnet ennå.
-Fritekst er av som standard. Team som har fått valget, må sjekke tilgangen
-til `svarverdier` før de slår det på. Da kan alle med tilgang til tabellen
-lese `fritekst`. Lumi maskerer de samme mønstrene som i dashboardet.
-Maskeringen fanger ikke navn. Teamet deler bare avgrensede views med
-navngitte kolonner uten fritekst. Slår teamet av fritekst eller mister det
-muligheten til å eksportere den, tømmes tekstkolonnen ved neste vellykkede
-kjøring.
+
+Teamet velger fritekst for opptil 200 kombinasjoner av app og survey-ID i
+eksporten. Lista er tom som standard. Selv når teamet eksporterer alle
+surveyer, må det velge fritekst for hver ny survey. Lumi godtar nye valg
+for surveyer med tekstfelt i en versjon noen har svart på de siste tolv
+månedene. Mangler skjemaet, ser Lumi etter fritekstsvar fra samme periode.
+Ved overgangen til valg per survey slår Lumi av fritekst for team som
+hadde valgt det for hele eksporten. Utvalget av surveyer beholdes.
+
+Alle med tilgang til `svarverdier` kan lese all teksten i tabellen.
+Teamet bekrefter derfor tilgangen én gang for hele utvalget når det legger
+til fritekst eller flytter eksporten med fritekst til et nytt datasett.
+Lumi maskerer de samme mønstrene som i dashboardet. Maskeringen fanger ikke
+navn. Teamet deler bare avgrensede views med navngitte kolonner uten fritekst.
+Når teamet slår av fritekst for en survey, blir `fritekst` og `maskert`
+`NULL` for den surveyen ved neste vellykkede kjøring. Mister teamet
+muligheten til å eksportere fritekst, gjelder det alle surveyene.
 
 Ved overgangen fra de gamle tabellene `svar` og `fritekst` er fritekst av
 igjen. Det nye tabellnavnet hindrer at gamle tilganger på `svar` automatisk

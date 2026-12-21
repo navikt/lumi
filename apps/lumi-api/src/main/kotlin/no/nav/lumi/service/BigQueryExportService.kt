@@ -44,6 +44,7 @@ import no.nav.lumi.integrations.bigquery.newBigQueryJobId
 import no.nav.lumi.integrations.nais.NaisApiResult
 import no.nav.lumi.repository.BigQueryExportLock
 import no.nav.lumi.repository.BigQueryExportRepository
+import no.nav.lumi.repository.freeTextEligibleSurveys
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
@@ -100,6 +101,7 @@ class BigQueryExportService(
             else -> BigQueryExportAvailability.AVAILABLE
         }
         val available = availability == BigQueryExportAvailability.AVAILABLE
+        val freeTextAvailable = available && env.allowsFreeText(team)
         return BigQueryExportStatusResponse(
             team = team,
             available = available,
@@ -107,7 +109,8 @@ class BigQueryExportService(
             location = env.location,
             serviceAccount = gateway?.takeIf { available }?.serviceAccountEmail(),
             suggestedProjectId = if (available) teamProject(team) else null,
-            freeTextAvailable = available && env.allowsFreeText(team),
+            freeTextAvailable = freeTextAvailable,
+            freeTextEligibleSurveys = if (freeTextAvailable) repository.freeTextEligibleSurveys(team, retentionMonths) else emptyList(),
             destination = destination?.toDto(now),
         )
     }
@@ -126,26 +129,28 @@ class BigQueryExportService(
     ): BigQueryExportCommandResult<BigQueryExportSaveResult> {
         val gateway = gatewayFor(team) ?: return BigQueryExportCommandResult.Unavailable
         validateIds(request.projectId, request.datasetId)
-        require(!request.includeFreeText || env.allowsFreeText(team)) { "Free text is not available for the team" }
-        val selected = request.selectedSurveys?.let { surveys ->
-            require(surveys.size in 1..200 && surveys.distinct().size == surveys.size) { "Invalid survey selection" }
-            fun valid(id: String) = id.isNotBlank() && id.length <= 255 && id.none(Char::isISOControl)
-            require(surveys.all { valid(it.app) && valid(it.surveyId) }) { "Invalid app or survey ID" }
-            surveys.sortedWith(compareBy(BigQuerySurvey::app, BigQuerySurvey::surveyId))
+        require(request.freeTextInAnswers) { "Reload the BigQuery export page before saving" }
+        val selected = request.selectedSurveys?.let {
+            require(it.isNotEmpty()) { "Select at least one survey or all surveys" }
+            validateSurveys(it)
         }
+        val freeText = validateSurveys(request.freeTextSurveys)
+        require(freeText.isEmpty() || env.allowsFreeText(team)) { "Free text is not available for the team" }
+        require(selected == null || selected.containsAll(freeText)) { "Free text requires a selected survey" }
+
         val previous = repository.find(team)
-        // An old dashboard cannot consent to text in the shared table or reset a restricted export.
-        require(request.freeTextInAnswers || (!request.includeFreeText && previous?.selectedSurveys == null)) {
-            "Reload the BigQuery export page before saving"
-        }
         if (previous?.stopRequestedAt != null) return BigQueryExportCommandResult.Stopping
-        // Keeping the dataset without adding free text writes nothing new, and the next run checks
-        // the dataset anyway. Turning free text off must then work even if a check would fail.
         val sameDataset = previous != null &&
             previous.projectId == request.projectId &&
             previous.datasetId == request.datasetId
-        val addsFreeText = request.includeFreeText && previous?.includeFreeText != true
-        if (!sameDataset || addsFreeText) {
+
+        // Revoking text must work even when BigQuery is unavailable or a survey has left the catalog.
+        // Consent at a new destination always requires a fresh check of every survey.
+        val added = if (sameDataset) freeText - previous.freeTextSurveys.toSet() else freeText
+        if (added.isNotEmpty()) {
+            require(repository.freeTextEligibleSurveys(team, retentionMonths).containsAll(added)) { "Survey not eligible for free text" }
+        }
+        if (!sameDataset || added.isNotEmpty()) {
             val problems = checkNewDestination(gateway, team, request.projectId, request.datasetId)
             if (problems.isNotEmpty()) {
                 return BigQueryExportCommandResult.Done(BigQueryExportSaveResult.Rejected(problems.toResponse()))
@@ -154,9 +159,9 @@ class BigQueryExportService(
 
         val now = clock.instant().truncatedTo(ChronoUnit.MICROS)
         if (previous == null) {
-            val created = repository.upsert(team, request.projectId, request.datasetId, request.includeFreeText, actor, now, selected)
+            val created = repository.upsert(team, request.projectId, request.datasetId, freeText, actor, now, selected)
             if (created.stopRequestedAt != null) return BigQueryExportCommandResult.Stopping
-        } else if (repository.update(team, request.projectId, request.datasetId, request.includeFreeText, actor, now, selected) == null) {
+        } else if (repository.update(team, request.projectId, request.datasetId, freeText, actor, now, selected) == null) {
             // The team stopped the export while the settings were checked.
             return if (repository.find(team) == null) BigQueryExportCommandResult.NotConfigured else BigQueryExportCommandResult.Stopping
         }
@@ -361,7 +366,7 @@ class BigQueryExportService(
         lock: BigQueryExportLock,
     ): ExportOutcome {
         val team = destination.team
-        val includeFreeText = destination.includeFreeText && env.allowsFreeText(team)
+        val freeTextSurveys = if (env.allowsFreeText(team)) destination.freeTextSurveys.toSet() else emptySet()
         val tables = BigQueryExportTable.entries
         checkExistingDestination(gateway, destination, tables).firstOrNull()?.let { return ExportOutcome.Failed(it.code) }
         earlierJobProblem(gateway, destination)?.let { return ExportOutcome.Failed(it) }
@@ -389,7 +394,7 @@ class BigQueryExportService(
         val skipped = lock.readExportSnapshot(team, retentionMonths, destination.selectedSurveys) { snapshot ->
             val mapper = BigQueryExportMapper(
                 pseudonymKey = destination.pseudonymKey,
-                includeFreeText = includeFreeText,
+                freeTextSurveys = freeTextSurveys,
                 exportedAt = startedAt,
             )
             snapshot.forEachRow { row ->
@@ -443,7 +448,7 @@ class BigQueryExportService(
             BigQueryExportRowCounts(
                 svar = uploads.getValue(BigQueryExportTable.SVAR).rows,
                 innsendinger = uploads.getValue(BigQueryExportTable.INNSENDINGER).rows,
-                fritekst = textCount.takeIf { includeFreeText },
+                fritekst = textCount.takeIf { freeTextSurveys.isNotEmpty() },
                 formatVersion = FORMAT_VERSION,
             ),
         )
@@ -763,7 +768,8 @@ class BigQueryExportService(
     private fun BigQueryExportDestination.toDto(now: Instant) = BigQueryExportDestinationDto(
         projectId = projectId,
         datasetId = datasetId,
-        includeFreeText = includeFreeText,
+        includeFreeText = freeTextSurveys.isNotEmpty(),
+        freeTextSurveys = freeTextSurveys,
         selectedSurveys = selectedSurveys,
         createdAt = createdAt.toString(),
         updatedAt = updatedAt.toString(),
@@ -792,6 +798,12 @@ class BigQueryExportService(
         ok = isEmpty(),
         problems = map { BigQueryExportProblemDto(it.code, it.detail) },
     )
+
+    private fun validateSurveys(surveys: List<BigQuerySurvey>): List<BigQuerySurvey> {
+        require(surveys.size <= 200 && surveys.distinct().size == surveys.size) { "Invalid survey selection" }
+        require(surveys.all(BigQuerySurvey::isValid)) { "Invalid app or survey ID" }
+        return surveys.sortedWith(compareBy(BigQuerySurvey::app, BigQuerySurvey::surveyId))
+    }
 
     private fun validateIds(projectId: String, datasetId: String) {
         require(BIGQUERY_PROJECT_ID_PATTERN.matches(projectId)) { "Invalid GCP project id" }

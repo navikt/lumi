@@ -3,6 +3,7 @@ import {
   type BigQueryExportDestination,
   type BigQuerySurvey,
   GCP_PROJECT_ID_PATTERN,
+  includesFreeText,
 } from "~/types/bigQueryExport";
 
 export interface QuestionSelection extends BigQuerySurvey {
@@ -52,7 +53,7 @@ WHERE app = '${survey.app}'
 // Read a single table so that an update between the two loads cannot mix runs.
 // Timestamps are rounded to hours. The ID breaks ties without splitting answers.
 export function submissionSql(
-  target: Target & Pick<BigQueryExportDestination, "includeFreeText">,
+  target: Target & Pick<BigQueryExportDestination, "freeTextSurveys">,
   survey: BigQuerySurvey,
   submissionId = "",
 ) {
@@ -67,7 +68,7 @@ export function submissionSql(
        STRING_AGG(
          CASE sporsmal_type
            WHEN 'RATING' THEN CAST(rating_verdi AS STRING)
-           WHEN 'TEXT' THEN ${target.includeFreeText ? "fritekst" : "NULL"}
+           WHEN 'TEXT' THEN ${includesFreeText(target, survey) ? "fritekst" : "NULL"}
            ELSE COALESCE(valg_tekst, valg_id)
          END, ', ' ORDER BY valg_nr, valg_id
        ) AS svarverdi,

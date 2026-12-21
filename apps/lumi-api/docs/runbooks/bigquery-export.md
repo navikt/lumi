@@ -10,11 +10,16 @@ See the [team guide](../../../../docs/dashboard/bigquery.md).
 ## Upgrading the dev pilot
 
 Deploy the API first. Wait for all replicas to use the new version before
-deploying the dashboard. Older replicas do not understand survey selection.
-V30 keeps the existing dataset and pseudonym key, leaves all surveys selected,
-turns off free text and queues a refresh for active exports. The previous
-setting only covered a separate table. Do not roll back to an API that ignores
-the selection while restricted exports are enabled.
+deploying the dashboard. Do not roll back to an API that ignores either
+survey selection or per-survey free text.
+
+- V30 keeps the existing dataset and pseudonym key, leaves all surveys selected,
+  turns off text from the separate table and queues a refresh for active exports.
+- V31 keeps the dataset, key and survey selection. It clears previous global
+  free-text approvals and queues a refresh only for active exports that had
+  one. Check that the refresh succeeds before assuming the old text is gone.
+  Teams must opt in again per survey. A stale dashboard sending only the old
+  `includeFreeText` flag cannot enable text. Reload the page before saving.
 
 After writing both tables, Lumi removes only the old `fritekst` and `svar`
 tables labelled for this team. Check the run status and both row counts.
@@ -32,11 +37,18 @@ Do not recreate the dataset or rerun the setup SQL.
   an export they already have.
 - `LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` lists the teams that may export free text, or
   `*` for every team. When it is unset, no team can. Production leaves it unset until a
-  team's PVK covers free text in BigQuery. The next successful
-  refresh after opt-out or revocation clears `fritekst` and `maskert` on TEXT rows.
+  team's PVK covers free text in BigQuery.
 - `selected_surveys` is either null for all surveys (including future surveys)
-  or a list of app and survey ID pairs. Changing it queues a full refresh of
-  both tables, even if an earlier run is still pending. The worker checks for
+  or a list of up to 200 app and survey ID pairs.
+- `free_text_surveys` (`freeTextSurveys` in the API) defaults to an empty list.
+  It holds up to 200 pairs within the export, even when `selected_surveys` is
+  null. Lumi checks each new pair against responses in the 12-month window.
+  The matching survey definition must contain a TEXT field. Without a matching
+  definition, Lumi checks the submitted field types. The next successful
+  refresh clears `fritekst` and `maskert` for each pair the team removed from
+  `free_text_surveys` or for all pairs if the team lost permission to export text.
+- Changing either list queues a full refresh of both tables, even if an
+  earlier run is still pending. The worker checks for
   superseded settings before finalizing each load. Jobs already submitted may
   still finish. Check the next successful refresh for the current selection.
 - Load jobs run in Lumi's team project (`GCP_TEAM_PROJECT_ID`, falling back to
@@ -93,8 +105,8 @@ Do not recreate the dataset or rerun the setup SQL.
   Metabase database.
 - Lumi only overwrites or deletes tables labelled `lumi-eksport=v1` and `lumi-team=<team>`.
   When a team saves a new destination, the dataset must hold only Lumi's tables (views
-  are allowed). Turning free text off needs no checks, so it works even when BigQuery or
-  Nais API has problems.
+  are allowed). Removing free text on the same dataset skips the destination
+  checks, so teams can opt out even when BigQuery or Nais API is unavailable.
 
 ## Stopping an export
 
@@ -278,6 +290,11 @@ are met.
    survey pair. After the next successful refresh, check that both tables
    contain just that pair, even with the same survey ID in another app.
    Add the second pair again and check that the first pair's IDs are stable.
+   If the dev team is allowed to export text, use synthetic TEXT answers in
+   both apps. Enable text for just one pair and confirm access once. After
+   the refresh, verify that only that pair has non-null `fritekst`. Remove
+   the opt-in and wait for a successful refresh. Check that `fritekst` and
+   `maskert` are null in both apps before granting any reader access.
 4. Grant an approved test reader `roles/bigquery.dataViewer` on `svarverdier` only, with text disabled.
    Check the reader's access before and after
    **Oppdater tabellene nå**. In an isolated dev export, stop the export while a

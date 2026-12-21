@@ -23,8 +23,8 @@ import no.nav.lumi.service.BigQueryExportSaveResult
 import no.nav.lumi.service.BigQueryExportService
 
 private val bigQueryExportRequestJson = Json { ignoreUnknownKeys = false }
-// Up to 200 (app, survey ID) pairs in UTF-8. Verification accepts only a project and dataset.
-private const val MAX_SELECTION_BYTES = 320L * 1024
+// Two lists of up to 200 (app, survey ID) pairs in UTF-8. Verification accepts only a project and dataset.
+private const val MAX_SELECTION_BYTES = 640L * 1024
 internal const val BIGQUERY_EXPORT_UNAVAILABLE_MESSAGE = "BigQuery-eksport er ikke tilgjengelig for teamet i dette miljøet"
 internal const val BIGQUERY_EXPORT_NOT_CONFIGURED_MESSAGE = "Teamet har ikke satt opp BigQuery-eksport"
 internal const val BIGQUERY_EXPORT_STOPPING_MESSAGE = "Lumi stopper eksporten. Vent til den er stoppet, og prøv igjen."

@@ -21,7 +21,6 @@ class BigQueryExportScheduleTest : FunSpec({
         team = "team-esyfo",
         projectId = "team-esyfo-prod-bbe6",
         datasetId = "lumi",
-        includeFreeText = false,
         pseudonymKey = ByteArray(32),
         createdAt = Instant.parse("2026-10-01T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-01T10:00:00Z"),

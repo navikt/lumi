@@ -23,14 +23,14 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 2. Fyll inn navnet på teamets Lumi-datasett og velg **Sjekk tilkoblingen**. Lumi kontrollerer blant annet prosjekt, region og innhold. For å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
 3. Mangler datasettet, [opprett det i BigQuery](#nytt-datasett) og velg **Sjekk tilkoblingen** igjen. Se [Når noe feiler](#feil) hvis Lumi fortsatt ikke får kontakt.
 4. Når Lumi bekrefter at datasettet er klart, sjekk navnet. Velg **Endre datasett** hvis navnet er feil.
-5. [Velg surveyene](#utvalg) og sjekk om dere skal ha med [fritekst](#fritekst-valg). Velg **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
+5. [Velg surveyene](#utvalg) og eventuelt [fritekst per survey](#fritekst-valg). Velg **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
 
 ### Velg surveyer {#utvalg}
 
 - **Alle teamets surveyer** er valgt på forhånd. Nye og arkiverte surveyer blir med.
 - Med **Velg surveyer** kan dere krysse av for opptil 200 surveyer. Lumi viser surveyer med registrerte svar, gruppert etter app. Krysser dere av for alle i en app, gjelder det surveyene i lista nå. Nye surveyer må dere legge til selv. En valgt survey blir med selv om dere arkiverer den.
 
-Under **Surveyer i eksporten** ser dere hva som er valgt. Listen kan inneholde surveyer uten svar de siste tolv månedene. Bare svar fra denne perioden blir med i tabellene.
+Under **Surveyer i eksporten** ser dere utvalget. Merket **Fritekst** viser hvilke surveyer dere tar med fritekst fra. Lista kan inneholde surveyer uten svar de siste tolv månedene. Bare svar fra denne perioden blir med i tabellene.
 
 Vil dere stoppe én survey, trykk på **Velg surveyer** under **Innstillinger**. Bytt fra alle til et utvalg hvis det trengs. Fjern krysset for surveyen. Velg **Lagre endringer**. Svarene forsvinner fra begge tabellene ved neste vellykkede oppdatering. Krysser dere av igjen, får dere også med tidligere svar fra de siste tolv månedene. Bruk [**Stopp eksporten**](#stopp) hvis dere vil stoppe alle.
 
@@ -40,7 +40,7 @@ Behold datasettet. Lumi oppdaterer `innsendinger` og oppretter `svarverdier` der
 
 Oppdater spørringer og views som leser `svar` eller `fritekst`, slik at de leser `svarverdier`. Sjekk hvilke kolonner dere deler. Bruk `sporsmal_type IN ('RATING', 'SINGLE_CHOICE', 'MULTI_CHOICE')` for å få de samme spørsmålstypene som i `svar`. Kolonnen `tekst` i den gamle friteksttabellen heter nå `fritekst`.
 
-Lumi slår av eksport av fritekst ved overgangen. [Sjekk hvem som kan lese den nye tabellen](#fritekst-valg) før dere eventuelt slår den på igjen.
+Lumi beholder utvalget av surveyer. Hadde dere slått på fritekst for hele eksporten, slår Lumi den av og setter en oppdatering i kø. Teksten forsvinner ved neste vellykkede oppdatering. Dere kan da [velge hvilke surveyer dere trenger fritekst fra](#fritekst-valg).
 
 ### Opprett et nytt datasett {#nytt-datasett}
 
@@ -87,7 +87,7 @@ Etter første vellykkede kjøring viser Lumi tidspunkt og antall rader i hver ta
 2. Åpne **Vis hele besvarelsen**. Lim inn en `innsending_id` fra BigQuery i **Innsendings-ID (valgfritt)** eller la feltet stå tomt. Da velger spørringen én besvarelse fra den siste timen med svar i tabellen.
 3. Velg **Kopier spørring for besvarelsen** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
 
-Spørringen samler flervalg på én rad per spørsmål. Den følger rekkefølgen på svarene som ble sendt inn. Datospørsmål er utelatt. Når fritekst er av, viser raden for et besvart tekstfelt `NULL` som svarverdi.
+Spørringen samler flervalg på én rad per spørsmål. Den følger rekkefølgen på svarene som ble sendt inn. Datospørsmål er utelatt. Når fritekst er av for surveyen, viser raden for et besvart tekstfelt `NULL` som svarverdi.
 
 Skriver dere SQL selv, kan dere se hvert valgte alternativ på en egen rad. Bytt ut `PROSJEKT`, `lumi` og `INNSENDING_ID` med egne verdier.
 
@@ -107,15 +107,24 @@ ORDER BY svar_nr, valg_nr
 
 Uken går fra mandag til søndag i norsk tid. Spørringen viser også uker som bare delvis er med i eksporten. Hvis noen har slettet svar siden siste eksport, kan tallene i Lumi ha endret seg. [Sjekk når tabellene ble oppdatert](#ferskhet).
 
-## Fritekst {#fritekst-valg}
+## Velg fritekst per survey {#fritekst-valg}
 
-Fritekst er av som standard. Tabellen `svarverdier` viser likevel hvilket tekstfelt brukeren svarte på. Raden har `sporsmal_type = 'TEXT'`, mens `fritekst` og `maskert` er `NULL`.
+Fritekst er av som standard, også for nye surveyer. Dere kan ta med fritekst fra opptil 200 surveyer i eksporten. Bruker to apper samme survey-ID, velger dere fritekst for hver app.
 
-Når dere slår på fritekst, kan alle med tilgang til `svarverdier` lese teksten. Det gjelder også dem som allerede har tilgang til datasettet. Brukerne kan skrive navn og helseopplysninger. Lumi maskerer kjente mønstre som fødselsnummer, e-post og telefonnummer, men ikke navn. Se [PII-maskering](/referanse/sikkerhet#pii-maskering). Del bare [avgrensede views uten fritekst](#datamarkedsplassen) utenfor teamet.
+Teamet må ha en PVK som dekker fritekst i BigQuery. Ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis dere trenger fritekst.
 
-Teamet må ha en PVK som dekker fritekst i BigQuery. Ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis dere trenger fritekst. Først når Lumi har åpnet for teamet, kan dere velge **Ta med fritekstsvar** og bekrefte **Jeg har sjekket hvem som har tilgang til svarverdier**.
+Når Lumi har åpnet for teamet, vises valget for surveyer med tekstfelt i skjemaer som er sendt inn de siste tolv månedene. Mangler skjemaet, ser Lumi etter fritekstsvar i samme periode.
 
-Trykk på **Velg surveyer** under **Innstillinger** for å endre fritekstvalget. Fjern krysset for **Ta med fritekstsvar** og velg **Lagre endringer** hvis dere vil slå av fritekst. Ved neste vellykkede oppdatering fjerner Lumi teksten fra `svarverdier`.
+Sjekk hvem som har tilgang til `svarverdier`, også via datasettet. Alle med tilgang kan lese all teksten i tabellen. Brukerne kan skrive navn og helseopplysninger. Lumi [maskerer kjente mønstre](/referanse/sikkerhet#pii-maskering) som fødselsnummer, e-post og telefonnummer, men ikke navn. Del bare [avgrensede views uten fritekst](#datamarkedsplassen) utenfor teamet.
+
+Har dere allerede en eksport, åpner dere **Velg surveyer** under **Innstillinger**.
+
+- Med **Alle teamets surveyer** åpner dere **Velg fritekst per survey (valgfritt)** og krysser av for **Ta med fritekst fra …** under riktig app.
+- Med **Velg surveyer** krysser dere av for **Ta med fritekst** ved siden av en valgt survey.
+
+Bekreft **Jeg har sjekket hvem som har tilgang til svarverdier** én gang for hele utvalget. Velg **Start eksporten** eller **Lagre endringer**. Lumi tar også med tidligere fritekstsvar fra de siste tolv månedene.
+
+Slå av fritekst ved å fjerne krysset for fritekst eller velge **Fjern fritekst fra …**. Velg **Lagre endringer**. Neste vellykkede oppdatering setter `fritekst` og `maskert` til `NULL` for surveyen. Besvarte tekstfelt beholder raden med `sporsmal_type = 'TEXT'`.
 
 ## Når Lumi oppdaterer tabellene {#oppdatering}
 
@@ -331,7 +340,7 @@ Tidspunktene er i norsk tid. Er de ulike, kommer tabellene fra ulike kjøringer.
 
 Lumi registrerer hvem som opprettet eksporten og hvem som sist lagret innstillingene, med tidspunkt for begge deler. Vi bruker Nav-identen deres eller e-postadressen hvis Nav-identen mangler. Opplysningene følger ikke med til BigQuery. Bytter dere datasett, beholder Lumi opplysningene om hvem som opprettet eksporten.
 
-Under **Innstillinger** kan dere [endre utvalget av surveyer](#utvalg) og [slå fritekst av eller på](#fritekst-valg). Velg **Lagre endringer** når dere er ferdige.
+Under **Innstillinger** kan dere [endre utvalget av surveyer](#utvalg) og [velge fritekst per survey](#fritekst-valg). Velg **Lagre endringer** når dere er ferdige.
 
 Bytter dere prosjekt eller datasett, sjekker Lumi det nye datasettet før endringen lagres og sletter deretter Lumis tabeller i det gamle. Tilgangene til de gamle tabellene forsvinner, og `innsending_id` får nye verdier.
 
@@ -404,8 +413,8 @@ Alle rader med samme `innsending_id` hører til én besvarelse. Sorter på `svar
 | `valg_nr` | INTEGER | Plass i listen med innsendte valg, fra én. Bare for flervalg. |
 | `valg_id` | STRING | ID-en til alternativet som ble valgt. |
 | `valg_tekst` | STRING | Den nyeste teksten for alternativet. |
-| `fritekst` | STRING | Fritekstsvaret med kjente mønstre for personopplysninger maskert. Tom når fritekst er slått av. |
-| `maskert` | BOOLEAN | Om Lumi har maskert noe i innsendingen. Bare fylt ut på rader med fritekstsvar når fritekst er slått på. |
+| `fritekst` | STRING | Fritekstsvaret med kjente mønstre for personopplysninger maskert. `NULL` når fritekst er av for surveyen. |
+| `maskert` | BOOLEAN | Om Lumi har maskert noe i innsendingen. Bare fylt ut på rader med fritekstsvar når fritekst er på for surveyen. |
 
 ### Tabellen `innsendinger`
 
