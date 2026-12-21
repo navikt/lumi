@@ -264,7 +264,7 @@ are met.
    temporary test table disappears. Leave free text off and choose **Start eksporten**.
 3. Confirm that `svarverdier` and `innsendinger` appear with labels and an expiry, that the row
    counts in the dashboard match the tables, and that no `failed` runs were recorded.
-   Under **Se svar og uketall i BigQuery**, select one question and run the
+   Open **SQL-eksempler**, select one question and run the
    generated query. Include synthetic answers from a complete Oslo week.
    Compare the date in `uke` and the count per value with the table shown
    in Lumi and the expected synthetic counts. The dashboard gets its counts

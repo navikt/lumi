@@ -44,8 +44,8 @@ function ExportPage() {
             BigQuery-eksport
           </Heading>
           <BodyShort spacing>
-            Få en kopi av svarene fra alle teamets surveyer i BigQuery hver
-            natt. Filtrene nedenfor gjelder bare fileksporten.
+            Velg hvilke surveyer Lumi skal kopiere til BigQuery hver natt.
+            Filtrene nedenfor gjelder bare fileksporten.
           </BodyShort>
           <Link to="/bigquery" search={(previous) => ({ team: previous.team })}>
             Gå til BigQuery-eksport

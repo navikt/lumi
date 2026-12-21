@@ -1,11 +1,15 @@
-import { ClockIcon, ShieldLockIcon } from "@navikt/aksel-icons";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  ShieldLockIcon,
+} from "@navikt/aksel-icons";
 import {
   Alert,
   BodyLong,
   BodyShort,
   Box,
   Button,
-  ExpansionCard,
   Heading,
   HGrid,
   HStack,
@@ -15,7 +19,7 @@ import {
   VStack,
 } from "@navikt/ds-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   getBigQueryExport,
   runBigQueryExport,
@@ -422,6 +426,9 @@ function ActiveExport({
 }) {
   const queryClient = useQueryClient();
   const [stopOpen, setStopOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
+  const settingsDescriptionId = useId();
   // The stored setting can say free text is on after Lumi has closed it for
   // the team. The next successful refresh removes text from the answers.
   const freeTextOn = destination.includeFreeText && status.freeTextAvailable;
@@ -465,21 +472,51 @@ function ActiveExport({
         runError={runError}
         focusHeading={focusStatus}
       />
-      <ExpansionCard
+      <Box
+        as="section"
         aria-label="Innstillinger for BigQuery-eksporten"
-        size="small"
+        background="raised"
+        borderWidth="1"
+        borderColor="neutral-subtle"
+        borderRadius="12"
+        padding={{ xs: "space-16", md: "space-24" }}
       >
-        <ExpansionCard.Header>
-          <ExpansionCard.Title as="h2" size="small">
-            Innstillinger
-          </ExpansionCard.Title>
-          <ExpansionCard.Description>
-            {status.freeTextAvailable
-              ? "Velg surveyer, endre fritekst eller bytt datasett."
-              : "Velg surveyer eller bytt datasett."}
-          </ExpansionCard.Description>
-        </ExpansionCard.Header>
-        <ExpansionCard.Content>
+        <HStack justify="space-between" align="center" wrap gap="space-12">
+          <VStack gap="space-4">
+            <Heading level="2" size="small">
+              Innstillinger
+            </Heading>
+            <BodyShort size="small" id={settingsDescriptionId}>
+              {status.freeTextAvailable
+                ? "Start og stopp eksport per survey, bytt datasett eller slå fritekst av og på."
+                : "Start og stopp eksport per survey eller bytt datasett."}
+            </BodyShort>
+          </VStack>
+          <Button
+            type="button"
+            size="small"
+            variant={settingsOpen ? "secondary" : "primary"}
+            icon={
+              settingsOpen ? (
+                <ChevronUpIcon aria-hidden />
+              ) : (
+                <ChevronDownIcon aria-hidden />
+              )
+            }
+            iconPosition="right"
+            aria-expanded={settingsOpen}
+            aria-controls={settingsId}
+            aria-describedby={settingsDescriptionId}
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            {settingsOpen ? "Lukk innstillinger" : "Velg surveyer"}
+          </Button>
+        </HStack>
+        <Box
+          id={settingsId}
+          hidden={!settingsOpen}
+          paddingBlock="space-20 space-0"
+        >
           <DestinationForm
             team={team}
             status={status}
@@ -491,8 +528,8 @@ function ActiveExport({
               selectedSurveys: destination.selectedSurveys ?? null,
             }}
           />
-        </ExpansionCard.Content>
-      </ExpansionCard>
+        </Box>
+      </Box>
       {destination.lastSuccessAt &&
         destination.runState === "IDLE" &&
         destination.lastRun?.status !== "FAILED" &&

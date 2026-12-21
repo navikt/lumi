@@ -82,13 +82,21 @@ function Query({
   );
 }
 
-export function QuestionQueries({
-  team,
-  destination,
-}: {
+type QueryProps = {
   team: string;
   destination: BigQueryExportDestination;
-}) {
+};
+
+export function QuestionQueries(props: QueryProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ReadMore header="SQL-eksempler" open={open} onOpenChange={setOpen}>
+      {open && <QueryExamples {...props} />}
+    </ReadMore>
+  );
+}
+
+function QueryExamples({ team, destination }: QueryProps) {
   const [chosenApp, setApp] = useState("");
   const [chosenSurvey, setSurveyId] = useState("");
   const [chosenField, setFieldId] = useState("");
@@ -139,11 +147,12 @@ export function QuestionQueries({
       <VStack gap="space-16">
         <VStack gap="space-4">
           <Heading level="2" size="medium">
-            Se svar og uketall i BigQuery
+            Les svar i BigQuery
           </Heading>
           <BodyShort size="small">
-            Velg app og survey for å lese en besvarelse. Velg også et spørsmål
-            for å se uketall.
+            Velg app og survey for å se en besvarelse. Velg et spørsmål hvis du
+            vil sammenligne uketall eller lage et view. Valgene her endrer ikke
+            eksporten.
           </BodyShort>
         </VStack>
         <HGrid
@@ -338,10 +347,10 @@ function SelectedQuestion({
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-20">
           <VStack gap="space-8">
             <Heading level="3" size="small">
-              Sjekk uketallene i BigQuery
+              Sammenlign med Lumi
             </Heading>
             <BodyShort size="small">
-              Lim inn spørringen og velg Run. Finn samme dato i kolonnen{" "}
+              Kjør spørringen i BigQuery. Finn samme dato i kolonnen{" "}
               <code>uke</code> og sammenlign antall per verdi.
               {selection.fieldType === "MULTI_CHOICE" &&
                 " Ved flervalg telles hvert valgte alternativ én gang."}

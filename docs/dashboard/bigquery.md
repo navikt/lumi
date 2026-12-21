@@ -32,7 +32,7 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 
 Under **Surveyer i eksporten** ser dere hva som er valgt. Listen kan inneholde surveyer uten svar de siste tolv månedene. Bare svar fra denne perioden blir med i tabellene.
 
-Vil dere stoppe én survey, åpne **Innstillinger**, velg **Velg surveyer** og fjern krysset for den. Velg **Lagre endringer**. Svarene forsvinner fra begge tabellene ved neste vellykkede oppdatering. Krysser dere av igjen, får dere også med tidligere svar fra de siste tolv månedene. Bruk [**Stopp eksporten**](#stopp) hvis dere vil stoppe alle.
+Vil dere stoppe én survey, trykk på **Velg surveyer** under **Innstillinger**. Bytt fra alle til et utvalg hvis det trengs. Fjern krysset for surveyen. Velg **Lagre endringer**. Svarene forsvinner fra begge tabellene ved neste vellykkede oppdatering. Krysser dere av igjen, får dere også med tidligere svar fra de siste tolv månedene. Bruk [**Stopp eksporten**](#stopp) hvis dere vil stoppe alle.
 
 ### Har dere allerede en eksport? {#eksisterende-eksport}
 
@@ -83,7 +83,7 @@ Hvis Lumi mangler tilgang etter at datasettet er opprettet, sjekk at datasettet 
 
 Etter første vellykkede kjøring viser Lumi tidspunkt og antall rader i hver tabell. Bruk `innsendinger` når dere teller besvarelser. Vil dere se hva noen svarte på hvert spørsmål, finner dere det i `svarverdier` alene.
 
-1. Under **Se svar og uketall i BigQuery** velger dere **App** og **Survey**. Felt med bare ett valg er fylt inn.
+1. Åpne **SQL-eksempler** og velg **App** og **Survey**. Felt med bare ett valg er fylt inn. Valgene i SQL-eksemplene endrer ikke hvilke surveyer som eksporteres.
 2. Åpne **Vis hele besvarelsen**. Lim inn en `innsending_id` fra BigQuery i **Innsendings-ID (valgfritt)** eller la feltet stå tomt. Da velger spørringen én besvarelse fra den siste timen med svar i tabellen.
 3. Velg **Kopier spørring for besvarelsen** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
 
@@ -101,7 +101,7 @@ ORDER BY svar_nr, valg_nr
 
 ### Sjekk uketallene {#uketall}
 
-1. Under **Se svar og uketall i BigQuery** velger dere **App**, **Survey** og **Spørsmål**. Lumi viser antall per verdi for den siste hele uken med svar på vurderings- eller valgspørsmålet.
+1. Åpne **SQL-eksempler** og velg **App**, **Survey** og **Spørsmål**. Lumi viser antall per verdi for den siste hele uken med svar på vurderings- eller valgspørsmålet.
 2. Velg **Kopier spørring for uketall** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
 3. Finn samme mandagsdato i kolonnen `uke`. Sammenlign `antall` for hver `rating_verdi` eller `valg_id` med tallene i Lumi. Ved flervalg teller hvert valgte alternativ én gang.
 
@@ -115,7 +115,7 @@ Når dere slår på fritekst, kan alle med tilgang til `svarverdier` lese tekste
 
 Teamet må ha en PVK som dekker fritekst i BigQuery. Ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis dere trenger fritekst. Først når Lumi har åpnet for teamet, kan dere velge **Ta med fritekstsvar** og bekrefte **Jeg har sjekket hvem som har tilgang til svarverdier**.
 
-Vil dere slå av fritekst, fjern krysset under **Innstillinger** og velg **Lagre endringer**. Ved neste vellykkede oppdatering fjerner Lumi teksten fra `svarverdier`.
+Trykk på **Velg surveyer** under **Innstillinger** for å endre fritekstvalget. Fjern krysset for **Ta med fritekstsvar** og velg **Lagre endringer** hvis dere vil slå av fritekst. Ved neste vellykkede oppdatering fjerner Lumi teksten fra `svarverdier`.
 
 ## Når Lumi oppdaterer tabellene {#oppdatering}
 

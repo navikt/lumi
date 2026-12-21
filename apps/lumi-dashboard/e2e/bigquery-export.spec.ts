@@ -111,12 +111,16 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible({
     timeout: 15_000,
   });
+  const examples = page.getByRole("button", { name: "SQL-eksempler" });
+  await expect(examples).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByRole("heading", {
-      name: "Se svar og uketall i BigQuery",
-      level: 2,
-    }),
+    page.getByRole("button", { name: "Velg surveyer", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "App", exact: true }),
+  ).toHaveCount(0);
+  await expectAccessibleAtBothWidths(page);
+  await examples.click();
   await expect(page.getByText("Aktiv", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Åpne Datamarkedsplassen/ }),
@@ -185,7 +189,9 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   const settings = page.getByRole("region", {
     name: "Innstillinger for BigQuery-eksporten",
   });
-  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
   await settings.getByRole("textbox", { name: /Datasett/ }).fill("lumi_ny");
   await expect(
     settings.getByText(
@@ -258,7 +264,9 @@ test("keeps the selected surveys when editing an active export", async ({
   const settings = page.getByRole("region", {
     name: "Innstillinger for BigQuery-eksporten",
   });
-  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
   await expect(tasks).toBeChecked();
   const save = settings.getByRole("button", { name: "Lagre endringer" });
   await tasks.uncheck();
@@ -272,7 +280,9 @@ test("keeps the selected surveys when editing an active export", async ({
   await save.click();
   await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
   await page.reload();
-  await settings.getByRole("button", { name: "Vis mer" }).click();
+  await settings
+    .getByRole("button", { name: "Velg surveyer", exact: true })
+    .click();
   await expect(tasks).not.toBeChecked();
   await expect(other).toBeChecked();
 

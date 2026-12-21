@@ -52,7 +52,10 @@ const trend: QuestionTrendResponse = {
   ],
 };
 
-function renderQuestions(overrides: Partial<BigQueryExportDestination> = {}) {
+function renderQuestions(
+  overrides: Partial<BigQueryExportDestination> = {},
+  open = true,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -76,6 +79,8 @@ function renderQuestions(overrides: Partial<BigQueryExportDestination> = {}) {
       />
     </QueryClientProvider>,
   );
+  if (open)
+    fireEvent.click(screen.getByRole("button", { name: "SQL-eksempler" }));
 }
 
 beforeEach(() => {
@@ -91,6 +96,22 @@ afterEach(() => {
 });
 
 describe("QuestionQueries", () => {
+  it("only loads questions and weekly results when the team opens the examples", async () => {
+    renderQuestions({}, false);
+    const examples = screen.getByRole("button", { name: "SQL-eksempler" });
+    expect(examples).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(fetchSurveysByAppServerFn).not.toHaveBeenCalled();
+    expect(fetchExportQuestions).not.toHaveBeenCalled();
+    expect(fetchQuestionTrendServerFn).not.toHaveBeenCalled();
+    fireEvent.click(examples);
+    expect(
+      await screen.findByRole("heading", { name: "Sammenlign med Lumi" }),
+    ).toBeInTheDocument();
+    fireEvent.click(examples);
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
   it("offers the full response for a text-only survey without exposing text", async () => {
     vi.mocked(fetchExportQuestions).mockResolvedValue([]);
     renderQuestions({ selectedSurveys: null });

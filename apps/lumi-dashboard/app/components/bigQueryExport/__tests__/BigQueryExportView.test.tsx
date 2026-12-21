@@ -101,7 +101,7 @@ async function openCreate() {
 }
 
 async function openSettings() {
-  fireEvent.click(await screen.findByRole("button", { name: "Vis mer" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Velg surveyer" }));
 }
 
 beforeEach(() => {
@@ -483,6 +483,38 @@ describe("BigQueryExportView", () => {
     expect(screen.getByRole("checkbox", { name: "felt-0" })).not.toBeChecked();
   });
 
+  it("opens survey settings directly and keeps changes when collapsed", async () => {
+    vi.mocked(getBigQueryExport).mockResolvedValue(active);
+    renderView();
+    const settings = within(
+      await screen.findByRole("region", {
+        name: "Innstillinger for BigQuery-eksporten",
+      }),
+    );
+    const toggle = settings.getByRole("button", {
+      name: "Velg surveyer",
+      expanded: false,
+    });
+    expect(toggle).toHaveAccessibleDescription(
+      /bytt datasett eller slå fritekst av og på/,
+    );
+    expect(settings.queryByRole("radio")).toBeNull();
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(
+      settings.getByRole("button", {
+        name: "Lukk innstillinger",
+        expanded: true,
+      }),
+    ).toHaveFocus();
+    const radio = settings.getByRole("radio", { name: "Velg surveyer" });
+    fireEvent.click(radio);
+    fireEvent.click(toggle);
+    expect(settings.queryByRole("radio")).toBeNull();
+    fireEvent.click(toggle);
+    expect(radio).toBeChecked();
+  });
+
   it("can pause one survey without stopping the whole export", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(active);
     vi.mocked(fetchSurveysByAppServerFn).mockResolvedValue({ app: ["a", "b"] });
@@ -662,9 +694,7 @@ describe("BigQueryExportView", () => {
       name: "Kjøringen starter om litt",
     });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(
-      screen.queryByRole("heading", { name: "Se svar og uketall i BigQuery" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "SQL-eksempler" })).toBeNull();
   });
 
   it("shows status, counts and next steps for an active export", async () => {
@@ -679,10 +709,8 @@ describe("BigQueryExportView", () => {
       screen.getByText(/^512 innsendinger · 1\s284 svarverdier$/u),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", {
-        name: "Se svar og uketall i BigQuery",
-      }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "SQL-eksempler" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(
       screen.getByRole("link", { name: /^Åpne datasettet i BigQuery/ }),
     ).toHaveAttribute("target", "_blank");
@@ -709,7 +737,7 @@ describe("BigQueryExportView", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(base.serviceAccount as string)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kopier SQL" })).toBeNull();
-    expect(screen.queryByText("Se svar og uketall i BigQuery")).toBeNull();
+    expect(screen.queryByRole("button", { name: "SQL-eksempler" })).toBeNull();
   });
 
   it("offers a new dataset only if the previous one is missing", async () => {
@@ -744,7 +772,7 @@ describe("BigQueryExportView", () => {
     expect(
       screen.getByText("0 innsendinger · 0 svarverdier"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Se svar og uketall i BigQuery")).toBeNull();
+    expect(screen.queryByRole("button", { name: "SQL-eksempler" })).toBeNull();
   });
 
   it("can stop exporting free text even if the project in Nais has changed", async () => {
@@ -981,7 +1009,9 @@ describe("BigQueryExportView", () => {
 
     await openSettings();
     expect(
-      screen.getByText("Velg surveyer eller bytt datasett."),
+      screen.getByText(
+        "Start og stopp eksport per survey eller bytt datasett.",
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("checkbox", { name: "Ta med fritekstsvar" }),

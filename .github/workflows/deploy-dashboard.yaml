@@ -314,7 +314,29 @@ jobs:
         env:
           CLUSTER: dev-gcp
           RESOURCE: apps/lumi-dashboard/nais/dev.yaml
-          VAR: image=${{ needs.build-production.outputs.image }}
+          IMAGE: ${{ needs.build-production.outputs.image }}
+      # A healthy previous replica can make the deploy action report "already up to date".
+      - name: Verify running dashboard version in dev
+        env:
+          IMAGE: ${{ needs.build-production.outputs.image }}
+        run: |
+          # Nais status returns repository:tag without the digest.
+          expected="${IMAGE%@*}"
+          for attempt in {1..24}; do
+            if status=$(nais app status lumi-dashboard --team team-esyfo --environment dev-gcp --output json); then
+              jq -c '.instanceGroups[] | {image, readyInstances, desiredInstances}' <<< "$status"
+              if jq -e --arg expected "$expected" '
+                .instanceGroups | length == 1 and
+                (.[0] | .image == $expected and .desiredInstances > 0 and .readyInstances == .desiredInstances)
+              ' <<< "$status" >/dev/null; then
+                echo "Ready in dev: $expected"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::Could not confirm $expected in dev-gcp"
+          exit 1
 
   deploy-prod:
     name: Deploy to prod-gcp

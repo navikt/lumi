@@ -438,6 +438,27 @@ test("dashboard deploys are serialized per environment without cancelling a runn
   assert.equal(workflow.concurrency, undefined);
 });
 
+test("dev deploy explicitly sets the dashboard image from the selected build", () => {
+  const deploy = workflow.jobs["deploy-dev"].steps.find((step) =>
+    step.uses?.startsWith("nais/deploy/actions/deploy@"),
+  );
+  assert.equal(
+    deploy.env.IMAGE,
+    expression("needs.build-production.outputs.image"),
+  );
+  assert.equal(deploy.env.VAR, undefined);
+  assert.equal(deploy.env.RESOURCE, "apps/lumi-dashboard/nais/dev.yaml");
+
+  const verify = workflow.jobs["deploy-dev"].steps.at(-1);
+  assert.equal(verify.env.IMAGE, deploy.env.IMAGE);
+  assert.match(
+    verify.run,
+    /nais app status lumi-dashboard .*--environment dev-gcp/,
+  );
+  assert.match(verify.run, /\.image == \$expected/);
+  assert.match(verify.run, /\.readyInstances == \.desiredInstances/);
+});
+
 test("dashboard prod deploy applies the alert rules with the app manifest", () => {
   const deployStep = workflow.jobs["deploy-prod"].steps.find((step) =>
     step.uses?.startsWith("nais/deploy/actions/deploy@"),
