@@ -4,7 +4,7 @@ import {
   GCP_PROJECT_ID_PATTERN,
 } from "~/types/bigQueryExport";
 
-interface Selection {
+export interface QuestionSelection {
   app: string;
   surveyId: string;
   fieldId: string;
@@ -23,7 +23,7 @@ export function questionSql(
     projectId,
     datasetId,
   }: Pick<BigQueryExportDestination, "projectId" | "datasetId">,
-  { app, surveyId, fieldId, fieldType }: Selection,
+  { app, surveyId, fieldId, fieldType }: QuestionSelection,
   viewName: string,
 ) {
   // IDs originate in submitted surveys. Never interpolate arbitrary content

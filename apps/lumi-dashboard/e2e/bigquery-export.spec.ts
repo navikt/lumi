@@ -43,16 +43,29 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
 
   const project = page.getByRole("textbox", { name: /GCP-prosjekt/ });
   await expect(project).toHaveValue("team-esyfo-dev-1a2b");
+  const check = page.getByRole("button", { name: "Sjekk tilkoblingen" });
+  const start = page.getByRole("button", { name: "Start eksporten" });
+  await expect(start).toHaveCount(0);
+  await expect(check).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(check).toBeInViewport();
+  await page.getByRole("button", { name: "Opprett et nytt datasett" }).click();
   await page.getByRole("button", { name: "Vis SQL-en" }).click();
   await expect(
     page.getByRole("figure", { name: "SQL for BigQuery" }),
   ).toContainText("labels = [('lumi-team', 'team-esyfo')]");
-  await expect(
-    page.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-  ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
-  await page.getByRole("textbox", { name: /Datasett/ }).fill("mangler_tilgang");
+  const dataset = page.getByRole("textbox", { name: /Datasett/ });
+  await dataset.fill("mangler_datasett");
+  await page.reload();
+  await expect(dataset).toHaveValue("mangler_datasett");
+  await check.click();
+  await expect(page.getByText("Lumi finner ikke datasettet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kopier SQL" })).toBeVisible();
+  await expect(start).toHaveCount(0);
+
+  await dataset.fill("mangler_tilgang");
   await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
   await expect(
     page.getByText("Lumi har ikke tilgang til datasettet"),
@@ -63,17 +76,27 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
-  await page.getByRole("textbox", { name: /Datasett/ }).fill("lumi");
-  const check = page.getByRole("button", { name: "Sjekk tilkoblingen" });
+  await expect(
+    page.getByRole("button", { name: "Kopier melding til kollega" }),
+  ).toBeVisible();
+  await dataset.fill("lumi");
   await check.focus();
   await page.keyboard.press("Enter");
   await expect(
     page.getByText("Datasettet er klart. Lumi kan lage tabeller i det."),
   ).toBeVisible();
-  // Aksel disables the button while it loads; focus comes back afterwards.
-  await expect(check).toBeFocused();
+  await expect(page.locator(":focus")).toContainText("Datasettet er klart.");
+  await expect(
+    page.getByText("team-esyfo-dev-1a2b.lumi", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Endre datasett" }).click();
+  await expect(dataset).toBeFocused();
+  await expect(dataset).toHaveValue("lumi");
+  await expect(start).toHaveCount(0);
+  await check.click();
 
   const freeText = page.getByRole("checkbox", { name: "Ta med fritekstsvar" });
+  await expect(freeText).not.toBeChecked();
   await freeText.check();
   await expect(
     page.getByText(
@@ -81,18 +104,22 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
     ),
   ).toBeVisible();
   await freeText.uncheck();
+  await expectAccessibleAtBothWidths(page);
 
   await page.getByRole("button", { name: "Start eksporten" }).click();
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible({
     timeout: 15_000,
   });
   await expect(
-    page.getByRole("heading", { name: "Neste steg", level: 2 }),
+    page.getByRole("heading", {
+      name: "Sjekk uketallene i BigQuery",
+      level: 2,
+    }),
   ).toBeVisible();
   await expect(page.getByText("Aktiv", { exact: true })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Velg app, survey og spørsmål" })
-    .click();
+  await expect(
+    page.getByRole("link", { name: /Åpne Datamarkedsplassen/ }),
+  ).toHaveCount(0);
   const app = page.getByRole("combobox", { name: "App", exact: true });
   await app.selectOption("dialogmote-frontend");
   const survey = page.getByRole("combobox", { name: "Survey", exact: true });
@@ -100,10 +127,18 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   const question = page.getByRole("combobox", { name: "Spørsmål" });
   await question.selectOption("task");
   await expect(
+    page.getByRole("table", { name: "Antall i Lumi per svarverdi" }),
+  ).toContainText("valg_id");
+  await page.getByRole("button", { name: "Vis spørringen" }).click();
+  await expect(
     page.getByRole("figure", { name: "Spørring for uketall" }),
   ).toContainText("ISOWEEK");
   await page.getByRole("button", { name: "Lag et view for deling" }).click();
   await page.getByRole("textbox", { name: "Navn på viewet" }).fill("uketall");
+  await page.getByRole("button", { name: "Vis SQL for viewet" }).click();
+  await expect(
+    page.getByRole("link", { name: /Åpne Datamarkedsplassen/ }),
+  ).toBeVisible();
   await expect(
     page.getByRole("figure", { name: "SQL for viewet" }),
   ).toContainText("CREATE VIEW `team-esyfo-dev-1a2b.lumi.uketall`");
@@ -114,6 +149,7 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expectAccessibleAtBothWidths(page);
 
   await question.selectOption("success");
+  await page.getByRole("button", { name: "Vis spørringen" }).click();
   await expect(
     page.getByRole("figure", { name: "Spørring for uketall" }),
   ).toContainText("sporsmal_id = 'success'");
@@ -124,7 +160,7 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expect(
     page.getByRole("figure", { name: "Spørring for uketall" }),
   ).toHaveCount(0);
-  await expect(survey).toHaveValue("");
+  await expect(survey).not.toHaveValue("survey-top-tasks");
 
   await page.reload();
   await expect(page.getByText("Tabellene er oppdatert")).toBeVisible();
@@ -170,7 +206,7 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   ).toBeVisible();
   await expect(page.locator(":focus")).toContainText("Eksporten er stoppet");
   await expect(
-    page.getByRole("button", { name: "Start eksporten" }),
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
   ).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -212,6 +248,7 @@ test("explains that free text is closed for the team", async ({ page }) => {
   });
 
   await page.goto("/bigquery?team=team-esyfo");
+  await page.getByRole("button", { name: "Sjekk tilkoblingen" }).click();
   await expect(
     page.getByText(/Fritekst kan ikke eksporteres for teamet ennå/),
   ).toBeVisible();
@@ -291,7 +328,7 @@ test("shows a stop that waits for a run, and says when it is done", async ({
     page.getByText("Eksporten er stoppet.", { exact: true }).last(),
   ).toBeVisible({ timeout: 10_000 });
   await expect(
-    page.getByRole("button", { name: "Start eksporten" }),
+    page.getByRole("button", { name: "Sjekk tilkoblingen" }),
   ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 });

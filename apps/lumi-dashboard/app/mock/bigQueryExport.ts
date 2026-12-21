@@ -19,7 +19,7 @@ import {
  * until five minutes after the previous run started, and a stop during a run
  * finishes when the run is done.
  *
- * Datasets named `mangler_tilgang`, `annet_team`, `andre_tabeller`,
+ * Datasets named `mangler_datasett`, `mangler_tilgang`, `annet_team`, `andre_tabeller`,
  * `lang_tidsreise` and `nais_nede` give the problems a team meets most often.
  */
 const SERVICE_ACCOUNT =
@@ -67,6 +67,7 @@ function availability(team: string): BigQueryExportStatus["availability"] {
 }
 
 const DATASET_PROBLEMS: Record<string, BigQueryExportProblem[]> = {
+  mangler_datasett: [{ code: "DATASET_NOT_FOUND" }],
   mangler_tilgang: [{ code: "DATASET_ACCESS_DENIED" }],
   annet_team: [{ code: "DATASET_TEAM_LABEL_MISMATCH", detail: "team-annet" }],
   andre_tabeller: [{ code: "DATASET_NOT_DEDICATED", detail: "rapport" }],

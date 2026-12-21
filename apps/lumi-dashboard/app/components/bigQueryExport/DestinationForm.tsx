@@ -1,13 +1,14 @@
 import {
   BodyLong,
   BodyShort,
+  Box,
   Button,
   Checkbox,
   Heading,
   HGrid,
   HStack,
   InlineMessage,
-  Process,
+  ReadMore,
   TextField,
   VStack,
 } from "@navikt/ds-react";
@@ -146,12 +147,10 @@ export function DestinationForm({
     datasetId: false,
   });
   const [submitted, setSubmitted] = useState(false);
-  const [copiedFor, setCopiedFor] = useState<string | null>(null);
   const projectRef = useRef<HTMLInputElement>(null);
   const datasetRef = useRef<HTMLInputElement>(null);
   const savedMessageRef = useRef<HTMLDivElement>(null);
   const focusedSave = useRef<unknown>(null);
-  const headingId = useId();
   const warningId = useId();
 
   const target = `${values.projectId}|${values.datasetId}`;
@@ -236,8 +235,25 @@ export function DestinationForm({
       ? save
       : undefined;
 
-  // The save button turns disabled when nothing is left to save. Move focus
-  // to the confirmation so it is not lost.
+  // A failed server-side recheck supersedes the earlier green check.
+  const rejected =
+    saveResult?.data?.ok === false && saveResult.data.reason === "problems";
+  const ready = mode === "setup" && inputsValid && verifiedOk && !rejected;
+  const confirmation = useRef<HTMLDivElement>(null);
+  const wasReady = useRef(false);
+  useEffect(() => {
+    if (wasReady.current === ready) return;
+    wasReady.current = ready;
+    if (document.activeElement !== document.body) return;
+    const nextFocus = ready
+      ? confirmation
+      : rejected
+        ? checkButton.ref
+        : datasetRef;
+    nextFocus.current?.focus();
+  }, [ready, rejected, checkButton.ref]);
+
+  // The save button turns disabled when nothing is left to save.
   useEffect(() => {
     if (mode !== "edit" || !save.data?.ok || focusedSave.current === save.data)
       return;
@@ -245,11 +261,17 @@ export function DestinationForm({
     savedMessageRef.current?.focus();
   }, [mode, save.data]);
 
-  const update = (changes: Partial<DestinationValues>) => {
+  const editTarget = (
+    changes: Partial<Pick<DestinationValues, "projectId" | "datasetId">>,
+  ) => {
     const updated = { ...values, ...changes };
-    setValues(updated);
-    if (mode === "setup" && changes.includeFreeText === undefined)
+    if (mode === "setup") {
+      verify.reset();
+      save.reset();
+      updated.includeFreeText = false;
       rememberTarget(team, updated);
+    }
+    setValues(updated);
   };
 
   const focusFirstInvalidField = () => {
@@ -259,15 +281,14 @@ export function DestinationForm({
   const runCheck = () => {
     setSubmitted(true);
     if (!inputsValid) return focusFirstInvalidField();
-    if (verify.isPending) return;
+    if (verify.isPending || save.isPending) return;
     save.reset();
     verify.mutate({ projectId: values.projectId, datasetId: values.datasetId });
   };
   const submit = () => {
     setSubmitted(true);
     if (!inputsValid) return focusFirstInvalidField();
-    if (save.isPending) return;
-    verify.reset();
+    if (save.isPending || (mode === "setup" && !ready)) return;
     save.mutate(next);
   };
 
@@ -275,6 +296,7 @@ export function DestinationForm({
     <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
       <TextField
         ref={projectRef}
+        readOnly={save.isPending}
         label="GCP-prosjekt"
         description={
           status.suggestedProjectId
@@ -282,7 +304,9 @@ export function DestinationForm({
             : "Prosjekt-ID-en står i Nais Console under teamet."
         }
         value={values.projectId}
-        onChange={(event) => update({ projectId: event.target.value.trim() })}
+        onChange={(event) =>
+          editTarget({ projectId: event.target.value.trim() })
+        }
         onBlur={() =>
           setTouched((current) => ({ ...current, projectId: true }))
         }
@@ -292,10 +316,13 @@ export function DestinationForm({
       />
       <TextField
         ref={datasetRef}
+        readOnly={save.isPending}
         label="Datasett"
         description="Et eget datasett bare for Lumi."
         value={values.datasetId}
-        onChange={(event) => update({ datasetId: event.target.value.trim() })}
+        onChange={(event) =>
+          editTarget({ datasetId: event.target.value.trim() })
+        }
         onBlur={() =>
           setTouched((current) => ({ ...current, datasetId: true }))
         }
@@ -306,25 +333,17 @@ export function DestinationForm({
     </HGrid>
   );
 
-  const checked = verification?.data?.ok ? verification.data.value : undefined;
-  const showSetup =
-    !checked ||
-    (checked.problems.length === 1 &&
-      checked.problems[0].code === "DATASET_NOT_FOUND");
-  const sql = (
-    <SetupSql
-      target={sqlTarget}
-      inputsValid={inputsValid}
-      onCopied={() => setCopiedFor(target)}
-    />
-  );
+  const sql = <SetupSql target={sqlTarget} inputsValid={inputsValid} />;
 
   const freeText = status.freeTextAvailable ? (
     <div>
       <Checkbox
         checked={values.includeFreeText}
-        onChange={(event) => update({ includeFreeText: event.target.checked })}
-        description="Fritekstsvarene legges i en egen tabell, fritekst. De kan inneholde navn, helseopplysninger og annet brukerne har skrevet, og Lumi maskerer bare kjente mønstre som fødselsnummer."
+        disabled={save.isPending}
+        onChange={(event) =>
+          setValues({ ...values, includeFreeText: event.target.checked })
+        }
+        description="Fritekst kan inneholde navn og helseopplysninger. Lumi maskerer bare kjente mønstre som fødselsnummer."
       >
         Ta med fritekstsvar
       </Checkbox>
@@ -365,13 +384,7 @@ export function DestinationForm({
       <VStack gap="space-16">
         {fields}
         {datasetChanged && (
-          <>
-            <BodyShort size="small">
-              Hvis datasettet mangler, kjør hele SQL-en i BigQuery før du
-              lagrer.
-            </BodyShort>
-            {sql}
-          </>
+          <ReadMore header="Opprett et nytt datasett">{sql}</ReadMore>
         )}
         {freeText}
         {deleteWarning && (
@@ -405,103 +418,95 @@ export function DestinationForm({
     );
   }
 
-  // Step 2 is where the user is once the SQL is copied or the dataset checked.
-  const atCheck = copiedFor === target || verification !== undefined;
+  if (ready)
+    return (
+      <VStack gap={{ xs: "space-12", md: "space-16" }}>
+        <Box background="success-soft" borderRadius="8" padding="space-12">
+          <VStack gap="space-4">
+            <InlineMessage
+              ref={confirmation}
+              tabIndex={-1}
+              status="success"
+              size="small"
+            >
+              Datasettet er klart. Lumi kan lage tabeller i det.
+            </InlineMessage>
+            <HStack gap="space-8" justify="space-between" align="center" wrap>
+              <code>
+                {values.projectId}.{values.datasetId}
+              </code>
+              <Button
+                type="button"
+                size="xsmall"
+                variant="tertiary"
+                disabled={save.isPending}
+                onClick={() => editTarget({})}
+              >
+                Endre datasett
+              </Button>
+            </HStack>
+          </VStack>
+        </Box>
+        <Heading level="2" size="medium">
+          {status.freeTextAvailable
+            ? "Velg innhold og start"
+            : "Start eksporten uten fritekst"}
+        </Heading>
+        <BodyLong size="small">
+          Lumi eksporterer vurderinger og valg fra alle teamets surveyer de
+          siste tolv månedene. Oppdater teamets kopi av E726 og behandlingen i
+          Behandlingskatalogen før dere starter.
+        </BodyLong>
+        {freeText}
+        <div>
+          <Button
+            ref={saveButton.ref}
+            type="button"
+            onClick={() => {
+              saveButton.remember();
+              submit();
+            }}
+            loading={save.isPending}
+          >
+            Start eksporten
+          </Button>
+          <ActionFeedback
+            result={saveFeedback.result}
+            error={saveFeedback.error}
+          />
+        </div>
+      </VStack>
+    );
+
   return (
-    <VStack gap="space-16">
-      <Heading level="2" size="medium" id={headingId}>
+    <VStack gap="space-20">
+      <Heading level="2" size="medium">
         Sett opp eksporten
       </Heading>
-      <Process aria-labelledby={headingId}>
-        <Process.Event
-          title="Velg datasett"
-          bullet={1}
-          status={verifiedOk || atCheck ? "completed" : "active"}
+      {fields}
+      <BodyLong size="small" id={warningId}>
+        Lumi sjekker at datasettet tilhører teamet og bare brukes til Lumi. For
+        å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
+      </BodyLong>
+      <div>
+        <Button
+          ref={checkButton.ref}
+          type="button"
+          aria-describedby={warningId}
+          onClick={() => {
+            checkButton.remember();
+            runCheck();
+          }}
+          loading={verify.isPending}
+          disabled={save.isPending}
         >
-          <VStack gap="space-16">
-            {fields}
-            <BodyLong size="small">
-              Har teamet et eget Lumi-datasett fra før? Gå rett til Sjekk
-              tilkoblingen.
-            </BodyLong>
-            {showSetup && (
-              <>
-                <BodyLong size="small">
-                  For et nytt datasett må du kunne opprette datasett og gi
-                  tilgang i teamets prosjekt. Kopier SQL-en og kjør hele
-                  skriptet i BigQuery. Det oppretter datasettet i{" "}
-                  {status.location} og gir Lumi skrivetilgang bare der. Skriptet
-                  stopper hvis navnet er i bruk.
-                </BodyLong>
-                {sql}
-              </>
-            )}
-          </VStack>
-        </Process.Event>
-        <Process.Event
-          title="Sjekk tilkoblingen"
-          bullet={2}
-          status={verifiedOk ? "completed" : atCheck ? "active" : "uncompleted"}
-        >
-          <VStack gap="space-12">
-            <BodyShort size="small">
-              Lumi sjekker prosjektet, regionen og innholdet i datasettet. For å
-              teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
-            </BodyShort>
-            <div>
-              <Button
-                ref={checkButton.ref}
-                type="button"
-                variant="secondary"
-                size="small"
-                onClick={() => {
-                  checkButton.remember();
-                  runCheck();
-                }}
-                loading={verify.isPending}
-              >
-                Sjekk tilkoblingen
-              </Button>
-              <ActionFeedback {...verificationFeedback} />
-            </div>
-          </VStack>
-        </Process.Event>
-        <Process.Event
-          title="Velg innhold og start"
-          bullet={3}
-          status={verifiedOk ? "active" : "uncompleted"}
-        >
-          <VStack gap="space-16">
-            <BodyShort size="small">
-              Eksporten tar med vurderinger og valg fra alle teamets surveyer de
-              siste tolv månedene. Den starter når du velger Start eksporten.
-            </BodyShort>
-            {freeText}
-            <div>
-              <HStack gap="space-12" align="center" wrap>
-                <Button
-                  ref={saveButton.ref}
-                  type="button"
-                  onClick={() => {
-                    saveButton.remember();
-                    submit();
-                  }}
-                  loading={save.isPending}
-                >
-                  Start eksporten
-                </Button>
-                <BodyShort size="small" textColor="subtle">
-                  Lumi sjekker tilkoblingen på nytt når du starter.
-                </BodyShort>
-              </HStack>
-              <ActionFeedback
-                result={saveFeedback.result}
-                error={saveFeedback.error}
-              />
-            </div>
-          </VStack>
-        </Process.Event>
-      </Process>
+          Sjekk tilkoblingen
+        </Button>
+        <ActionFeedback {...(rejected ? saveFeedback : verificationFeedback)} />
+      </div>
+      {!verification && (
+        <ReadMore header="Opprett et nytt datasett">{sql}</ReadMore>
+      )}
     </VStack>
   );
 }
@@ -535,19 +540,13 @@ function feedbackForVerification(
   const result = mutation.data;
   if (!result) return {};
   if (!result.ok) return { error: FAILURE_TEXTS[result.reason] };
-  if (result.value.ok)
-    return {
-      result: (
-        <InlineMessage status="success" size="small">
-          Datasettet er klart. Lumi kan lage tabeller i det.
-        </InlineMessage>
-      ),
-    };
+  if (result.value.ok) return {};
   return {
     result: (
       <ProblemList
         problems={result.value.problems}
         target={target}
+        mode="setup"
         heading="Dette må ordnes først"
       />
     ),
@@ -600,6 +599,7 @@ function feedbackForSave(
         <ProblemList
           problems={result.problems}
           target={target}
+          mode={mode}
           heading="Dette må ordnes først"
         />
       ),

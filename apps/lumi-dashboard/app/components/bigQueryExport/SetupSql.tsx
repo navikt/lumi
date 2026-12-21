@@ -58,11 +58,9 @@ export function SqlBlock({
 export function SetupSql({
   target,
   inputsValid,
-  onCopied,
 }: {
   target: SqlTarget;
   inputsValid: boolean;
-  onCopied?: () => void;
 }) {
   const hintId = useId();
   if (!target.serviceAccount) {
@@ -79,6 +77,11 @@ export function SetupSql({
   const projectUrl = bigQueryConsoleUrl(target.projectId);
   return (
     <VStack gap="space-8">
+      <BodyShort size="small">
+        Kopier SQL-en og kjør hele skriptet i BigQuery. Du må kunne opprette
+        datasett og gi tilgang. Skriptet lager et datasett i {target.location}{" "}
+        og gir Lumi skrivetilgang bare der. Er navnet i bruk, stopper skriptet.
+      </BodyShort>
       <HStack gap="space-8" align="center" wrap>
         <CopyButton
           copyText={sql ?? ""}
@@ -88,9 +91,6 @@ export function SetupSql({
           data-color="accent"
           disabled={!sql}
           aria-describedby={sql ? undefined : hintId}
-          onActiveChange={(active) => {
-            if (active) onCopied?.();
-          }}
         />
         {sql && (
           <>

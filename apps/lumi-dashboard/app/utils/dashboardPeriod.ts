@@ -87,7 +87,7 @@ interface ResolveDashboardPeriodInput {
   now?: Date;
 }
 
-function toOsloDate(timestamp: string | null | undefined) {
+export function toOsloDate(timestamp: string | null | undefined) {
   if (!timestamp) return undefined;
   const date = dayjs(timestamp).tz(OSLO_TIME_ZONE);
   return date.isValid() ? date : undefined;

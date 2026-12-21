@@ -16,6 +16,7 @@ import {
   stopBigQueryExport,
   verifyBigQueryExport,
 } from "~/server/actions/bigQueryExport";
+import { fetchSurveysByAppServerFn } from "~/server/actions/fetchSurveys";
 import type {
   BigQueryExportDestination,
   BigQueryExportStatus,
@@ -30,6 +31,10 @@ vi.mock("~/server/actions/bigQueryExport", () => ({
   saveBigQueryExport: vi.fn(),
   runBigQueryExport: vi.fn(),
   stopBigQueryExport: vi.fn(),
+}));
+
+vi.mock("~/server/actions/fetchSurveys", () => ({
+  fetchSurveysByAppServerFn: vi.fn(),
 }));
 
 const team = "team-esyfo";
@@ -82,9 +87,17 @@ function renderView() {
   return { client, ...view };
 }
 
-/** The Process step with this title. The first match is the step title. */
-function step(title: string) {
-  return screen.getAllByText(title)[0].closest("li");
+async function checkDataset() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sjekk tilkoblingen" }),
+  );
+  await screen.findByText("Datasettet er klart. Lumi kan lage tabeller i det.");
+}
+
+async function openCreate() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Opprett et nytt datasett" }),
+  );
 }
 
 async function openSettings() {
@@ -94,7 +107,13 @@ async function openSettings() {
 beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(getBigQueryExport).mockReset();
-  vi.mocked(verifyBigQueryExport).mockReset();
+  vi.mocked(fetchSurveysByAppServerFn).mockReset().mockResolvedValue({});
+  vi.mocked(verifyBigQueryExport)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      value: { ok: true, problems: [] },
+    });
   vi.mocked(saveBigQueryExport).mockReset();
   vi.mocked(runBigQueryExport).mockReset();
   vi.mocked(stopBigQueryExport).mockReset();
@@ -183,6 +202,10 @@ describe("BigQueryExportView", () => {
     expect(
       await screen.findByRole("textbox", { name: /GCP-prosjekt/ }),
     ).toHaveValue(project);
+    expect(
+      screen.queryByRole("button", { name: "Start eksporten" }),
+    ).toBeNull();
+    await openCreate();
     fireEvent.click(screen.getByRole("button", { name: "Vis SQL-en" }));
     expect(
       screen.getByRole("figure", { name: "SQL for BigQuery" }),
@@ -193,8 +216,10 @@ describe("BigQueryExportView", () => {
       screen.getByRole("heading", { level: 2, name: "Sett opp eksporten" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("list", { name: "Sett opp eksporten" }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Sjekk tilkoblingen" }),
+    ).toHaveAccessibleDescription(
+      /oppretter og sletter Lumi en tom testtabell/,
+    );
     expect(
       screen.getByRole("link", {
         name: "Les guiden før du starter åpnes i ny fane",
@@ -212,6 +237,7 @@ describe("BigQueryExportView", () => {
     });
     renderView();
 
+    await openCreate();
     expect(
       await screen.findByRole("button", { name: "Kopier SQL" }),
     ).toBeDisabled();
@@ -285,34 +311,57 @@ describe("BigQueryExportView", () => {
     });
   });
 
-  it("moves the active step after the SQL is copied and the check succeeds", async () => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: vi.fn().mockResolvedValue(undefined) },
-    });
+  it("offers setup SQL when the dataset is missing, then waits for an explicit start", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(base);
-    vi.mocked(verifyBigQueryExport).mockResolvedValue({
+    vi.mocked(verifyBigQueryExport).mockResolvedValueOnce({
       ok: true,
-      value: { ok: true, problems: [] },
+      value: { ok: false, problems: [{ code: "DATASET_NOT_FOUND" }] },
     });
     renderView();
-
-    await screen.findByRole("button", { name: "Kopier SQL" });
-    expect(step("Velg datasett")).toHaveAttribute("aria-current", "true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Kopier SQL" }));
-    expect(step("Sjekk tilkoblingen")).toHaveAttribute("aria-current", "true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Sjekk tilkoblingen" }));
-    expect(
-      await screen.findByText(
-        "Datasettet er klart. Lumi kan lage tabeller i det.",
-      ),
-    ).toBeInTheDocument();
-    expect(step("Velg innhold og start")).toHaveAttribute(
-      "aria-current",
-      "true",
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sjekk tilkoblingen" }),
     );
+    expect(
+      await screen.findByText("Lumi finner ikke datasettet"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kopier SQL" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Start eksporten" }),
+    ).toBeNull();
+    await checkDataset();
+    expect(
+      screen.getByRole("button", { name: "Start eksporten" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Kopier SQL" })).toBeNull();
+    expect(saveBigQueryExport).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Endre datasett" }));
+    const dataset = screen.getByRole("textbox", { name: /Datasett/ });
+    fireEvent.change(dataset, { target: { value: "nytt" } });
+    fireEvent.change(dataset, { target: { value: "lumi" } });
+    expect(
+      screen.queryByRole("button", { name: "Start eksporten" }),
+    ).toBeNull();
+  });
+
+  it("removes a previous success when the server rejects the start", async () => {
+    vi.mocked(getBigQueryExport).mockResolvedValue(base);
+    vi.mocked(saveBigQueryExport).mockResolvedValue({
+      ok: false,
+      reason: "problems",
+      problems: [{ code: "DATASET_WRONG_LOCATION", detail: "EU" }],
+    });
+    renderView();
+    await checkDataset();
+    fireEvent.click(screen.getByRole("button", { name: "Start eksporten" }));
+    expect(
+      await screen.findByText("Datasettet ligger i feil region"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Datasettet er klart/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Kopier SQL" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Start eksporten" }),
+    ).toBeNull();
   });
 
   it("does not call the API with an invalid dataset name", async () => {
@@ -321,7 +370,7 @@ describe("BigQueryExportView", () => {
 
     const dataset = await screen.findByRole("textbox", { name: /Datasett/ });
     fireEvent.change(dataset, { target: { value: "lumi-data" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start eksporten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sjekk tilkoblingen" }));
 
     expect(
       await screen.findByText(
@@ -338,6 +387,7 @@ describe("BigQueryExportView", () => {
       new Error(PUBLIC_DEMO_READ_ONLY_MESSAGE),
     );
     renderView();
+    await checkDataset();
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Start eksporten" }),
@@ -351,6 +401,7 @@ describe("BigQueryExportView", () => {
   it("offers free text with a warning when the team may export it", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(base);
     renderView();
+    await checkDataset();
 
     const checkbox = await screen.findByRole("checkbox", {
       name: "Ta med fritekstsvar",
@@ -369,6 +420,7 @@ describe("BigQueryExportView", () => {
     });
     vi.mocked(saveBigQueryExport).mockResolvedValue({ ok: true, value: base });
     renderView();
+    await checkDataset();
 
     expect(
       await screen.findByText(/Fritekst kan ikke eksporteres for teamet ennå/),
@@ -410,6 +462,7 @@ describe("BigQueryExportView", () => {
       value: started,
     });
     renderView();
+    await checkDataset();
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Start eksporten" }),
@@ -419,7 +472,9 @@ describe("BigQueryExportView", () => {
       name: "Kjøringen starter om litt",
     });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.queryByRole("heading", { name: "Neste steg" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Sjekk uketallene i BigQuery" }),
+    ).toBeNull();
   });
 
   it("shows status, counts and next steps for an active export", async () => {
@@ -435,7 +490,7 @@ describe("BigQueryExportView", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "Del dataene på Datamarkedsplassen",
+        name: "Sjekk uketallene i BigQuery",
       }),
     ).toBeInTheDocument();
     expect(
@@ -540,9 +595,7 @@ describe("BigQueryExportView", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: /Datasett/ }), {
       target: { value: "lumi_pilot" },
     });
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
-    );
+    await openCreate();
     fireEvent.click(
       screen.getByRole("button", { name: "Kopier melding til kollega" }),
     );
@@ -552,15 +605,23 @@ describe("BigQueryExportView", () => {
     expect(writeText).toHaveBeenCalledWith(
       expect.stringContaining(`${project}.lumi_pilot`),
     );
+    await checkDataset();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
+    );
     unmount();
     renderView();
     expect(
       await screen.findByRole("textbox", { name: /Datasett/ }),
     ).toHaveValue("lumi_pilot");
     expect(
+      screen.queryByRole("button", { name: "Start eksporten" }),
+    ).toBeNull();
+    expect(verifyBigQueryExport).toHaveBeenCalledTimes(1);
+    await checkDataset();
+    expect(
       screen.getByRole("checkbox", { name: "Ta med fritekstsvar" }),
     ).not.toBeChecked();
-    expect(verifyBigQueryExport).not.toHaveBeenCalled();
     expect(saveBigQueryExport).not.toHaveBeenCalled();
   });
 
@@ -572,6 +633,7 @@ describe("BigQueryExportView", () => {
       { target: { value: "another-project" } },
     );
     fireEvent.click(screen.getByRole("button", { name: "Sjekk tilkoblingen" }));
+    await openCreate();
     expect(screen.getByRole("button", { name: "Kopier SQL" })).toBeDisabled();
     expect(
       screen.queryByRole("button", { name: "Kopier melding til kollega" }),
@@ -721,9 +783,7 @@ describe("BigQueryExportView", () => {
       target: { value: "lumi_ny" },
     });
     expect(
-      screen.getByText(
-        "Hvis datasettet mangler, kjør hele SQL-en i BigQuery før du lagrer.",
-      ),
+      screen.getByRole("button", { name: "Opprett et nytt datasett" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Lagre endringer" }));
     await waitFor(() =>
@@ -768,7 +828,7 @@ describe("BigQueryExportView", () => {
       expect(notice.closest("[tabindex='-1']")).toHaveFocus(),
     );
     expect(
-      screen.getByRole("button", { name: "Start eksporten" }),
+      screen.getByRole("button", { name: "Sjekk tilkoblingen" }),
     ).toBeInTheDocument();
   });
 
@@ -821,7 +881,7 @@ describe("BigQueryExportView", () => {
       expect(notice.closest("[tabindex='-1']")).toHaveFocus(),
     );
     expect(
-      screen.getByRole("button", { name: "Start eksporten" }),
+      screen.getByRole("button", { name: "Sjekk tilkoblingen" }),
     ).toBeInTheDocument();
   }, 10_000);
 

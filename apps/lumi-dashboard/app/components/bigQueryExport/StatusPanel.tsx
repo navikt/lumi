@@ -151,14 +151,11 @@ export function StatusPanel({
     >
       <VStack gap="space-20">
         <HStack justify="space-between" align="center" wrap gap="space-12">
-          <VStack gap="space-4">
-            <Detail>BigQuery-eksport</Detail>
-            <div role="status" aria-live="polite">
-              <Heading level="2" size="medium" ref={headingRef} tabIndex={-1}>
-                {view.label}
-              </Heading>
-            </div>
-          </VStack>
+          <div role="status" aria-live="polite">
+            <Heading level="2" size="medium" ref={headingRef} tabIndex={-1}>
+              {view.label}
+            </Heading>
+          </div>
           {view.tag}
         </HStack>
 
@@ -173,7 +170,7 @@ export function StatusPanel({
               location: status.location,
             }}
             heading="Dette stoppet siste kjøring"
-            showCreate
+            mode="run"
           />
         )}
         <HGrid columns={{ xs: 1, md: 2 }} gap="space-16">
@@ -188,12 +185,14 @@ export function StatusPanel({
               />
             </HStack>
           </Fact>
-          <Fact label="Innhold">
+          <Fact label="Rader ved siste vellykkede kjøring">
             {destination.lastSuccessRows
               ? rowSummary(destination.lastSuccessRows)
-              : "Ingen tabeller ennå"}
+              : "Ingen radtall ennå"}
           </Fact>
-          <Fact label="Sist oppdatert">
+          <Fact
+            label={failedCode ? "Siste vellykkede kjøring" : "Sist oppdatert"}
+          >
             {formatTimestamp(destination.lastSuccessAt) ?? "Ikke ennå"}
           </Fact>
           <Fact label="Neste kjøring">

@@ -4,7 +4,7 @@ title: BigQuery og Metabase
 
 # BigQuery og Metabase
 
-Lumi kan legge en kopi av teamets svar i et BigQuery-datasett i teamets eget GCP-prosjekt. Et datasett i BigQuery er en mappe med tabeller. Lumi oppdaterer kopien hver natt, og derfra kan dere dele dataene på Datamarkedsplassen og bruke dem i Metabase og datafortellinger.
+Lumi kan kopiere svarene fra alle teamets surveyer til et eget datasett i teamets GCP-prosjekt hver natt. Dere kan [sjekke uketallene](#uketall) i BigQuery uten å dele noe på Datamarkedsplassen.
 
 ::: info Pilot
 I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis teamet vil være med.
@@ -15,25 +15,23 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 - Skal dere opprette et nytt datasett, må den som kjører SQL-en kunne lage datasett og gi tilgang i teamets GCP-prosjekt.
 - Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Beskriv hva dere skal bruke svarene i BigQuery til og hvem dere eventuelt deler dem med. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
 - Vurder på nytt om dere trenger en personvernkonsekvensvurdering (PVK). Er dere i tvil, avklar med personvernombudet.
-- Bestem om fritekst skal være med. Les [Fritekst](#fritekst-valg) først.
-
-## Fritekst {#fritekst-valg}
-
-Fritekst er bare tilgjengelig for team som Lumi har åpnet det for, og i produksjon har ingen team det ennå. Teamet må ha en PVK som dekker fritekst i BigQuery. Vil dere ha fritekst med, ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD). Før Lumi har åpnet for teamet, vises ikke valget **Ta med fritekstsvar**.
-
-Brukerne kan skrive navn og helseopplysninger i fritekst. Lumi maskerer kjente mønstre som fødselsnummer, e-post og telefonnummer, men ikke navn, se [PII-maskering](/referanse/sikkerhet#pii-maskering). Tekstene havner i en egen tabell, `fritekst`. Ikke del den utenfor teamet. Datamarkedsplassen lar dere velge at et datasett inneholder personopplysninger, men har ikke noe eget valg for særlige kategorier som helseopplysninger.
-
-Slår dere av fritekst under **Innstillinger**, sletter Lumi tabellen `fritekst`.
+- Hold [fritekst](#fritekst-valg) utenfor piloten.
 
 ## Slik setter dere opp eksporten
 
-1. Velg **Eksporter** og deretter **Gå til BigQuery-eksport**.
-2. Under **Velg datasett** fyller Lumi inn teamets **GCP-prosjekt** fra Nais og foreslår `lumi` som **Datasett**. Har dere allerede et eget datasett for Lumi, fyll inn navnet og gå til punkt fire.
-3. Velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**. Trenger dere hjelp, velg **Kopier melding til kollega**. Send meldingen med SQL-en til en i teamet som har tilgang. Gå tilbake til den samme fanen i Lumi når datasettet er klart.
-4. Velg **Sjekk tilkoblingen**. Lumi sjekker blant annet at prosjektet tilhører teamet og at datasettet bare brukes til Lumi. For å sjekke skrivetilgangen oppretter og sletter Lumi en tom testtabell. Se [Når noe feiler](#feil) hvis dere får en feilmelding.
-5. Under **Velg innhold og start** velger dere **Start eksporten**. Hold fritekst utenfor piloten. Lumi sjekker tilkoblingen på nytt og setter første kjøring i kø.
+1. Velg **Eksporter** og **Gå til BigQuery-eksport**. Sjekk at dere har valgt riktig team. Lumi fyller inn **GCP-prosjekt** fra Nais og foreslår `lumi` som **Datasett**.
+2. Fyll inn navnet på teamets Lumi-datasett og velg **Sjekk tilkoblingen**. Lumi kontrollerer blant annet prosjekt, region og innhold. For å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
+3. Mangler datasettet, [opprett det i BigQuery](#nytt-datasett) og velg **Sjekk tilkoblingen** igjen. Se [Når noe feiler](#feil) hvis Lumi fortsatt ikke får kontakt.
+4. Når Lumi bekrefter at datasettet er klart, sjekk navnet og velg **Start eksporten**. Velg **Endre datasett** hvis navnet er feil. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
 
-Eksporten omfatter alle teamets surveyer. [Sjekk de første tallene](#uketall) før dere eventuelt deler dem.
+### Opprett et nytt datasett {#nytt-datasett}
+
+Vet dere at teamet mangler et datasett, kan dere gå rett til **Opprett et nytt datasett**. Har dere allerede sjekket tilkoblingen og fått beskjed om at datasettet mangler, ligger SQL-en under meldingen.
+
+- Kan dere opprette datasett og gi tilgang selv, velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**.
+- Trenger dere hjelp, velg **Kopier melding til kollega**. Send meldingen med SQL-en til en i teamet som har tilgang. Lumi husker prosjektet og datasettet i samme fane.
+
+Gå tilbake til fanen i Lumi og velg **Sjekk tilkoblingen** når datasettet er klart.
 
 ### Hva SQL-en gjør {#sql}
 
@@ -61,17 +59,25 @@ GRANT `roles/bigquery.dataEditor`
 
 Kjør hele skriptet samlet. Hvis navnet er i bruk, stopper skriptet før `GRANT`. Velg et annet navn hvis datasettet brukes til noe annet. Ikke kjør `GRANT` alene.
 
-Hvis skriptet opprettet datasettet, men tilgangen mangler, velg **Sjekk tilkoblingen**. Sjekk at datasettet bare brukes til Lumi. Gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på datasettet og velg **Sjekk tilkoblingen** på nytt.
+Hvis skriptet opprettet datasettet, men tilgangen mangler, velg **Sjekk tilkoblingen**. Sjekk at datasettet bare brukes til Lumi. Gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på datasettet, eller velg **Kopier melding til kollega**. Meldingen gjelder bare tilgangen til dette datasettet. Velg **Sjekk tilkoblingen** på nytt.
 
 ### Sjekk uketallene {#uketall}
 
 Etter første vellykkede kjøring viser Lumi tidspunkt og antall rader i hver tabell. En vellykket kjøring kan ha null rader. Har dere svar på vurderings- eller valgspørsmål, kan dere kontrollere dem i BigQuery.
 
-1. Under **Sjekk uketallene i BigQuery** velger dere **Velg app, survey og spørsmål**. Velg det samme spørsmålet dere ser på i Lumi.
-2. Velg **Kopier spørring for uketall** og **Åpne BigQuery**. Lim inn spørringen og kjør den i teamets prosjekt.
-3. Sammenlign fordelingen for en hel uke fra mandag til søndag i norsk tid. Spørringen teller hver vurdering eller hvert valgte alternativ. Ved flervalg kan antallet være høyere enn antall innsendinger.
+1. Under **Sjekk uketallene i BigQuery** velger dere **App**, **Survey** og **Spørsmål**. Felt med bare ett valg er fylt inn. Lumi viser antall per verdi for den siste hele uken med svar på spørsmålet.
+2. Velg **Kopier spørring for uketall** og **Åpne BigQuery**. Lim inn spørringen og velg **Run**.
+3. Finn samme mandagsdato i kolonnen `uke`. Sammenlign `antall` for hver `rating_verdi` eller `valg_id` med tallene i Lumi. Ved flervalg teller hvert valgte alternativ én gang.
 
-Dere trenger ingen registrering på Datamarkedsplassen for å sjekke egne tall.
+Uken går fra mandag til søndag i norsk tid. Spørringen viser også uker som bare delvis er med i eksporten. Hvis noen har slettet svar siden siste eksport, kan tallene i Lumi ha endret seg. [Sjekk når tabellene ble oppdatert](#ferskhet).
+
+## Fritekst {#fritekst-valg}
+
+Fritekst er bare tilgjengelig for team som Lumi har åpnet det for, og i produksjon har ingen team det ennå. Teamet må ha en PVK som dekker fritekst i BigQuery. Vil dere ha fritekst med, ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD). Før Lumi har åpnet for teamet, vises ikke valget **Ta med fritekstsvar**.
+
+Brukerne kan skrive navn og helseopplysninger i fritekst. Lumi maskerer kjente mønstre som fødselsnummer, e-post og telefonnummer, men ikke navn, se [PII-maskering](/referanse/sikkerhet#pii-maskering). Tekstene havner i en egen tabell, `fritekst`. Ikke del den utenfor teamet. Datamarkedsplassen lar dere velge at et datasett inneholder personopplysninger, men har ikke noe eget valg for særlige kategorier som helseopplysninger.
+
+Slår dere av fritekst under **Innstillinger**, sletter Lumi tabellen `fritekst`.
 
 ## Når Lumi oppdaterer tabellene {#oppdatering}
 
@@ -297,7 +303,7 @@ Feil ved oppsettet står under **Dette må ordnes først**, og feil i en kjørin
 | Melding | Hva dere gjør |
 | :--- | :--- |
 | **Prosjektet er ikke teamets eget** | Bruk prosjektet siden foreslår. Det er teamets prosjekt i Nais. |
-| **Lumi finner ikke datasettet** | Kjør SQL-en, og sjekk at prosjekt og datasett er skrevet likt i dashboardet og i SQL-en. |
+| **Lumi finner ikke datasettet** | Sjekk navnet. [Opprett datasettet](#nytt-datasett) hvis det mangler. |
 | **Lumi har ikke tilgang til datasettet** | [Sjekk datasettet og gi tjenestekontoen tilgang](#sql). |
 | **Datasettet ligger i feil region** | Lag et nytt datasett i `europe-north1` med SQL-en. |
 | **Datasettet mangler label for teamet** | Sjekk at datasettet bare brukes til Lumi før dere setter labelen `lumi-team` til teamnavnet. |

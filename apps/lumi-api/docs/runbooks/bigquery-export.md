@@ -235,20 +235,22 @@ test dataset. The export includes all the team's surveys. Leave free text off.
 Keep production disabled until the [pilot prerequisites](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
 are met.
 
-1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard. The page
-   shows Lumi's service account. It comes from the metadata server; if it is missing,
-   workload identity does not work for the pod. Also check that the page suggests your
-   team's dev project: that shows that Nais API returns the team's `gcpProjectID` for
-   the environment.
-2. Run the whole setup script from the page in the team's dev project. Before
-   starting the export, run the same script again. Expect an error at
+1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard.
+   Confirm the suggested project matches the team's dev project in Nais.
+2. Choose **Opprett et nytt datasett** and **Vis SQL-en**. Check Lumi's service
+   account in the script. If it is missing, check the pod's workload identity.
+   Run the whole script in the team's dev project. Run it again before
+   starting the export. Expect an error at
    `CREATE SCHEMA` and verify that the second run never reaches `GRANT`.
    Return to the same tab, choose **Sjekk tilkoblingen** and check that the
    temporary test table disappears. Leave free text off and choose **Start eksporten**.
 3. Confirm that `svar` and `innsendinger` appear with labels and an expiry, that the row
    counts in the dashboard match the tables, and that no `failed` runs were recorded.
    Under **Sjekk uketallene i BigQuery**, select one question and run the
-   generated query. Compare a full Oslo week with the synthetic responses.
+   generated query. Include synthetic answers from a complete Oslo week.
+   Compare the date in `uke` and the count per value with the table shown
+   in Lumi and the expected synthetic counts. The dashboard gets its counts
+   from Lumi's question trend, independently of the BigQuery job.
    Check the optional view with the same question ID in a different survey.
    Only rows from the selected app, survey, question and type should appear.
 4. Grant an approved test reader `roles/bigquery.dataViewer` on `svar` only.

@@ -44,9 +44,8 @@ function ExportPage() {
             BigQuery-eksport
           </Heading>
           <BodyShort spacing>
-            Få en kopi av svarene i teamets eget BigQuery-datasett, oppdatert
-            hver natt. Derfra kan du dele dataene på Datamarkedsplassen og bruke
-            dem i Metabase og datafortellinger.
+            Få en kopi av svarene fra alle teamets surveyer i BigQuery hver
+            natt. Filtrene nedenfor gjelder bare fileksporten.
           </BodyShort>
           <Link to="/bigquery" search={(previous) => ({ team: previous.team })}>
             Gå til BigQuery-eksport

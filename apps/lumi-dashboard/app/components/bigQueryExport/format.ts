@@ -171,7 +171,7 @@ export function problemText(
     case "DATASET_NOT_FOUND":
       return {
         title: "Lumi finner ikke datasettet",
-        hint: "Kjør SQL-en i BigQuery, og sjekk at prosjekt og datasett er skrevet likt her og der.",
+        hint: "Sjekk navnet. Hvis datasettet mangler, kan du opprette det med SQL-en fra Lumi.",
       };
     case "DATASET_ACCESS_DENIED":
       return {
@@ -181,7 +181,7 @@ export function problemText(
     case "DATASET_WRONG_LOCATION":
       return {
         title: "Datasettet ligger i feil region",
-        hint: `Datasettet ligger i ${detail ?? "en annen region"}. Lag et nytt datasett i ${location} med SQL-en.`,
+        hint: `Datasettet ligger i ${detail ?? "en annen region"}. Velg et nytt navn og opprett et eget datasett i ${location}.`,
       };
     case "DATASET_TEAM_LABEL_MISSING":
       return {
