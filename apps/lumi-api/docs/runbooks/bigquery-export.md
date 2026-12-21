@@ -261,9 +261,7 @@ WHERE option_name = 'labels' AND option_value LIKE '%lumi-eksport%'
 ## Checking a new environment
 
 Use a dev team with only synthetic responses, no existing export and a dedicated
-test dataset. The export includes all the team's surveys. Leave free text off.
-Keep production disabled until the [pilot prerequisites](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
-are met.
+test dataset. Select all the team's surveys for this exercise. Leave free text off.
 
 1. Deploy to dev and open **Eksporter → BigQuery-eksport** in the dev dashboard.
    Confirm the suggested project matches the team's dev project in Nais.
@@ -313,6 +311,20 @@ record. For each pilot team, have an analyst time the steps from opening setup
 to verifying the first result. Record where they switched tools or needed help. Do not record response contents or upload session URLs. The local
 `RestBigQueryGatewayTest` simulates interrupted requests. It cannot verify
 Google Cloud permissions or replace the dev exercise.
+
+## Checking production
+
+Every team can set up an export. Leave `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS` and
+`LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` unset. With a team outside the original
+pilot that has no export, check that setup is available and there is no
+free text option. Opening the page must not start a run.
+
+For a first export, use the team's production project and a dedicated dataset.
+Choose **Velg surveyer** and select one survey before **Start eksporten**.
+Check both table counts against the dashboard, confirm that only the selected
+app and survey appear in `innsendinger` and that `COUNTIF(fritekst IS NOT NULL)`
+is zero in `svarverdier`. Keep the old connection until the comparison below
+is approved.
 
 ## Comparing the two pilot teams' results
 
@@ -367,5 +379,5 @@ Account for both the default privileges from [V9](../../src/main/resources/db/mi
 and the [repeatable grant](../../src/main/resources/db/migration/R__grant_analysis_privileges.sql).
 Check role memberships and dependencies in each environment. Test both an upgrade
 and a fresh database, including a second Flyway run. Verify that neither the role
-nor its grants return. Decide the remaining [ADR 0007 questions](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
-before expanding the pilot.
+nor its grants return. Revisit the [open questions in ADR 0007](../../../../docs/adr/0007-teameid-bigquery-eksport.md#pilot)
+with the results of the comparison.

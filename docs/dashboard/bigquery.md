@@ -6,16 +6,14 @@ title: BigQuery og Metabase
 
 Velg hvilke surveyer Lumi skal kopiere til teamets GCP-prosjekt. Dere kan [lese én besvarelse i innsendt rekkefølge](#besvarelse) eller [sjekke uketallene](#uketall) i BigQuery uten å dele noe på Datamarkedsplassen.
 
-::: info Pilot
-I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis teamet vil være med.
-:::
+Alle team kan sette opp eksporten selv. Lumi begynner å kopiere svar når dere trykker på **Start eksporten**. Vil dere prøve med én survey, kryss av for den under **Velg surveyer** før dere starter.
 
 ## Før dere begynner
 
 - Skal dere opprette et nytt datasett, må den som kjører SQL-en kunne lage datasett og gi tilgang i teamets GCP-prosjekt.
 - Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Beskriv hva dere skal bruke svarene i BigQuery til og hvem dere eventuelt deler dem med. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
 - Vurder på nytt om dere trenger en personvernkonsekvensvurdering (PVK). Er dere i tvil, avklar med personvernombudet.
-- Hold [fritekst](#fritekst-valg) utenfor piloten.
+- [Fritekst](#fritekst-valg) er stengt i produksjon. Lumi må åpne for det særskilt for teamet.
 
 ## Slik setter dere opp eksporten
 
@@ -23,7 +21,7 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 2. Fyll inn navnet på teamets Lumi-datasett og velg **Sjekk tilkoblingen**. Lumi kontrollerer blant annet prosjekt, region og innhold. For å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
 3. Mangler datasettet, [opprett det i BigQuery](#nytt-datasett) og velg **Sjekk tilkoblingen** igjen. Se [Når noe feiler](#feil) hvis Lumi fortsatt ikke får kontakt.
 4. Når Lumi bekrefter at datasettet er klart, sjekk navnet. Velg **Endre datasett** hvis navnet er feil.
-5. [Velg surveyene](#utvalg) og eventuelt [fritekst per survey](#fritekst-valg). Velg **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
+5. Sjekk [hvilke surveyer som blir med](#utvalg) og trykk på **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
 
 ### Velg surveyer {#utvalg}
 
