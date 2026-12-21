@@ -28,10 +28,9 @@ I produksjon blir eksporten først åpnet for team eSyfo og iSyfo. Skriv i [#lum
 
 Vet dere at teamet mangler et datasett, kan dere gå rett til **Opprett et nytt datasett**. Har dere allerede sjekket tilkoblingen og fått beskjed om at datasettet mangler, ligger SQL-en under meldingen.
 
-- Kan dere opprette datasett og gi tilgang selv, velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**.
-- Trenger dere hjelp, velg **Kopier melding til kollega**. Send meldingen med SQL-en til en i teamet som har tilgang. Lumi husker prosjektet og datasettet i samme fane.
+Velg **Kopier SQL** og **Åpne BigQuery**. Lim inn hele skriptet i en ny spørring og velg **Run**. Den som kjører skriptet, må kunne opprette datasett og gi tilgang i prosjektet.
 
-Gå tilbake til fanen i Lumi og velg **Sjekk tilkoblingen** når datasettet er klart.
+Gå tilbake til fanen i Lumi og velg **Sjekk tilkoblingen** når datasettet er klart. Lumi husker prosjektet og datasettet i samme fane.
 
 ### Hva SQL-en gjør {#sql}
 
@@ -54,12 +53,13 @@ GRANT `roles/bigquery.dataEditor`
 ```
 
 - `SET @@location` kjører SQL-en i `europe-north1`. Lumi skriver bare til datasett i den regionen.
-- `CREATE SCHEMA` lager et nytt datasett med labelen `lumi-team` og setter time travel til 48 timer. Det er hvor lenge BigQuery tar vare på slettede eller erstattede rader.
+- `CREATE SCHEMA` lager et nytt datasett og setter time travel til 48 timer. Det er hvor lenge BigQuery tar vare på slettede eller erstattede rader.
+- `lumi-team` er navnet på en merkelapp på datasettet. Verdien er teamnavnet fra Nais, for eksempel `team-esyfo`. Lumi stopper eksporten hvis merkelappen mangler eller viser et annet team.
 - `GRANT` gir Lumis tjenestekonto rollen BigQuery Data Editor på hele det nye datasettet. Rollen gir ingen tilgang til resten av prosjektet.
 
 Kjør hele skriptet samlet. Hvis navnet er i bruk, stopper skriptet før `GRANT`. Velg et annet navn hvis datasettet brukes til noe annet. Ikke kjør `GRANT` alene.
 
-Hvis skriptet opprettet datasettet, men tilgangen mangler, velg **Sjekk tilkoblingen**. Sjekk at datasettet bare brukes til Lumi. Gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på datasettet, eller velg **Kopier melding til kollega**. Meldingen gjelder bare tilgangen til dette datasettet. Velg **Sjekk tilkoblingen** på nytt.
+Hvis Lumi mangler tilgang etter at datasettet er opprettet, sjekk at datasettet bare brukes til Lumi. Velg **Åpne datasettet** og gi tjenestekontoen i feilmeldingen rollen BigQuery Data Editor på dette datasettet. Velg **Sjekk tilkoblingen** på nytt i Lumi.
 
 ### Sjekk uketallene {#uketall}
 

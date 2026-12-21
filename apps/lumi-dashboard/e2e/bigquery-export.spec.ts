@@ -74,11 +74,11 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   await expect(
     page.getByRole("link", { name: /^Åpne datasettet/ }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Kopier tjenestekontoen" }),
+  ).toBeVisible();
   await expectAccessibleAtBothWidths(page);
 
-  await expect(
-    page.getByRole("button", { name: "Kopier melding til kollega" }),
-  ).toBeVisible();
   await dataset.fill("lumi");
   await check.focus();
   await page.keyboard.press("Enter");

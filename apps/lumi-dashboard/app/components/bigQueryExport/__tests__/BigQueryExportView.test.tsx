@@ -596,14 +596,12 @@ describe("BigQueryExportView", () => {
       target: { value: "lumi_pilot" },
     });
     await openCreate();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Kopier melding til kollega" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Vis SQL-en" }));
+    const sql = screen.getByRole("figure", { name: "SQL for BigQuery" });
+    expect(sql).toHaveTextContent(`CREATE SCHEMA \`${project}.lumi_pilot\``);
+    fireEvent.click(screen.getByRole("button", { name: "Kopier SQL" }));
     expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining("opprette datasett og gi tilgang"),
-    );
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining(`${project}.lumi_pilot`),
+      sql.querySelector("code")?.textContent,
     );
     await checkDataset();
     fireEvent.click(
@@ -635,9 +633,7 @@ describe("BigQueryExportView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sjekk tilkoblingen" }));
     await openCreate();
     expect(screen.getByRole("button", { name: "Kopier SQL" })).toBeDisabled();
-    expect(
-      screen.queryByRole("button", { name: "Kopier melding til kollega" }),
-    ).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Åpne BigQuery/ })).toBeNull();
     expect(verifyBigQueryExport).not.toHaveBeenCalled();
   });
 

@@ -74,7 +74,6 @@ export function SetupSql({
   const sql = inputsValid
     ? setupSql({ ...target, serviceAccount: target.serviceAccount })
     : null;
-  const projectUrl = bigQueryConsoleUrl(target.projectId);
   return (
     <VStack gap="space-8">
       <BodyShort size="small">
@@ -93,17 +92,9 @@ export function SetupSql({
           aria-describedby={sql ? undefined : hintId}
         />
         {sql && (
-          <>
-            <ExternalLinkButton href={projectUrl}>
-              Åpne BigQuery
-            </ExternalLinkButton>
-            <CopyButton
-              copyText={`Kan du opprette et eget datasett for Lumi i prosjektet ${target.projectId}? Du må kunne opprette datasett og gi tilgang i prosjektet. Kjør hele skriptet i BigQuery og gi beskjed når det er klart. Hvis datasettet finnes fra før, stopp og sjekk med teamet.\n\n${projectUrl}\n\n${sql}`}
-              text="Kopier melding til kollega"
-              activeText="Melding kopiert"
-              size="small"
-            />
-          </>
+          <ExternalLinkButton href={bigQueryConsoleUrl(target.projectId)}>
+            Åpne BigQuery
+          </ExternalLinkButton>
         )}
       </HStack>
       {sql ? (
