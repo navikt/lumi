@@ -121,12 +121,8 @@ spec:
     - name: LUMI_RETENTION_ENABLED
       value: "true"
     # BigQuery export to the teams' own datasets, see docs/adr/0007-teameid-bigquery-eksport.md.
-    # Off until the export works in dev, see "Checking a new environment" in
-    # apps/lumi-api/docs/runbooks/bigquery-export.md. Then set it to "true".
-    # The pilot list limits who can set it up. Remove it to open the export for every team.
+    # Each team starts its own export in the dashboard.
     - name: LUMI_BIGQUERY_EXPORT_ENABLED
-      value: "false"
-    - name: LUMI_BIGQUERY_EXPORT_PILOT_TEAMS
-      value: "team-esyfo,teamsykefravr"
+      value: "true"
     # Free text stays closed in production until a team's PVK covers it. Open it per team with
     # LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS, a comma-separated list of teams.

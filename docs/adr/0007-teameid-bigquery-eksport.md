@@ -241,10 +241,13 @@ datasett. Tilgang kan gis til en bruker, en gruppe eller en service account.
 
 ### Pilot
 
-Eksporten prøves først i dev mot ekte BigQuery, slik runbooken beskriver.
-Deretter slås den på i produksjon (`LUMI_BIGQUERY_EXPORT_ENABLED`), først for
-team eSyfo og iSyfo (`LUMI_BIGQUERY_EXPORT_PILOT_TEAMS`). Andre team ser at
-eksporten er i pilot. Fritekst er ikke åpnet for noen av dem.
+Endring 21. desember 2026 – Etter utprøving i dev åpner vi for at alle team
+kan starte sin egen eksport i produksjon. Vi setter
+`LUMI_BIGQUERY_EXPORT_ENABLED=true` og fjerner `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS`.
+Fritekst forblir stengt for alle team i produksjon.
+
+Piloten med eSyfo og iSyfo skal avklare når vi kan avvikle den gamle
+tilkoblingen. Andre team kan ta i bruk eksporten mens sammenligningen pågår.
 
 1. eSyfo setter opp eksporten i sitt prosjekt og deler et view med bare
    `bro-frontend` og surveyen `bro-kartleggingssporsmal` på Datamarkedsplassen.
@@ -260,8 +263,8 @@ eksporten er i pilot. Fritekst er ikke åpnet for noen av dem.
 4. Når iSyfo har flyttet, slettes BigQuery-tilkoblingen `lumi`, og rollen
    `esyfo-analyse` fjernes med en egen migrering.
 
-Pilotlisten fjernes når piloten er godkjent. Før det tas disse avgjørelsene på
-nytt:
+Vi beholder dagens løsning mens piloten pågår. Med erfaringene fra piloten
+vurderer vi
 
 - om tabellene fortsatt skal utløpe sju dager etter at Lumi sist skrev dem,
   siden Datamarkedsplassen fjerner et datasett når tabellen har manglet i sju
