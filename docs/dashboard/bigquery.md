@@ -13,7 +13,7 @@ Alle team kan sette opp eksporten selv. Lumi begynner å kopiere svar når dere 
 - Skal dere opprette et nytt datasett, må den som kjører SQL-en kunne lage datasett og gi tilgang i teamets GCP-prosjekt.
 - Oppdater teamets kopi av [etterlevelsesmalen E726](https://etterlevelse.ansatt.nav.no/dokumentasjon/201b8151-d312-4c76-bf44-2716d40a417a) og behandlingen i Behandlingskatalogen. Beskriv hva dere skal bruke svarene i BigQuery til og hvem dere eventuelt deler dem med. Se [spillereglene hos NADA](https://docs.knada.io/juridisk/spilleregler/).
 - Vurder på nytt om dere trenger en personvernkonsekvensvurdering (PVK). Er dere i tvil, avklar med personvernombudet.
-- [Fritekst](#fritekst-valg) er stengt i produksjon. Lumi må åpne for det særskilt for teamet.
+- Skal dere [ta med fritekst](#fritekst-valg), må teamets PVK dekke fritekst i BigQuery.
 
 ## Slik setter dere opp eksporten
 
@@ -21,7 +21,7 @@ Alle team kan sette opp eksporten selv. Lumi begynner å kopiere svar når dere 
 2. Fyll inn navnet på teamets Lumi-datasett og velg **Sjekk tilkoblingen**. Lumi kontrollerer blant annet prosjekt, region og innhold. For å teste skrivetilgangen oppretter og sletter Lumi en tom testtabell.
 3. Mangler datasettet, [opprett det i BigQuery](#nytt-datasett) og velg **Sjekk tilkoblingen** igjen. Se [Når noe feiler](#feil) hvis Lumi fortsatt ikke får kontakt.
 4. Når Lumi bekrefter at datasettet er klart, sjekk navnet. Velg **Endre datasett** hvis navnet er feil.
-5. Sjekk [hvilke surveyer som blir med](#utvalg) og trykk på **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
+5. Sjekk [hvilke surveyer som blir med](#utvalg). Velg eventuelt [fritekst per survey](#fritekst-valg). Trykk på **Start eksporten**. Lumi sjekker tilkoblingen på nytt før den første kjøringen settes i kø.
 
 ### Velg surveyer {#utvalg}
 
@@ -109,9 +109,7 @@ Uken går fra mandag til søndag i norsk tid. Spørringen viser også uker som b
 
 Fritekst er av som standard, også for nye surveyer. Dere kan ta med fritekst fra opptil 200 surveyer i eksporten. Bruker to apper samme survey-ID, velger dere fritekst for hver app.
 
-Teamet må ha en PVK som dekker fritekst i BigQuery. Ta kontakt i [#lumi på Slack](https://nav-it.slack.com/archives/C0AG2FKSSMD) hvis dere trenger fritekst.
-
-Når Lumi har åpnet for teamet, vises valget for surveyer med tekstfelt i skjemaer som er sendt inn de siste tolv månedene. Mangler skjemaet, ser Lumi etter fritekstsvar i samme periode.
+Lumi viser valget for surveyer med tekstfelt i skjemaer som er sendt inn de siste tolv månedene. Mangler skjemaet, ser Lumi etter fritekstsvar i samme periode.
 
 Sjekk hvem som har tilgang til `svarverdier`, også via datasettet. Alle med tilgang kan lese all teksten i tabellen. Brukerne kan skrive navn og helseopplysninger. Lumi [maskerer kjente mønstre](/referanse/sikkerhet#pii-maskering) som fødselsnummer, e-post og telefonnummer, men ikke navn. Del bare [avgrensede views uten fritekst](#datamarkedsplassen) utenfor teamet.
 
@@ -120,7 +118,9 @@ Har dere allerede en eksport, åpner dere **Velg surveyer** under **Innstillinge
 - Med **Alle teamets surveyer** åpner dere **Velg fritekst per survey (valgfritt)** og krysser av for **Ta med fritekst fra …** under riktig app.
 - Med **Velg surveyer** krysser dere av for **Ta med fritekst** ved siden av en valgt survey.
 
-Bekreft **Jeg har sjekket hvem som har tilgang til svarverdier** én gang for hele utvalget. Velg **Start eksporten** eller **Lagre endringer**. Lumi tar også med tidligere fritekstsvar fra de siste tolv månedene.
+Bekreft at teamets PVK dekker fritekst i BigQuery og at dere har sjekket hvem som kan lese `svarverdier`. Én avkrysning gjelder hele utvalget. Velg **Start eksporten** eller **Lagre endringer**. Lumi tar også med tidligere fritekstsvar fra de siste tolv månedene.
+
+Dere må bekrefte på nytt hvis dere legger til fritekst fra flere surveyer eller flytter eksporten med fritekst til et annet prosjekt eller datasett. Fjerner dere bare fritekst, kan dere lagre uten å bekrefte.
 
 Slå av fritekst ved å fjerne krysset for fritekst eller velge **Fjern fritekst fra …**. Velg **Lagre endringer**. Neste vellykkede oppdatering setter `fritekst` og `maskert` til `NULL` for surveyen. Besvarte tekstfelt beholder raden med `sporsmal_type = 'TEXT'`.
 

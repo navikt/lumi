@@ -69,13 +69,8 @@ class BigQueryExportRepository(
         }
     }
 
-    /**
-     * Creates or updates the team's destination. A new destination gets a new pseudonym key and a
-     * queued first run. Changing project or dataset counts as a new destination: it gets a new key,
-     * the run history is reset, and a run is queued so the new dataset is filled. Changing free text or
-     * the survey selection also queues a run. A destination being stopped is returned unchanged.
-     */
-    suspend fun upsert(
+    /** Queues a first run. Returns null if another request already created the destination. */
+    suspend fun create(
         team: String,
         projectId: String,
         datasetId: String,
@@ -83,16 +78,16 @@ class BigQueryExportRepository(
         actor: String,
         now: Instant,
         selectedSurveys: List<BigQuerySurvey>? = null,
-    ): BigQueryExportDestination = dbQuery {
+    ): BigQueryExportDestination? = dbQuery {
         val key = ByteArray(PSEUDONYM_KEY_BYTES).also(random::nextBytes)
         currentJdbcConnection().prepareStatement(
             """
-                INSERT INTO bigquery_export.destinations AS d
+                INSERT INTO bigquery_export.destinations
                     (team, project_id, dataset_id, free_text_surveys, pseudonym_key,
                      created_by, created_at, updated_by, updated_at, run_requested_at, selected_surveys)
                 VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?::jsonb)
-                ON CONFLICT (team) DO UPDATE SET ${changesFrom("EXCLUDED")}
-                WHERE d.stop_requested_at IS NULL
+                ON CONFLICT (team) DO NOTHING
+                RETURNING $DESTINATION_COLUMNS
             """.trimIndent(),
         ).use { statement ->
             val timestamp = Timestamp.from(now)
@@ -107,23 +102,16 @@ class BigQueryExportRepository(
             statement.setTimestamp(9, timestamp)
             statement.setTimestamp(10, timestamp)
             statement.setString(11, selectedSurveys?.let { json.encodeToString(it) })
-            statement.executeUpdate()
-        }
-        currentJdbcConnection().prepareStatement("$SELECT_DESTINATION WHERE team = ?").use { statement ->
-            statement.setString(1, team)
-            statement.executeQuery().use { result ->
-                check(result.next()) { "Destination disappeared after upsert" }
-                result.toDestination()
-            }
+            statement.executeQuery().use { result -> if (result.next()) result.toDestination() else null }
         }
     }
 
     /**
-     * Changes an existing destination the way [upsert] does, but never creates one. Returns null
-     * when the team has no destination, or is stopping it.
+     * Match the settings checked by the service so a concurrent save cannot restore revoked text.
+     * Runs can change independently. Return null if the settings changed or the export stopped.
      */
     suspend fun update(
-        team: String,
+        previous: BigQueryExportDestination,
         projectId: String,
         datasetId: String,
         freeTextSurveys: List<BigQuerySurvey>,
@@ -141,6 +129,9 @@ class BigQueryExportRepository(
                            ?::timestamptz AS run_requested_at, ?::jsonb AS selected_surveys
                 ) AS n
                 WHERE d.team = ? AND d.stop_requested_at IS NULL
+                  AND d.project_id = ? AND d.dataset_id = ?
+                  AND d.free_text_surveys = ?::jsonb
+                  AND d.selected_surveys IS NOT DISTINCT FROM ?::jsonb
             """.trimIndent(),
         ).use { statement ->
             val timestamp = Timestamp.from(now)
@@ -152,12 +143,16 @@ class BigQueryExportRepository(
             statement.setTimestamp(6, timestamp)
             statement.setTimestamp(7, timestamp)
             statement.setString(8, selectedSurveys?.let { json.encodeToString(it) })
-            statement.setString(9, team)
+            statement.setString(9, previous.team)
+            statement.setString(10, previous.projectId)
+            statement.setString(11, previous.datasetId)
+            statement.setString(12, json.encodeToString(previous.freeTextSurveys))
+            statement.setString(13, previous.selectedSurveys?.let { json.encodeToString(it) })
             statement.executeUpdate() == 1
         }
         if (!updated) return@dbQuery null
         currentJdbcConnection().prepareStatement("$SELECT_DESTINATION WHERE team = ?").use { statement ->
-            statement.setString(1, team)
+            statement.setString(1, previous.team)
             statement.executeQuery().use { result -> if (result.next()) result.toDestination() else null }
         }
     }

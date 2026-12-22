@@ -49,6 +49,8 @@ import { useFocusAfterLoading } from "./useFocusAfterLoading";
 
 const FAILURE_TEXTS: Record<BigQueryExportFailureReason, string> = {
   unavailable: "BigQuery-eksport er ikke tilgjengelig for teamet nå.",
+  "settings-changed":
+    "Endringene ble ikke lagret. Last siden på nytt og kontroller utvalget før du prøver igjen.",
   "not-configured": "Teamet har ikke satt opp BigQuery-eksport.",
   "invalid-input": "Sjekk prosjekt, datasett og hvilke surveyer du har valgt.",
   limit: RATE_LIMIT_TEXT,
@@ -140,10 +142,10 @@ export function DestinationForm({
   // Follow the saved destination when it changes outside this form, as long
   // as the user has not edited the form.
   const [synced, setSynced] = useState(initial);
-  const [confirmedReaders, setConfirmedReaders] = useState(false);
+  const [freeTextPvkConfirmed, setFreeTextPvkConfirmed] = useState(false);
   if (!sameValues(initial, synced)) {
     setSynced(initial);
-    setConfirmedReaders(false);
+    setFreeTextPvkConfirmed(false);
     if (sameValues(values, synced)) setValues(initial);
     else if (
       !sameSurveys(initial.selectedSurveys, synced.selectedSurveys) ||
@@ -214,7 +216,7 @@ export function DestinationForm({
     invalidSelection ||
     mustRemove ||
     selectedKeys.size > MAX_SELECTED_SURVEYS ||
-    (needsConfirmation && !confirmedReaders);
+    (needsConfirmation && !freeTextPvkConfirmed);
   const updateScope = (
     selectedSurveys: BigQuerySurvey[] | null,
     freeTextSurveys: BigQuerySurvey[],
@@ -223,7 +225,8 @@ export function DestinationForm({
     const kept = included
       ? freeTextSurveys.filter((item) => included.has(surveyKey(item)))
       : freeTextSurveys;
-    if (!sameSurveys(kept, values.freeTextSurveys)) setConfirmedReaders(false);
+    if (!sameSurveys(kept, values.freeTextSurveys))
+      setFreeTextPvkConfirmed(false);
     setValues({ ...values, selectedSurveys, freeTextSurveys: kept });
   };
   const sqlTarget: SqlTarget = {
@@ -236,10 +239,12 @@ export function DestinationForm({
 
   // The export may have been stopped or closed for the team since the page
   // got the status. The page then shows what applies now.
-  const refreshIfGone = (result: BigQueryExportResult<unknown>) => {
+  const refreshIfChanged = (result: BigQueryExportResult<unknown>) => {
     if (
       !result.ok &&
-      (result.reason === "unavailable" || result.reason === "not-configured")
+      (result.reason === "unavailable" ||
+        result.reason === "not-configured" ||
+        result.reason === "settings-changed")
     )
       void queryClient.invalidateQueries({
         queryKey: bigQueryExportQueryKey(team),
@@ -249,15 +254,19 @@ export function DestinationForm({
     mutationFn: (checked: { projectId: string; datasetId: string }) =>
       verifyBigQueryExport({ data: { team, ...checked } }),
     retry: false,
-    onSuccess: refreshIfGone,
+    onSuccess: refreshIfChanged,
   });
   const save = useMutation({
-    mutationFn: (saved: DestinationValues) =>
+    mutationFn: (
+      saved: DestinationValues & { freeTextPvkConfirmed?: boolean },
+    ) =>
       saveBigQueryExport({ data: { team, ...saved, freeTextInAnswers: true } }),
     retry: false,
     onSuccess: (result) => {
       if (!result.ok) {
-        refreshIfGone(result);
+        if (result.reason === "settings-changed")
+          setFreeTextPvkConfirmed(false);
+        refreshIfChanged(result);
         return;
       }
       if (mode === "setup") {
@@ -313,7 +322,7 @@ export function DestinationForm({
     changes: Partial<Pick<DestinationValues, "projectId" | "datasetId">>,
   ) => {
     const updated = { ...values, ...changes };
-    setConfirmedReaders(false);
+    setFreeTextPvkConfirmed(false);
     if (mode === "setup") {
       verify.reset();
       save.reset();
@@ -338,7 +347,10 @@ export function DestinationForm({
     setSubmitted(true);
     if (!inputsValid) return focusFirstInvalidField();
     if (blocked || save.isPending || (mode === "setup" && !ready)) return;
-    save.mutate(values);
+    // Older API replicas reject unknown fields during a rolling deployment.
+    save.mutate(
+      needsConfirmation ? { ...values, freeTextPvkConfirmed } : values,
+    );
   };
 
   const fields = (
@@ -453,18 +465,18 @@ export function DestinationForm({
       <VStack gap="space-8">
         <InlineMessage status="warning" size="small">
           Fritekst kan inneholde navn og helseopplysninger. Lumi maskerer bare
-          kjente mønstre som fødselsnummer. Sjekk at PVK-en og behandlingen i
-          Behandlingskatalogen dekker fritekst. Del bare et avgrenset view uten
+          kjente mønstre som fødselsnummer. Del bare et avgrenset view uten
           fritekst utenfor teamet.
         </InlineMessage>
         {needsConfirmation && (
           <Checkbox
             size="small"
             disabled={save.isPending}
-            checked={confirmedReaders}
-            onChange={(event) => setConfirmedReaders(event.target.checked)}
+            checked={freeTextPvkConfirmed}
+            onChange={(event) => setFreeTextPvkConfirmed(event.target.checked)}
           >
-            Jeg har sjekket hvem som har tilgang til svarverdier
+            Jeg bekrefter at teamets PVK dekker fritekst i BigQuery, og at jeg
+            har sjekket hvem som har tilgang til svarverdier.
           </Checkbox>
         )}
       </VStack>

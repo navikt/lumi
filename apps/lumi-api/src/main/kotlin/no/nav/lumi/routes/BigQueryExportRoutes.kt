@@ -84,6 +84,9 @@ private fun <T> BigQueryExportCommandResult<T>.orThrow(): T = when (this) {
     is BigQueryExportCommandResult.Done -> value
     BigQueryExportCommandResult.Unavailable -> throw ApiErrorException.ConflictException(BIGQUERY_EXPORT_UNAVAILABLE_MESSAGE)
     BigQueryExportCommandResult.NotConfigured -> throw ApiErrorException.NotFoundException(BIGQUERY_EXPORT_NOT_CONFIGURED_MESSAGE)
+    BigQueryExportCommandResult.SettingsChanged -> throw ApiErrorException.ConflictException(
+        "Last siden på nytt. Kontroller utvalget og bekreft at teamets PVK dekker fritekst i BigQuery.",
+    )
     BigQueryExportCommandResult.Stopping -> throw ApiErrorException.ConflictException(BIGQUERY_EXPORT_STOPPING_MESSAGE)
 }
 

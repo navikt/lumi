@@ -122,8 +122,8 @@ class BigQueryExportRoutesTest : FunSpec({
             put(body(selected = """[{"app":"demo","surveyId":" "}]""")) shouldBe HttpStatusCode.BadRequest
             put(body(freeText = "null")) shouldBe HttpStatusCode.BadRequest
             put(body(extra = ""","includeFreeText":true""")) shouldBe HttpStatusCode.BadRequest
-            // Free text is closed for teams Lumi has not opened it for.
-            put(body(freeText = """[{"app":"demo","surveyId":"s"}]""")) shouldBe HttpStatusCode.BadRequest
+            // Confirmation cannot override the environment's restriction on free text.
+            put(body(freeText = """[{"app":"demo","surveyId":"s"}]""", extra = ""","freeTextPvkConfirmed":true""")) shouldBe HttpStatusCode.BadRequest
             put("""{"projectId":"$project","datasetId":"lumi","includeFreeText":true}""") shouldBe HttpStatusCode.BadRequest
             client.get("$path?team=team-test") { header(HttpHeaders.Authorization, "Bearer token") }
                 .bodyAsText() shouldContain "\"freeTextAvailable\":false"
@@ -184,12 +184,16 @@ class BigQueryExportRoutesTest : FunSpec({
             }
 
             val pairs = """[{"app":"app-test","surveyId":"s1"}]"""
-            val response = put(body(freeText = pairs))
+            put(body(freeText = pairs)).status shouldBe HttpStatusCode.Conflict
+            put(body(freeText = pairs, extra = ""","freeTextPvkConfirmed":false""")).status shouldBe HttpStatusCode.Conflict
+            service.status("team-test").destination.shouldBeNull()
+            val response = put(body(freeText = pairs, extra = ""","freeTextPvkConfirmed":true"""))
             response.status shouldBe HttpStatusCode.OK
             val status = response.bodyAsText()
             status shouldContain "\"freeTextEligibleSurveys\":$pairs"
             status shouldContain "\"freeTextSurveys\":$pairs"
             status shouldContain "\"includeFreeText\":true"
+            put(body(freeText = pairs)).status shouldBe HttpStatusCode.OK
 
             val before = service.status("team-test").destination.shouldNotBeNull()
             for (flag in listOf(true, false)) {
@@ -200,6 +204,10 @@ class BigQueryExportRoutesTest : FunSpec({
                 .status shouldBe HttpStatusCode.BadRequest
             service.status("team-test").destination.shouldNotBeNull().freeTextSurveys shouldBe before.freeTextSurveys
             put(body()).status shouldBe HttpStatusCode.OK
+            // A tab showing the old selection must not turn free text back on after a revocation.
+            val stale = put(body(freeText = pairs))
+            stale.status shouldBe HttpStatusCode.Conflict
+            stale.bodyAsText() shouldContain "PVK"
             service.status("team-test").destination.shouldNotBeNull().includeFreeText shouldBe false
         }
     }

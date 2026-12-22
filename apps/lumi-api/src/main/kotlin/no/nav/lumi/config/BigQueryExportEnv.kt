@@ -16,8 +16,8 @@ data class BigQueryExportEnv(
     /** Teams that may use the export during a pilot. Null opens the export for every team. */
     val pilotTeams: Set<String>? = null,
     /**
-     * Teams that may export free text. Null allows every team. Free text can hold names and health
-     * data, so it stays closed for a team until its PVK covers free text in BigQuery.
+     * Teams that can opt into free text. Null allows every team to opt in. Each team still has
+     * to confirm that its PVK covers the selected surveys and the destination in BigQuery.
      */
     val freeTextTeams: Set<String>? = emptySet(),
 ) {

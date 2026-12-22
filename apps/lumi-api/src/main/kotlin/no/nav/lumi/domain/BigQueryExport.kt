@@ -335,6 +335,8 @@ data class BigQueryExportDestinationRequest(
     val selectedSurveys: List<BigQuerySurvey>?,
     val freeTextSurveys: List<BigQuerySurvey>,
     val freeTextInAnswers: Boolean,
+    /** Required when adding free text to a dataset, including when the export moves. */
+    val freeTextPvkConfirmed: Boolean = false,
 )
 
 @Serializable
@@ -397,7 +399,7 @@ data class BigQueryExportStatusResponse(
     val location: String,
     val serviceAccount: String? = null,
     val suggestedProjectId: String? = null,
-    /** Whether the team may export free text. Lumi opens it per team once a PVK covers it. */
+    /** Whether the team can opt into free text for individual surveys after confirming its PVK. */
     val freeTextAvailable: Boolean = false,
     val freeTextEligibleSurveys: List<BigQuerySurvey> = emptyList(),
     val destination: BigQueryExportDestinationDto? = null,
