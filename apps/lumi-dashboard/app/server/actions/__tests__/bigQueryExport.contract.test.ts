@@ -122,6 +122,7 @@ describe("BigQuery export server action contracts", () => {
       const fields = {
         projectId: "team-test-dev-1234",
         datasetId: "lumi",
+        freeTextPvkConfirmed: includeFreeText,
         freeTextSurveys: includeFreeText
           ? [{ app: "a", surveyId: "landing" }]
           : [],
@@ -227,6 +228,31 @@ describe("BigQuery export server action contracts", () => {
     ]) {
       expect(valid(invalid, true)).toBe(false);
     }
+  });
+
+  it("asks for a fresh selection on a save conflict without assuming PVK coverage", async () => {
+    const data = {
+      team: "team-test",
+      projectId: "team-test-dev-1234",
+      datasetId: "lumi",
+      freeTextSurveys: [{ app: "a", surveyId: "pulse" }],
+      selectedSurveys: null,
+      freeTextInAnswers: true as const,
+    };
+    expect(
+      BigQueryExportSaveSchema.safeParse({
+        ...data,
+        freeTextPvkConfirmed: "true",
+      }).success,
+    ).toBe(false);
+    doubles.request.mockResolvedValueOnce(Response.json({}, { status: 409 }));
+    await expect(saveBigQueryExport({ data })).resolves.toEqual({
+      ok: false,
+      reason: "settings-changed",
+    });
+    expect(doubles.request.mock.calls[0]?.[4]).not.toHaveProperty(
+      "freeTextPvkConfirmed",
+    );
   });
 
   it("returns the problems that stopped a save", async () => {

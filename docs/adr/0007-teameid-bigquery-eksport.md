@@ -138,9 +138,8 @@ ville ødelagt spørringer, får et nytt tabellnavn.
 
 ### Teamet velger fritekst per survey
 
-Fritekst kan inneholde navn og helseopplysninger. Lumi åpner fritekst for ett og
-ett team (`LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS`), og teamet må ha en PVK som
-dekker fritekst i BigQuery. I produksjon har ingen team fått det åpnet ennå.
+Fritekst kan inneholde navn og helseopplysninger. Alle team kan selv ta med
+fritekst når teamets PVK dekker fritekst i BigQuery.
 
 Teamet velger fritekst for opptil 200 kombinasjoner av app og survey-ID i
 eksporten. Lista er tom som standard. Selv når teamet eksporterer alle
@@ -151,8 +150,11 @@ Ved overgangen til valg per survey slår Lumi av fritekst for team som
 hadde valgt det for hele eksporten. Utvalget av surveyer beholdes.
 
 Alle med tilgang til `svarverdier` kan lese all teksten i tabellen.
-Teamet bekrefter derfor tilgangen én gang for hele utvalget når det legger
-til fritekst eller flytter eksporten med fritekst til et nytt datasett.
+Når teamet legger til fritekst eller flytter eksporten med fritekst til et
+nytt prosjekt eller datasett, bekrefter det at PVK-en dekker dette og at
+det har sjekket hvem som kan lese tabellen. Én bekreftelse gjelder hele
+utvalget. API-et krever ingen ny bekreftelse når teamet bare fjerner fritekst.
+
 Lumi maskerer de samme mønstrene som i dashboardet. Maskeringen fanger ikke
 navn. Teamet deler bare avgrensede views med navngitte kolonner uten fritekst.
 Når teamet slår av fritekst for en survey, blir `fritekst` og `maskert`
@@ -242,9 +244,13 @@ datasett. Tilgang kan gis til en bruker, en gruppe eller en service account.
 ### Pilot
 
 Endring 21. desember 2026 – Etter utprøving i dev åpner vi for at alle team
-kan starte sin egen eksport i produksjon. Vi setter
+kan starte sin egen eksport uten fritekst i produksjon. Vi setter
 `LUMI_BIGQUERY_EXPORT_ENABLED=true` og fjerner `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS`.
-Fritekst forblir stengt for alle team i produksjon.
+
+Endring 22. desember 2026 – Vi setter `LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS`
+til `*` i produksjon. Alle team kan nå
+[velge fritekst per survey](#teamet-velger-fritekst-per-survey) og bekrefte
+selv i dashboardet.
 
 Piloten med eSyfo og iSyfo skal avklare når vi kan avvikle den gamle
 tilkoblingen. Andre team kan ta i bruk eksporten mens sammenligningen pågår.
@@ -286,8 +292,8 @@ derfra gjelder fortsatt:
 - Tidspunktet er rundet ned til hel time, og datoen er i norsk tid.
 - Datamarkedsplassen forvalter tilgangen. Lumi gir ingen tilgang og bygger
   ingen godkjenning.
-- Fritekst og datosvar er ikke med i produksjon. Fritekst kan åpnes for ett
-  team når en PVK dekker det.
+- Datosvar er utelatt. Fritekst er av som standard og krever en PVK som
+  dekker fritekst i BigQuery.
 - `esyfo-analyse` fjernes etter en kontrollert overgang.
 
 Dette er endret:
@@ -350,8 +356,8 @@ spørsmål. Hva som skal fjernes, avgjøres etter piloten.
   og når teamet bytter datasett. Mangler en tabell eller et view i sju dager,
   fjerner Datamarkedsplassen datasettet fra dataproduktet og databasen fra
   Metabase.
-- Fritekst er stengt i produksjon til et team har en PVK som dekker fritekst i
-  BigQuery.
+- Lumi sjekker at teamet har bekreftet at PVK-en dekker fritekst i BigQuery.
+  Teamet har selv ansvaret for å vurdere hva PVK-en dekker.
 - Sletting i BigQuery skjer når neste kjøring lykkes, ikke umiddelbart.
 - Tidspunkt, app, enhetstype og svar kan sammen gjøre det mulig å kjenne igjen
   hvem som svarte i små grupper. Tabellene skal derfor registreres som

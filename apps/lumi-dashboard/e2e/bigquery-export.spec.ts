@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+const pvkLabel = /PVK dekker fritekst i BigQuery.*tilgang til svarverdier/;
+
 async function expectAccessibleAtBothWidths(page: Page) {
   for (const viewport of [
     { width: 1280, height: 900 },
@@ -111,13 +113,12 @@ test("sets up, changes, runs and stops a BigQuery export from the export page", 
   ).toHaveCount(0);
   await expect(freeText).not.toBeChecked();
   await freeText.check();
-  const confirmText = page.getByRole("checkbox", {
-    name: "Jeg har sjekket hvem som har tilgang til svarverdier",
-  });
+  const confirmText = page.getByRole("checkbox", { name: pvkLabel });
   await expect(start).toBeDisabled();
   await confirmText.check();
   await expect(start).toBeEnabled();
   await freeText.uncheck();
+  await expect(confirmText).toHaveCount(0);
   await expectAccessibleAtBothWidths(page);
 
   await page.getByRole("button", { name: "Start eksporten" }).click();
@@ -313,9 +314,21 @@ test("keeps the selected surveys when editing an active export", async ({
   await other.check();
   await expect(text).not.toBeChecked();
   await text.check();
-  await settings
-    .getByRole("checkbox", { name: /Jeg har sjekket hvem som har tilgang/ })
+  const confirmText = settings.getByRole("checkbox", { name: pvkLabel });
+  await confirmText.check();
+  await expect(save).toBeEnabled();
+  await group
+    .getByRole("checkbox", { name: "survey-redaction", exact: true })
     .check();
+  await expect(confirmText).toBeChecked();
+  const secondText = group.getByRole("checkbox", {
+    name: /Ta med fritekst fra survey-redaction/,
+  });
+  await secondText.check();
+  await expect(confirmText).toHaveCount(1);
+  await expect(confirmText).not.toBeChecked();
+  await expect(save).toBeDisabled();
+  await confirmText.check();
   await expectAccessibleAtBothWidths(page);
   await save.click();
   await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
@@ -327,11 +340,13 @@ test("keeps the selected surveys when editing an active export", async ({
   await expect(other).toBeChecked();
   await expect(noText).toBeChecked();
   await expect(text).toBeChecked();
-  await expect(
-    settings.getByRole("checkbox", {
-      name: /Jeg har sjekket hvem som har tilgang/,
-    }),
-  ).toHaveCount(0);
+  await expect(secondText).toBeChecked();
+  await expect(confirmText).toHaveCount(0);
+  await secondText.uncheck();
+  await expect(confirmText).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(settings.getByText(/Endringene er lagret/)).toBeVisible();
 
   await page.getByRole("button", { name: "Stopp eksporten" }).click();
   const dialog = page.getByRole("dialog", { name: "Stopp BigQuery-eksporten" });

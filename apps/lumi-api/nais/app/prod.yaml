@@ -124,5 +124,6 @@ spec:
     # Each team starts its own export in the dashboard.
     - name: LUMI_BIGQUERY_EXPORT_ENABLED
       value: "true"
-    # Free text stays closed in production until a team's PVK covers it. Open it per team with
-    # LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS, a comma-separated list of teams.
+    # Teams must select surveys and confirm PVK coverage before exporting free text.
+    - name: LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS
+      value: "*"

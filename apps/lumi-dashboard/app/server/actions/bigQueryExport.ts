@@ -53,22 +53,17 @@ export const saveBigQueryExport = createServerFn({ method: "POST" })
   .validator(BigQueryExportSaveSchema)
   .handler(async ({ data, context }) => {
     refuseWriteInPublicDemo();
-    return mutateBigQueryExport(
-      await bigQueryExportRequest(
-        context as AuthContext,
-        data.team,
-        "",
-        "PUT",
-        {
-          projectId: data.projectId,
-          datasetId: data.datasetId,
-          freeTextSurveys: data.freeTextSurveys,
-          selectedSurveys: data.selectedSurveys,
-          freeTextInAnswers: data.freeTextInAnswers,
-        },
-      ),
-      statusFor(data.team),
+    const { team, ...settings } = data;
+    const response = await bigQueryExportRequest(
+      context as AuthContext,
+      team,
+      "",
+      "PUT",
+      settings,
     );
+    if (response.status === 409)
+      return { ok: false, reason: "settings-changed" } as const;
+    return mutateBigQueryExport(response, statusFor(team));
   });
 
 export const runBigQueryExport = createServerFn({ method: "POST" })

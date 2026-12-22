@@ -35,9 +35,16 @@ Do not recreate the dataset or rerun the setup SQL.
 - `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS` is an optional comma-separated list. When it is set,
   only those teams can set up or run an export. Teams outside the list can still stop
   an export they already have.
-- `LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` lists the teams that may export free text, or
-  `*` for every team. When it is unset, no team can. Production leaves it unset until a
-  team's PVK covers free text in BigQuery.
+- `LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` is `*` in dev and production. Every team can
+  opt in per survey. A comma-separated list restricts the option to those teams.
+  Leaving it unset disables free text for all teams. Remove this variable before
+  rolling back to an API version that does not check PVK confirmation.
+- The API requires `freeTextPvkConfirmed: true` when a team adds free text for any
+  app and survey pair or moves an export with free text to a new project or dataset.
+  One checkbox covers the whole selection. The team confirms that its PVK covers
+  free text in BigQuery and that it checked who can read `svarverdier`. The flag
+  applies only to the save request. Keeping or narrowing the free text selection
+  at the same destination requires no new confirmation.
 - `selected_surveys` is either null for all surveys (including future surveys)
   or a list of up to 200 app and survey ID pairs.
 - `free_text_surveys` (`freeTextSurveys` in the API) defaults to an empty list.
@@ -288,11 +295,12 @@ test dataset. Select all the team's surveys for this exercise. Leave free text o
    survey pair. After the next successful refresh, check that both tables
    contain just that pair, even with the same survey ID in another app.
    Add the second pair again and check that the first pair's IDs are stable.
-   If the dev team is allowed to export text, use synthetic TEXT answers in
-   both apps. Enable text for just one pair and confirm access once. After
-   the refresh, verify that only that pair has non-null `fritekst`. Remove
-   the opt-in and wait for a successful refresh. Check that `fritekst` and
-   `maskert` are null in both apps before granting any reader access.
+   Use synthetic TEXT answers in both apps. Select free text for one pair.
+   Check that saving requires the PVK and reader confirmation. After saving
+   and a successful refresh, verify that only that pair has non-null `fritekst`.
+   Remove the opt-in without confirming again. After the next successful
+   refresh, check that `fritekst` and `maskert` are null in both apps before
+   granting any reader access.
 4. Grant an approved test reader `roles/bigquery.dataViewer` on `svarverdier` only, with text disabled.
    Check the reader's access before and after
    **Oppdater tabellene nå**. In an isolated dev export, stop the export while a
@@ -314,13 +322,14 @@ Google Cloud permissions or replace the dev exercise.
 
 ## Checking production
 
-Every team can set up an export. Leave `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS` and
-`LUMI_BIGQUERY_EXPORT_FREE_TEXT_TEAMS` unset. With a team outside the original
-pilot that has no export, check that setup is available and there is no
-free text option. Opening the page must not start a run.
+Every team can set up an export. Leave `LUMI_BIGQUERY_EXPORT_PILOT_TEAMS` unset.
+Opening the page must not start a run.
 
 For a first export, use the team's production project and a dedicated dataset.
-Choose **Velg surveyer** and select one survey before **Start eksporten**.
+Choose **Velg surveyer** and select one survey with a text field. Check that
+**Ta med fritekst** is unchecked. Select it to verify that one confirmation
+appears and **Start eksporten** is disabled. Uncheck **Ta med fritekst**
+before starting the export.
 Check both table counts against the dashboard, confirm that only the selected
 app and survey appear in `innsendinger` and that `COUNTIF(fritekst IS NOT NULL)`
 is zero in `svarverdier`. Keep the old connection until the comparison below

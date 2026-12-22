@@ -122,7 +122,14 @@ describe("mock BigQuery export", () => {
     const fields = { projectId: project, datasetId: "lumi", ...scope };
     const { body } = await call("", "GET");
     expect(body.freeTextEligibleSurveys).toContainEqual(withText);
-    const save = { ...fields, freeTextSurveys: [withText] };
+    const request = { ...fields, freeTextSurveys: [withText] };
+    expect((await call("", "PUT", request)).status).toBe(409);
+    expect(
+      (await call("", "PUT", { ...request, freeTextPvkConfirmed: false }))
+        .status,
+    ).toBe(409);
+    expect((await call("", "GET")).body.destination).toBeNull();
+    const save = { ...request, freeTextPvkConfirmed: true };
     expect(
       (
         await call("", "PUT", {
@@ -134,6 +141,10 @@ describe("mock BigQuery export", () => {
     expect(
       (await call("", "PUT", save)).body.destination.freeTextSurveys,
     ).toEqual([withText]);
+    expect((await call("", "PUT", request)).status).toBe(200);
+    expect(
+      (await call("", "PUT", { ...request, datasetId: "nytt" })).status,
+    ).toBe(409);
     expect(
       (await call("", "PUT", fields, 1_006_000)).body.destination,
     ).toMatchObject({ runState: "QUEUED", freeTextSurveys: [] });
@@ -144,6 +155,7 @@ describe("mock BigQuery export", () => {
       projectId: project,
       datasetId: "lumi",
       ...scope,
+      freeTextPvkConfirmed: true,
       freeTextSurveys: [withText],
     });
     expect(
@@ -189,6 +201,7 @@ describe("mock BigQuery export", () => {
           projectId: project,
           datasetId: "lumi",
           ...scope,
+          freeTextPvkConfirmed: true,
           freeTextSurveys: [withText],
         })
       ).status,

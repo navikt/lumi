@@ -66,6 +66,7 @@ sealed interface BigQueryExportCommandResult<out T> {
     data class Done<T>(val value: T) : BigQueryExportCommandResult<T>
     data object Unavailable : BigQueryExportCommandResult<Nothing>
     data object NotConfigured : BigQueryExportCommandResult<Nothing>
+    data object SettingsChanged : BigQueryExportCommandResult<Nothing>
 
     /** The team has stopped the export, and Lumi is still removing the tables. */
     data object Stopping : BigQueryExportCommandResult<Nothing>
@@ -145,9 +146,10 @@ class BigQueryExportService(
             previous.datasetId == request.datasetId
 
         // Revoking text must work even when BigQuery is unavailable or a survey has left the catalog.
-        // Consent at a new destination always requires a fresh check of every survey.
+        // A move requires fresh confirmation for every survey at the new destination.
         val added = if (sameDataset) freeText - previous.freeTextSurveys.toSet() else freeText
         if (added.isNotEmpty()) {
+            if (!request.freeTextPvkConfirmed) return BigQueryExportCommandResult.SettingsChanged
             require(repository.freeTextEligibleSurveys(team, retentionMonths).containsAll(added)) { "Survey not eligible for free text" }
         }
         if (!sameDataset || added.isNotEmpty()) {
@@ -158,12 +160,14 @@ class BigQueryExportService(
         }
 
         val now = clock.instant().truncatedTo(ChronoUnit.MICROS)
-        if (previous == null) {
-            val created = repository.upsert(team, request.projectId, request.datasetId, freeText, actor, now, selected)
-            if (created.stopRequestedAt != null) return BigQueryExportCommandResult.Stopping
-        } else if (repository.update(team, request.projectId, request.datasetId, freeText, actor, now, selected) == null) {
-            // The team stopped the export while the settings were checked.
-            return if (repository.find(team) == null) BigQueryExportCommandResult.NotConfigured else BigQueryExportCommandResult.Stopping
+        val saved = if (previous == null) {
+            repository.create(team, request.projectId, request.datasetId, freeText, actor, now, selected)
+        } else {
+            repository.update(previous, request.projectId, request.datasetId, freeText, actor, now, selected)
+        }
+        if (saved == null) {
+            val current = repository.find(team) ?: return BigQueryExportCommandResult.NotConfigured
+            return if (current.stopRequestedAt != null) BigQueryExportCommandResult.Stopping else BigQueryExportCommandResult.SettingsChanged
         }
         if (previous != null && !sameDataset) {
             removeLumiTables(gateway, team, previous.projectId, previous.datasetId)

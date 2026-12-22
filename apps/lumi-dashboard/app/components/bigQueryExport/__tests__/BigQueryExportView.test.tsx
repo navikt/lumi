@@ -71,7 +71,8 @@ const first = { app: "soknad", surveyId: "kvittering" };
 const second = { app: "innsyn", surveyId: "kvittering" };
 const withText = { ...base, freeTextEligibleSurveys: [first] };
 const textLabel = "Ta med fritekst fra kvittering i soknad";
-const confirmLabel = "Jeg har sjekket hvem som har tilgang til svarverdier";
+const confirmLabel =
+  "Jeg bekrefter at teamets PVK dekker fritekst i BigQuery, og at jeg har sjekket hvem som har tilgang til svarverdier.";
 const active: BigQueryExportStatus = { ...base, destination };
 
 function withDestination(
@@ -663,6 +664,7 @@ describe("BigQueryExportView", () => {
           projectId: project,
           datasetId: "lumi",
           freeTextInAnswers: true,
+          freeTextPvkConfirmed: true,
           freeTextSurveys: [second],
           selectedSurveys: null,
         },
@@ -1045,7 +1047,7 @@ describe("BigQueryExportView", () => {
     });
   });
 
-  it("confirms readers for the new dataset whenever text remains enabled", async () => {
+  it("reconfirms PVK and readers for the new dataset whenever text remains enabled", async () => {
     vi.mocked(getBigQueryExport).mockResolvedValue(
       withDestination(
         { freeTextSurveys: [first] },
@@ -1059,13 +1061,39 @@ describe("BigQueryExportView", () => {
     fireEvent.change(dataset, { target: { value: "lumi_ny" } });
     expect(save).toBeDisabled();
     const confirm = screen.getByRole("checkbox", {
-      name: /Jeg har sjekket hvem/,
+      name: confirmLabel,
     });
     fireEvent.click(confirm);
     expect(save).toBeEnabled();
     fireEvent.change(dataset, { target: { value: "lumi_annet" } });
     expect(confirm).not.toBeChecked();
     expect(save).toBeDisabled();
+  });
+
+  it("clears the PVK confirmation if the settings changed during a save", async () => {
+    vi.mocked(getBigQueryExport).mockResolvedValue(
+      withDestination(
+        { freeTextSurveys: [first] },
+        { freeTextEligibleSurveys: [first] },
+      ),
+    );
+    vi.mocked(saveBigQueryExport).mockResolvedValue({
+      ok: false,
+      reason: "settings-changed",
+    });
+    renderView();
+    await openSettings();
+    fireEvent.change(screen.getByRole("textbox", { name: /Datasett/ }), {
+      target: { value: "lumi_ny" },
+    });
+    const confirm = screen.getByRole("checkbox", { name: confirmLabel });
+    fireEvent.click(confirm);
+    const save = screen.getByRole("button", { name: "Lagre endringer" });
+    fireEvent.click(save);
+    expect(await screen.findByText(/Endringene ble ikke lagret/)).toBeVisible();
+    expect(confirm).not.toBeChecked();
+    expect(save).toBeDisabled();
+    await waitFor(() => expect(getBigQueryExport).toHaveBeenCalledTimes(2));
   });
 
   it("explains when free text is removed from answer rows", async () => {

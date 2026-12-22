@@ -248,6 +248,11 @@ export function mockBigQueryExportRequest(
     ) {
       return json({ message: "Bad request" }, 400);
     }
+    if (added.length && !save.data.freeTextPvkConfirmed)
+      return json(
+        { message: "Bekreft at PVK-en dekker fritekst i BigQuery" },
+        409,
+      );
     if ((!sameTarget || added.length) && problems.length > 0)
       return json({ ok: false, problems }, 422);
     if (existing) advance(existing, now);

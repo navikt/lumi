@@ -68,6 +68,7 @@ export const BigQueryExportSaveSchema = BigQueryExportTargetSchema.extend({
   selectedSurveys: BigQuerySurveySelectionSchema,
   freeTextSurveys,
   freeTextInAnswers: z.literal(true),
+  freeTextPvkConfirmed: z.boolean().optional(),
 })
   .strict()
   .refine(({ selectedSurveys, freeTextSurveys }) => {
@@ -170,7 +171,12 @@ export type BigQueryExportStatus = z.infer<typeof BigQueryExportStatusSchema>;
 export type BigQueryExportStop = z.infer<typeof BigQueryExportStopSchema>;
 
 export type BigQueryExportFailureReason =
-  "unavailable" | "not-configured" | "invalid-input" | "limit" | "problems";
+  | "unavailable"
+  | "not-configured"
+  | "settings-changed"
+  | "invalid-input"
+  | "limit"
+  | "problems";
 
 export type BigQueryExportResult<T> =
   | { ok: true; value: T }
