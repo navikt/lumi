@@ -39,7 +39,7 @@ dependencies {
 
     implementationWithKtorVersionCheck(
         dependencyNotation = libs.netty.bom.get().toString(),
-        expectedKtorVersion = "3.6.2",
+        expectedKtorVersion = "3.6.3",
     )
 
     // Ktor Server (minimal)
